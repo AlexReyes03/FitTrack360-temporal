@@ -4,6 +4,7 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { DeviceTokensController } from './device-tokens.controller';
 import { DeviceTokensService } from './device-tokens.service';
 import { NotificationEventsService } from './notification-events.service';
+import { NotificationRemindersService } from './notification-reminders.service';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
 
@@ -14,7 +15,12 @@ import { NotificationsService } from './notifications.service';
     DeviceTokensService,
     NotificationsService,
     NotificationEventsService,
+    NotificationRemindersService,
   ],
-  exports: [DeviceTokensService, NotificationEventsService],
+  exports: [
+    DeviceTokensService,
+    NotificationEventsService,
+    NotificationRemindersService,
+  ],
 })
 export class NotificationsModule {}

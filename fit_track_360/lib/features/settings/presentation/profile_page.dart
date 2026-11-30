@@ -175,6 +175,8 @@ class _ProfilePageState extends State<ProfilePage> {
     super.dispose();
   }
 
+  void _onFormEdited(String _) => _vm.formEdited();
+
   Future<void> _save() async {
     FocusScope.of(context).unfocus();
     await _vm.save(
@@ -361,6 +363,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 controller: _name,
                 label: 'Nombre',
                 errorText: errors['displayName'],
+                onChanged: _onFormEdited,
               ),
               const SizedBox(height: 12),
               DsTextField(
@@ -368,6 +371,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 label: 'Calorías (kcal)',
                 keyboardType: TextInputType.number,
                 errorText: errors['dailyCalorieGoal'],
+                onChanged: _onFormEdited,
               ),
               const SizedBox(height: 12),
               DsTextField(
@@ -375,6 +379,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 label: 'Proteína (g)',
                 keyboardType: TextInputType.number,
                 errorText: errors['proteinGoalG'],
+                onChanged: _onFormEdited,
               ),
               const SizedBox(height: 12),
               DsTextField(
@@ -382,6 +387,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 label: 'Carbohidratos (g)',
                 keyboardType: TextInputType.number,
                 errorText: errors['carbsGoalG'],
+                onChanged: _onFormEdited,
               ),
               const SizedBox(height: 12),
               DsTextField(
@@ -389,6 +395,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 label: 'Grasa (g)',
                 keyboardType: TextInputType.number,
                 errorText: errors['fatGoalG'],
+                onChanged: _onFormEdited,
               ),
               const SizedBox(height: 12),
               DsTextField(
@@ -396,6 +403,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 label: 'Descanso entre series (s)',
                 keyboardType: TextInputType.number,
                 errorText: errors['restSeconds'],
+                onChanged: _onFormEdited,
               ),
               const SizedBox(height: 16),
               PrimaryButton(

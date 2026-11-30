@@ -211,6 +211,22 @@ void main() {
       expect(find.text('1800 kcal'), findsOneWidget);
     });
 
+    testWidgets('«Cambios guardados.» desaparece al volver a editar un campo', (
+      tester,
+    ) async {
+      await _pump(tester, _Deps());
+      await tester.enterText(_field('Nombre'), 'Bea');
+      await tester.tap(find.text('Guardar cambios'));
+      await tester.pumpAndSettle();
+      expect(find.text(formSavedMessage), findsOneWidget);
+
+      await tester.enterText(_field('Proteína (g)'), '140');
+      await tester.pump();
+
+      expect(find.text(formSavedMessage), findsNothing);
+      expect(find.byKey(const Key('profile-form-feedback')), findsNothing);
+    });
+
     for (final (label, value, message) in [
       (
         'Calorías (kcal)',

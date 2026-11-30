@@ -182,6 +182,14 @@ class ProfileViewModel extends ChangeNotifier {
     return error == _PatchResult.ok;
   }
 
+  /// El usuario volvió a escribir en el formulario: el aviso del último
+  /// guardado ya no describe lo que hay en pantalla, así que se retira.
+  void formEdited() {
+    if (formFeedback == null) return;
+    _setFeedback(form: null);
+    _notify();
+  }
+
   Future<void> setWeightUnit(WeightUnit unit) async {
     final current = profile;
     if (current == null || current.preferences.weightUnit == unit) return;

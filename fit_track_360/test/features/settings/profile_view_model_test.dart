@@ -324,6 +324,41 @@ void main() {
       },
     );
 
+    test(
+      'editar el formulario tras guardar retira «Cambios guardados.»',
+      () async {
+        final repo = FakeProfileRepository();
+        final vm = _vm(repo, FakeExportSharer());
+        await vm.load();
+        expect(await vm.save(_validForm()), isTrue);
+        expect(vm.formFeedback?.text, formSavedMessage);
+        var notified = 0;
+        vm.addListener(() => notified++);
+
+        vm.formEdited();
+
+        expect(vm.formFeedback, isNull);
+        expect(vm.message, isNull);
+        expect(notified, 1);
+
+        // Sin aviso pendiente no vuelve a notificar en cada tecla.
+        vm.formEdited();
+        expect(notified, 1);
+      },
+    );
+
+    test('editar el formulario no borra el aviso de preferencias', () async {
+      final repo = FakeProfileRepository();
+      final vm = _vm(repo, FakeExportSharer());
+      await vm.load();
+      await vm.setWeightUnit(WeightUnit.lb);
+      expect(vm.preferencesFeedback?.text, preferenceSavedMessage);
+
+      vm.formEdited();
+
+      expect(vm.preferencesFeedback?.text, preferenceSavedMessage);
+    });
+
     test('un fallo al guardar el formulario se reporta como error', () async {
       final repo = FakeProfileRepository();
       final vm = _vm(repo, FakeExportSharer());

@@ -8,7 +8,7 @@ import '../tokens/app_typography.dart';
 ///
 /// - [normal]: 48 dp de alto, etiqueta `secondaryCta`. Acciones de formulario
 ///   o diálogo («Cancelar», «Abrir ajustes»).
-/// - [compact]: pill de 36 dp de alto visual dentro de un área táctil de
+/// - [compact]: pill de 40 dp de alto visual dentro de un área táctil de
 ///   48 dp. Acciones en tarjetas, filtros y banners («Reintentar», «Ver todo»).
 enum SecondaryButtonSize { normal, compact }
 
@@ -159,7 +159,7 @@ class _SecondaryButtonState extends State<SecondaryButton> {
       curve: Curves.easeOut,
       transform: Matrix4.translationValues(0, _pressed ? -1 : 0, 0),
       constraints: BoxConstraints(
-        minHeight: compact ? 36 : _minTapTarget,
+        minHeight: compact ? 40 : _minTapTarget,
         minWidth: compact ? 0 : 88,
       ),
       padding: compact

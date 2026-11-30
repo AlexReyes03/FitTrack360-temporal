@@ -54,44 +54,63 @@ class _PrivacyNoticePageState extends State<PrivacyNoticePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        foregroundColor: AppColors.textPrimary,
-        elevation: 0,
-        title: const Text(
-          'Aviso de privacidad',
-          style: TextStyle(color: AppColors.textPrimary),
-        ),
-      ),
-      extendBodyBehindAppBar: true,
       body: AppBackground(
         child: SafeArea(
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 760),
-              child: _vm.state.when(
-                loading: () => const Center(
-                  child: CircularProgressIndicator(
-                    color: AppColors.accentWhite,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Mismo encabezado que Perfil: volver + título de página.
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 8, 24, 0),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          tooltip: 'Volver',
+                          onPressed: () => Navigator.of(context).maybePop(),
+                          icon: const Icon(
+                            Icons.arrow_back,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const Expanded(
+                          child: Text(
+                            'Aviso de privacidad',
+                            style: AppTypography.pageTitle,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                error: (error, _) => _RetryMessage(
-                  text: _vm.error ?? privacyUnavailableMessage,
-                  onRetry: error is SessionExpiredException
-                      ? () => context.go('/login')
-                      : _vm.load,
-                  actionLabel: error is SessionExpiredException
-                      ? 'Iniciar sesión'
-                      : 'Reintentar',
-                  actionKey: error is SessionExpiredException
-                      ? const Key('privacy-load-login')
-                      : null,
-                ),
-                empty: () => _RetryMessage(
-                  text: 'El aviso no tiene secciones para mostrar.',
-                  onRetry: _vm.load,
-                ),
-                data: _content,
+                  Expanded(
+                    child: _vm.state.when(
+                      loading: () => const Center(
+                        child: CircularProgressIndicator(
+                          color: AppColors.accentWhite,
+                        ),
+                      ),
+                      error: (error, _) => _RetryMessage(
+                        text: _vm.error ?? privacyUnavailableMessage,
+                        onRetry: error is SessionExpiredException
+                            ? () => context.go('/login')
+                            : _vm.load,
+                        actionLabel: error is SessionExpiredException
+                            ? 'Iniciar sesión'
+                            : 'Reintentar',
+                        actionKey: error is SessionExpiredException
+                            ? const Key('privacy-load-login')
+                            : null,
+                      ),
+                      empty: () => _RetryMessage(
+                        text: 'El aviso no tiene secciones para mostrar.',
+                        onRetry: _vm.load,
+                      ),
+                      data: _content,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -102,7 +121,7 @@ class _PrivacyNoticePageState extends State<PrivacyNoticePage> {
 
   Widget _content(PrivacyNotice notice) {
     return ListView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
       children: [
         GlassSurface(
           child: Column(
@@ -120,6 +139,7 @@ class _PrivacyNoticePageState extends State<PrivacyNoticePage> {
                   section.title,
                   key: Key('privacy-section-title-$index'),
                   style: AppTypography.body.copyWith(
+                    color: AppColors.textPrimary,
                     fontWeight: FontWeight.w700,
                     fontSize: 16,
                   ),

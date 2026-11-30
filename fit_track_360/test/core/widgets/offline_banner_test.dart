@@ -91,7 +91,7 @@ void main() {
   });
 
   group('accesibilidad', () {
-    testWidgets('Reintentar tiene área táctil de 48dp y alto visual de 36', (
+    testWidgets('Reintentar tiene área táctil de 48dp y alto visual de 40', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
@@ -106,13 +106,12 @@ void main() {
       expect(rect.height, greaterThanOrEqualTo(48));
       expect(rect.width, greaterThanOrEqualTo(48));
 
-      // La pill visible es la de SecondaryButton compacto (36dp) dentro del
-      // área táctil de 48dp.
+      // La pill visible conserva 40dp de alto.
       final pill = find.ancestor(
         of: find.text('Reintentar'),
         matching: find.byType(AnimatedContainer),
       );
-      expect(tester.getSize(pill).height, 36);
+      expect(tester.getSize(pill).height, 40);
 
       // Tocar el borde del área (fuera de la pill) también reintenta.
       await tester.tapAt(Offset(rect.center.dx, rect.top + 1));

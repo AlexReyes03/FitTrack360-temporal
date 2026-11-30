@@ -42,7 +42,7 @@ void main() {
       expect(taps, 1);
     });
 
-    testWidgets('compacto: pill de 36 dp con área táctil de 48 dp', (
+    testWidgets('compacto: pill de 40 dp con área táctil de 48 dp', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -60,7 +60,7 @@ void main() {
         find.byKey(const ValueKey('secondary-button-surface')),
       );
       expect(surface.height, lessThan(48));
-      expect(surface.height, greaterThanOrEqualTo(36));
+      expect(surface.height, 40);
       expect(
         tester.getSize(find.byType(SecondaryButton)).height,
         greaterThanOrEqualTo(48),

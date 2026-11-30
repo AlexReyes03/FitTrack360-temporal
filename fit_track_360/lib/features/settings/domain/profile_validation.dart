@@ -31,6 +31,32 @@ class ProfileForm {
   final String carbsGoalG;
   final String fatGoalG;
   final String restSeconds;
+
+  /// True si lo capturado difiere de lo guardado en [profile] (UX-07: avisar
+  /// antes de descartar). Los espacios alrededor no cuentan como cambio.
+  bool hasChangesFrom(UserProfile profile) {
+    final goals = profile.goals;
+    final saved = [
+      profile.displayName,
+      '${goals.dailyCalorieGoal}',
+      '${goals.proteinGoalG}',
+      '${goals.carbsGoalG}',
+      '${goals.fatGoalG}',
+      '${profile.preferences.restSeconds}',
+    ];
+    final current = [
+      displayName,
+      dailyCalorieGoal,
+      proteinGoalG,
+      carbsGoalG,
+      fatGoalG,
+      restSeconds,
+    ];
+    for (var i = 0; i < saved.length; i++) {
+      if (current[i].trim() != saved[i].trim()) return true;
+    }
+    return false;
+  }
 }
 
 /// Resultado de validar: errores por campo o, si no hay, los valores limpios.

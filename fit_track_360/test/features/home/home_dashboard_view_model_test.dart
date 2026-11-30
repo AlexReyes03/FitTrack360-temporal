@@ -297,6 +297,107 @@ void main() {
     expect(vm.nutrition, isA<AsyncData>());
     vm.dispose();
   });
+
+  test('refresh conserva los bloques visibles mientras recarga', () async {
+    final repo = FakeDashboardRepository(
+      todayResult: sampleDashboard(
+        session: sampleSession(),
+        metric: sampleMetric(),
+      ),
+    );
+    final vm = HomeDashboardViewModel(
+      repository: repo,
+      stepsSensor: FakeStepsSensor(
+        snapshots: [StepsSnapshot.unavailableDevice],
+      ),
+      now: () => fixedNow,
+    );
+    await vm.load();
+
+    repo.todayResult = sampleDashboard(mealsLogged: 0);
+    final pending = vm.refresh();
+
+    // Sin esqueletos: el usuario sigue viendo lo anterior mientras recarga.
+    expect(vm.nutrition, isA<AsyncData>());
+    expect(vm.session, isA<AsyncData>());
+    expect(vm.metric, isA<AsyncData>());
+
+    await pending;
+    expect(repo.todayCalls, 2);
+    expect(vm.nutrition, isA<AsyncEmpty>());
+    expect(vm.session, isA<AsyncEmpty>());
+    expect(vm.metric, isA<AsyncEmpty>());
+
+    vm.dispose();
+  });
+
+  test('refresh tras un error vuelve a mostrar la carga', () async {
+    final repo = FakeDashboardRepository(error: Exception('500'));
+    final vm = HomeDashboardViewModel(
+      repository: repo,
+      stepsSensor: FakeStepsSensor(
+        snapshots: [StepsSnapshot.unavailableDevice],
+      ),
+      now: () => fixedNow,
+    );
+    await vm.load();
+    expect(vm.nutrition, isA<AsyncError>());
+
+    repo
+      ..error = null
+      ..todayResult = sampleDashboard();
+    final pending = vm.refresh();
+    expect(vm.nutrition, isA<AsyncLoading>());
+
+    await pending;
+    expect(vm.nutrition, isA<AsyncData>());
+
+    vm.dispose();
+  });
+  test('una sesión sin fin no ofrece «Continuar entrenamiento»', () async {
+    final vm = HomeDashboardViewModel(
+      repository: FakeDashboardRepository(
+        todayResult: sampleDashboard(
+          session: DaySession(
+            id: 's-legacy',
+            startedAt: DateTime.parse('2026-11-19T13:30:00.000Z'),
+            endedAt: null,
+            notes: null,
+            isToday: true,
+          ),
+        ),
+      ),
+      stepsSensor: FakeStepsSensor(
+        snapshots: [StepsSnapshot.unavailableDevice],
+      ),
+      now: () => fixedNow,
+    );
+    addTearDown(vm.dispose);
+
+    await vm.load();
+
+    final session = vm.session.dataOrNull!;
+    expect(session.summary, 'Sesión registrada');
+    expect(session.ctaLabel, 'Abrir entrenamiento');
+  });
+
+  test('una sesión finalizada muestra su duración', () async {
+    final vm = HomeDashboardViewModel(
+      repository: FakeDashboardRepository(
+        todayResult: sampleDashboard(session: sampleSession()),
+      ),
+      stepsSensor: FakeStepsSensor(
+        snapshots: [StepsSnapshot.unavailableDevice],
+      ),
+      now: () => fixedNow,
+    );
+    addTearDown(vm.dispose);
+
+    await vm.load();
+
+    expect(vm.session.dataOrNull!.summary, 'Duración aproximada: 45 min');
+    expect(vm.session.dataOrNull!.ctaLabel, 'Abrir entrenamiento');
+  });
 }
 
 class _ScriptedRepository implements DashboardRepository {

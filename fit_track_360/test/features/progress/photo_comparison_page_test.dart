@@ -66,8 +66,8 @@ void main() {
 
     expect(find.text('Inicial'), findsOneWidget);
     expect(find.text('Actual'), findsOneWidget);
-    expect(find.text('05/03/2026'), findsOneWidget);
-    expect(find.text('12/04/2026'), findsOneWidget);
+    expect(find.text('5 mar 2026'), findsOneWidget);
+    expect(find.text('12 abr 2026'), findsOneWidget);
     expect(find.byType(Image), findsNWidgets(2));
     expect(
       tester.getTopLeft(find.text('Inicial')).dx,

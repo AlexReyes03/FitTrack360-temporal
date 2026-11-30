@@ -246,7 +246,7 @@ class _MealsPageState extends State<MealsPage> {
           AsyncStateView<DailySummary>(
             state: _viewModel.state,
             onRetry: _load,
-            loadingMessage: 'Cargando comidas...',
+            loadingMessage: 'Cargando comidas…',
             emptyTitle: 'Aún no registras comidas hoy',
             emptyMessage: 'Agrega un alimento para ver el resumen del día.',
             errorTitle: 'No se pudo cargar',

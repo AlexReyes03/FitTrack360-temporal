@@ -87,8 +87,10 @@ void main() {
       await tester.tap(find.text('No leídas'));
       await tester.pumpAndSettle();
 
+      // Copy por estado de lectura de #235 sobre el componente común.
       expect(find.byType(RemoteEmptyView), findsOneWidget);
-      expect(find.text('Limpiar filtros'), findsOneWidget);
+      expect(find.text('Estás al día'), findsOneWidget);
+      expect(find.text('Ver todas'), findsOneWidget);
     });
 
     testWidgets('pull-to-refresh recarga sin perder la lista', (tester) async {

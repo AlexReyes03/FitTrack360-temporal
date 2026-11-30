@@ -571,6 +571,250 @@ void main() {
       expect(viewModel.state, isA<AsyncEmpty<List<AppNotification>>>());
     });
   });
+
+  group('abrir notificación y confirmaciones (UX-12)', () {
+    List<AppNotification> withRoutes() => [
+      AppNotification(
+        id: 'unread-route',
+        title: 'Recordatorio',
+        message: 'Registra tu sesión.',
+        type: AppNotificationType.reminder,
+        createdAt: DateTime(2026, 11, 22, 10),
+        targetRoute: '/app/progreso',
+      ),
+      AppNotification(
+        id: 'read-route',
+        title: 'Inicio de sesión',
+        message: 'Nuevo dispositivo.',
+        type: AppNotificationType.newLogin,
+        createdAt: DateTime(2026, 11, 22, 9),
+        isRead: true,
+        targetRoute: '/app/perfil',
+      ),
+      AppNotification(
+        id: 'no-route',
+        title: 'Contraseña',
+        message: 'Se cambió tu contraseña.',
+        type: AppNotificationType.passwordChanged,
+        createdAt: DateTime(2026, 11, 22, 8),
+      ),
+    ];
+
+    test('openNotification marca como leída y devuelve el destino', () async {
+      final viewModel = NotificationsViewModel(
+        repository: InMemoryNotificationsRepository(seed: withRoutes()),
+      );
+      addTearDown(viewModel.dispose);
+
+      final route = await viewModel.openNotification('unread-route');
+
+      expect(route, '/app/progreso');
+      expect(viewModel.notifications.first.isRead, isTrue);
+      expect(viewModel.unreadCount, 1);
+    });
+
+    test('openNotification no vuelve a marcar como no leída', () async {
+      final viewModel = NotificationsViewModel(
+        repository: InMemoryNotificationsRepository(seed: withRoutes()),
+      );
+      addTearDown(viewModel.dispose);
+      var notifications = 0;
+      viewModel.addListener(() => notifications++);
+
+      final route = await viewModel.openNotification('read-route');
+
+      expect(route, '/app/perfil');
+      expect(
+        viewModel.notifications.firstWhere((n) => n.id == 'read-route').isRead,
+        isTrue,
+      );
+      expect(notifications, 0);
+    });
+
+    test('openNotification sin destino devuelve null', () async {
+      final viewModel = NotificationsViewModel(
+        repository: InMemoryNotificationsRepository(seed: withRoutes()),
+      );
+      addTearDown(viewModel.dispose);
+
+      expect(await viewModel.openNotification('no-route'), isNull);
+      expect(await viewModel.openNotification('inexistente'), isNull);
+      expect(
+        viewModel.notifications.firstWhere((n) => n.id == 'no-route').isRead,
+        isTrue,
+      );
+    });
+
+    test('markAllAsRead exitoso expone una confirmación', () async {
+      final viewModel = NotificationsViewModel(
+        repository: _FakeNotificationsRepository(seed: _seed()),
+      );
+      addTearDown(viewModel.dispose);
+      await viewModel.load();
+
+      await viewModel.markAllAsRead();
+
+      expect(viewModel.confirmationMessage, notificationsMarkedAllReadMessage);
+      viewModel.clearConfirmationMessage();
+      expect(viewModel.confirmationMessage, isNull);
+    });
+
+    test('markAllAsRead fallido no expone confirmación', () async {
+      final repository = _FakeNotificationsRepository(seed: _seed())
+        ..markAllError = Exception('sin red');
+      final viewModel = NotificationsViewModel(repository: repository);
+      addTearDown(viewModel.dispose);
+      await viewModel.load();
+
+      await viewModel.markAllAsRead();
+
+      expect(viewModel.confirmationMessage, isNull);
+      expect(viewModel.mutationError, notificationMutationErrorMessage);
+    });
+  });
+
+  group('borrar una notificación con «Deshacer» (UX-07)', () {
+    Future<(NotificationsViewModel, _FakeNotificationsRepository)>
+    loaded() async {
+      final repository = _FakeNotificationsRepository(seed: _seed());
+      final viewModel = NotificationsViewModel(repository: repository);
+      addTearDown(viewModel.dispose);
+      await viewModel.load();
+      return (viewModel, repository);
+    }
+
+    test('removeWithUndo oculta el aviso sin llamar al API', () async {
+      final (viewModel, repository) = await loaded();
+
+      expect(viewModel.removeWithUndo('login'), isTrue);
+
+      expect(viewModel.notifications.map((n) => n.id), [
+        'password',
+        'reminder',
+      ]);
+      expect(viewModel.unreadCount, 1);
+      expect(repository.deleteCalls, isEmpty);
+      expect(viewModel.removeWithUndo('inexistente'), isFalse);
+    });
+
+    test(
+      'undoRemove restaura el aviso en su lugar sin llamar al API',
+      () async {
+        final (viewModel, repository) = await loaded();
+        viewModel.removeWithUndo('password');
+
+        viewModel.undoRemove('password');
+
+        expect(viewModel.notifications.map((n) => n.id), [
+          'login',
+          'password',
+          'reminder',
+        ]);
+        expect(viewModel.unreadCount, 2);
+        expect(repository.deleteCalls, isEmpty);
+      },
+    );
+
+    test('confirmRemove borra en el API una sola vez', () async {
+      final (viewModel, repository) = await loaded();
+      viewModel.removeWithUndo('password');
+
+      await viewModel.confirmRemove('password');
+      await viewModel.confirmRemove('password');
+      viewModel.undoRemove('password');
+
+      expect(repository.deleteCalls, ['password']);
+      expect(viewModel.notifications.map((n) => n.id), ['login', 'reminder']);
+      expect(viewModel.mutationError, isNull);
+    });
+
+    test('confirmRemove fallido restaura el aviso y expone el error', () async {
+      final (viewModel, repository) = await loaded();
+      repository.deleteError = Exception('sin red');
+      viewModel.removeWithUndo('password');
+
+      await viewModel.confirmRemove('password');
+
+      expect(viewModel.notifications.map((n) => n.id), [
+        'login',
+        'password',
+        'reminder',
+      ]);
+      expect(viewModel.mutationError, notificationMutationErrorMessage);
+    });
+
+    test(
+      'load con un borrado pendiente no vuelve a mostrar el aviso',
+      () async {
+        final (viewModel, _) = await loaded();
+        viewModel.removeWithUndo('login');
+
+        await viewModel.load();
+
+        expect(viewModel.notifications.map((n) => n.id), [
+          'password',
+          'reminder',
+        ]);
+        viewModel.undoRemove('login');
+        expect(viewModel.notifications.map((n) => n.id).first, 'login');
+      },
+    );
+
+    test(
+      'refresh con un borrado pendiente no vuelve a mostrar el aviso',
+      () async {
+        final (viewModel, _) = await loaded();
+        viewModel.removeWithUndo('login');
+
+        await viewModel.refresh();
+
+        expect(viewModel.notifications.map((n) => n.id), [
+          'password',
+          'reminder',
+        ]);
+        viewModel.undoRemove('login');
+        expect(viewModel.notifications.map((n) => n.id).first, 'login');
+      },
+    );
+
+    test('deleteAll incluye los pendientes y ya no los borra aparte', () async {
+      final (viewModel, repository) = await loaded();
+      viewModel.removeWithUndo('login');
+
+      await viewModel.deleteAll();
+      await viewModel.confirmRemove('login');
+      viewModel.undoRemove('login');
+
+      expect(repository.deleteCalls, isEmpty);
+      expect(viewModel.notifications, isEmpty);
+    });
+
+    test('deleteAll fallido también restaura los pendientes', () async {
+      final (viewModel, repository) = await loaded();
+      repository.deleteAllError = Exception('sin red');
+      viewModel.removeWithUndo('login');
+
+      await viewModel.deleteAll();
+
+      expect(viewModel.notifications.map((n) => n.id), [
+        'login',
+        'password',
+        'reminder',
+      ]);
+    });
+
+    test('clearOnLogout descarta los borrados pendientes', () async {
+      final (viewModel, repository) = await loaded();
+      viewModel.removeWithUndo('login');
+
+      viewModel.clearOnLogout();
+      await viewModel.confirmRemove('login');
+      viewModel.undoRemove('login');
+
+      expect(repository.deleteCalls, isEmpty);
+      expect(viewModel.notifications, isEmpty);
+    });
+  });
 }
 
 class _FakeNotificationsRepository implements NotificationsRepository {
@@ -588,6 +832,7 @@ class _FakeNotificationsRepository implements NotificationsRepository {
   Object? deleteAllError;
   int unread = 0;
   int fetchCalls = 0;
+  final List<String> deleteCalls = [];
 
   @override
   Future<List<AppNotification>> fetchNotifications({
@@ -647,6 +892,7 @@ class _FakeNotificationsRepository implements NotificationsRepository {
 
   @override
   Future<void> deleteNotification(String id) {
+    deleteCalls.add(id);
     if (deleteError != null) return Future.error(deleteError!);
     _items.removeWhere((notification) => notification.id == id);
     return Future<void>.value();

@@ -40,6 +40,43 @@ export function mapStatusToCode(
   }
 }
 
+/**
+ * Textos por defecto de Nest/Express/class-validator en inglés y su versión
+ * en español. Los mensajes del dominio ya están en español y no cambian.
+ */
+const DEFAULT_MESSAGES: ReadonlyMap<string, string> = new Map([
+  ['bad request', 'Solicitud inválida'],
+  ['unauthorized', 'No autorizado'],
+  ['forbidden', 'No tienes permiso para esta acción'],
+  ['forbidden resource', 'No tienes permiso para esta acción'],
+  ['not found', 'Recurso no encontrado'],
+  ['conflict', 'Conflicto con datos existentes'],
+  ['request timeout', 'La solicitud excedió el tiempo máximo de espera'],
+  ['payload too large', 'El cuerpo de la petición supera el límite permitido'],
+  ['unsupported media type', 'Tipo de archivo no compatible'],
+  ['unprocessable entity', 'Solicitud inválida'],
+  ['too many requests', 'Demasiadas solicitudes, espera un momento'],
+  [
+    'throttlerexception: too many requests',
+    'Demasiadas solicitudes, espera un momento',
+  ],
+  ['internal server error', 'Error interno del servidor'],
+  ['service unavailable', 'Servicio no disponible temporalmente'],
+]);
+
+const CANNOT_ROUTE = /^Cannot (GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) /;
+const NOT_WHITELISTED = /^property (\S+) should not exist$/;
+
+/** Traduce un texto por defecto en inglés; devuelve igual el que no conoce. */
+export function translateDefaultMessage(message: string): string {
+  const known = DEFAULT_MESSAGES.get(message.trim().toLowerCase());
+  if (known) return known;
+  if (CANNOT_ROUTE.test(message)) return 'Recurso no encontrado';
+  const field = NOT_WHITELISTED.exec(message);
+  if (field) return `El campo ${field[1]} no está permitido`;
+  return message;
+}
+
 function isValidationPayload(payload: unknown): boolean {
   if (typeof payload !== 'object' || payload === null) {
     return false;
@@ -53,18 +90,20 @@ function isValidationPayload(payload: unknown): boolean {
 
 function extractMessage(payload: unknown, fallback: string): string {
   if (typeof payload === 'string' && payload.trim() !== '') {
-    return payload;
+    return translateDefaultMessage(payload);
   }
   if (typeof payload === 'object' && payload !== null) {
     const record = payload as Record<string, unknown>;
     if (Array.isArray(record.message)) {
-      return record.message.map(String).join(' ');
+      return record.message
+        .map((item) => translateDefaultMessage(String(item)))
+        .join(' ');
     }
     if (typeof record.message === 'string' && record.message.trim() !== '') {
-      return record.message;
+      return translateDefaultMessage(record.message);
     }
   }
-  return fallback;
+  return translateDefaultMessage(fallback);
 }
 
 function resolveRequestId(req: Request, res: Response): string {

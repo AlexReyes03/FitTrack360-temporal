@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, Notification } from '@prisma/client';
+import { Prisma, Notification, NotificationType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationQueryDto } from './dto/notification-query.dto';
 import {
@@ -8,9 +8,32 @@ import {
   prismaNotificationType,
 } from './dto/notification-response.dto';
 
+export interface CreateNotificationInput {
+  userId: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  targetRoute?: string | null;
+  metadata?: Prisma.InputJsonValue;
+}
+
 @Injectable()
 export class NotificationsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async create(input: CreateNotificationInput): Promise<Notification> {
+    return this.prisma.notification.create({
+      data: {
+        userId: input.userId,
+        type: input.type,
+        title: input.title,
+        body: input.body,
+        isRead: false,
+        targetRoute: input.targetRoute ?? null,
+        metadata: input.metadata,
+      },
+    });
+  }
 
   async findAll(
     userId: string,

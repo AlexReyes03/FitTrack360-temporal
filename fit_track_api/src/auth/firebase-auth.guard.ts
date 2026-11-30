@@ -47,7 +47,7 @@ export class FirebaseAuthGuard implements CanActivate {
       if (error instanceof ServiceUnavailableException) {
         throw error;
       }
-      throw new UnauthorizedException('Token invalido');
+      throw new UnauthorizedException('Token inválido');
     }
 
     const user = await this.prisma.user.findUnique({

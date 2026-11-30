@@ -7,6 +7,7 @@ import 'package:fit_track_360/features/progress/domain/body_metric.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:fit_track_360/features/auth/data/auth_api.dart';
 
 class _FakeStorage implements SessionStorage {
   _FakeStorage({this.access = 'access'});
@@ -229,33 +230,36 @@ void main() {
     expect(latest.measuredAt, DateTime.utc(2026, 11, 10, 7, 30));
   });
 
-  test('un 400 se reporta como validación de métrica', () async {
-    final api = _api(
-      MockClient(
-        (request) async => http.Response(
-          jsonEncode({'message': 'weightKg debe ser mayor a 0'}),
-          400,
-          headers: {'content-type': 'application/json'},
+  test(
+    'un 400 se reporta como validación de métrica sin nombres de campo',
+    () async {
+      final api = _api(
+        MockClient(
+          (request) async => http.Response(
+            jsonEncode({'message': 'weightKg debe ser mayor a 0'}),
+            400,
+            headers: {'content-type': 'application/json'},
+          ),
         ),
-      ),
-    );
+      );
 
-    await expectLater(
-      api.create(
-        CreateBodyMetricInput(
-          measuredAt: DateTime.utc(2026, 11, 10, 7, 30),
-          weightKg: 0,
+      await expectLater(
+        api.create(
+          CreateBodyMetricInput(
+            measuredAt: DateTime.utc(2026, 11, 10, 7, 30),
+            weightKg: 0,
+          ),
         ),
-      ),
-      throwsA(
-        isA<ProgressMetricValidationException>().having(
-          (error) => error.message,
-          'message',
-          'weightKg debe ser mayor a 0',
+        throwsA(
+          isA<ProgressMetricValidationException>().having(
+            (error) => error.message,
+            'message',
+            apiValidationMessage,
+          ),
         ),
-      ),
-    );
-  });
+      );
+    },
+  );
 
   test(
     'un 404 al borrar se reporta sin filtrar el mensaje del servidor',

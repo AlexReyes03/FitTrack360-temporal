@@ -246,6 +246,7 @@ class _ProgressPageState extends State<ProgressPage> {
             ),
             const SizedBox(height: 16),
             ProgressCheckInCard(
+              units: chartData.units,
               status: widget.checkInStatus,
               selectedPhotoLabel: widget.selectedCheckInPhotoLabel,
               isSubmitting: widget.isSubmittingCheckIn,

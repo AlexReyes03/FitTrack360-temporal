@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/units/measurement_units.dart';
 import '../../../../design_system/components/primary_button.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
@@ -13,6 +14,7 @@ import 'progress_section_shell.dart';
 class ProgressCheckInCard extends StatefulWidget {
   const ProgressCheckInCard({
     super.key,
+    this.units = MeasurementUnits.metric,
     this.status = ProgressSectionStatus.data,
     this.initialWeightText = '',
     this.initialBodyFatText = '',
@@ -28,6 +30,9 @@ class ProgressCheckInCard extends StatefulWidget {
   });
 
   final ProgressSectionStatus status;
+
+  /// Unidad en que se captura el peso; el borrador siempre sale en kg.
+  final MeasurementUnits units;
   final String initialWeightText;
   final String initialBodyFatText;
   final String initialWaistText;
@@ -118,7 +123,10 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
   }
 
   void _handleSubmit() {
-    final weightValidation = validateBodyWeightKg(_weightController.text);
+    final weightValidation = validateBodyWeight(
+      _weightController.text,
+      widget.units,
+    );
     final bodyFatValidation = _validateBodyFat(_bodyFatController.text);
     final waistValidation = _validateWaist(_waistController.text);
     setState(() {
@@ -163,8 +171,8 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
           DsTextField(
             key: const Key('checkin-weight-field'),
             controller: _weightController,
-            label: 'Peso corporal (kg)',
-            hint: 'Ej. 74.2',
+            label: 'Peso corporal (${widget.units.weightSymbol})',
+            hint: 'Ej. ${widget.units.weightNumber(74.2)}',
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             enabled: !widget.isSubmitting,
             errorText: _weightError,

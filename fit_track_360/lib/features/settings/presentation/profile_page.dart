@@ -331,7 +331,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       children: [
                         AsyncStateView<UserProfile>(
                           state: _vm.state,
-                          loadingMessage: 'Cargando tu perfil...',
+                          loadingMessage: 'Cargando tu perfil…',
                           errorTitle: 'No pudimos cargar tu perfil.',
                           errorMessage:
                               'Revisa tu conexión e intenta de nuevo.',
@@ -474,7 +474,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               const SizedBox(height: 16),
               PrimaryButton(
-                label: _vm.savingForm ? 'Guardando...' : 'Guardar cambios',
+                label: _vm.savingForm ? 'Guardando…' : 'Guardar cambios',
                 onPressed: _vm.savingForm || _vm.updatingPreferences
                     ? null
                     : _save,
@@ -561,7 +561,7 @@ class _ProfilePageState extends State<ProfilePage> {
               KeyedSubtree(
                 key: _exportKey,
                 child: ProfileActionRow(
-                  label: _vm.exporting ? 'Exportando...' : 'Exportar mis datos',
+                  label: _vm.exporting ? 'Exportando…' : 'Exportar mis datos',
                   icon: Icons.ios_share,
                   busy: _vm.exporting,
                   onTap: _export,
@@ -580,7 +580,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ProfileActionRow(
                 key: const Key('delete-account-row'),
                 label: _vm.deletingAccount
-                    ? 'Eliminando...'
+                    ? 'Eliminando…'
                     : 'Eliminar mi cuenta',
                 icon: Icons.delete_outline_rounded,
                 destructive: true,
@@ -598,7 +598,7 @@ class _ProfilePageState extends State<ProfilePage> {
         const SizedBox(height: 24),
         PrimaryButton(
           key: const Key('profile-logout-button'),
-          label: _loggingOut ? 'Cerrando...' : 'Cerrar sesión',
+          label: _loggingOut ? 'Cerrando…' : 'Cerrar sesión',
           variant: PrimaryButtonVariant.destructive,
           onPressed: _loggingOut ? null : _logout,
         ),

@@ -639,7 +639,7 @@ void main() {
       final busyButton = tester.widget<PrimaryButton>(
         find.byKey(const Key('profile-logout-button')),
       );
-      expect(busyButton.label, 'Cerrando...');
+      expect(busyButton.label, 'Cerrando…');
       expect(busyButton.onPressed, isNull);
 
       revokeCompleter.complete();
@@ -852,7 +852,7 @@ void main() {
       await tester.tap(find.byKey(const Key('reminder-switch')));
       await tester.pump();
 
-      expect(find.text('Guardando...'), findsNothing);
+      expect(find.text('Guardando…'), findsNothing);
       expect(find.text('Guardar cambios'), findsOneWidget);
 
       deps.repository.updateGate!.complete();
@@ -933,7 +933,7 @@ void main() {
   });
 
   group('UX-11 exportación', () {
-    testWidgets('muestra «Exportando...» y no permite tocar dos veces', (
+    testWidgets('muestra «Exportando…» y no permite tocar dos veces', (
       tester,
     ) async {
       final deps = _Deps();
@@ -944,9 +944,9 @@ void main() {
 
       await tester.tap(find.text('Exportar mis datos'));
       await tester.pump();
-      expect(find.text('Exportando...'), findsOneWidget);
+      expect(find.text('Exportando…'), findsOneWidget);
 
-      await tester.tap(find.text('Exportando...'));
+      await tester.tap(find.text('Exportando…'));
       await tester.pump();
       deps.repository.exportGate!.complete();
       await tester.pumpAndSettle();

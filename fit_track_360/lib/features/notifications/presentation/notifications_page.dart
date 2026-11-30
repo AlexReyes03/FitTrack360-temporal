@@ -129,6 +129,41 @@ class _NotificationsPageState extends State<NotificationsPage> {
       );
   }
 
+  void _showUndoSnackBar(NotificationsViewModel viewModel, String id) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) {
+      unawaited(viewModel.confirmRemove(id));
+      return;
+    }
+    messenger.hideCurrentSnackBar();
+    final controller = messenger.showSnackBar(
+      SnackBar(
+        content: const Text(
+          notificationDeletedMessage,
+          style: TextStyle(color: AppColors.textPrimary),
+        ),
+        backgroundColor: AppColors.bgMid,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 4),
+        persist: false,
+        action: SnackBarAction(
+          label: 'Deshacer',
+          textColor: AppColors.textPrimary,
+          onPressed: () => viewModel.undoRemove(id),
+        ),
+      ),
+    );
+    // Se usa el ViewModel capturado: si la pantalla ya se cerró, el aviso
+    // sigue en el ScaffoldMessenger raíz y el borrado debe completarse.
+    unawaited(
+      controller.closed.then((reason) {
+        if (reason != SnackBarClosedReason.action) {
+          unawaited(viewModel.confirmRemove(id));
+        }
+      }),
+    );
+  }
+
   /// Tocar la tarjeta solo marca como leída y abre su destino, si lo tiene.
   Future<void> _openNotification(String id) async {
     final viewModel = _viewModel;
@@ -138,13 +173,16 @@ class _NotificationsPageState extends State<NotificationsPage> {
     context.push(route);
   }
 
-  /// Permite desmontar el [Dismissible] en el frame actual aunque el API falle
-  /// de inmediato y restaure la notificación en el mismo microtask.
+  /// UX-07: deslizar oculta la notificación y ofrece «Deshacer». El borrado
+  /// remoto solo ocurre cuando el aviso se cierra sin deshacer (expira, se
+  /// descarta o lo reemplaza otro). [_pendingDismissIds] permite desmontar el
+  /// [Dismissible] en el frame actual aunque la notificación regrese a la
+  /// lista en el mismo microtask.
   void _onDismissNotification(String id) {
     final viewModel = _viewModel;
     if (viewModel == null) return;
     setState(() => _pendingDismissIds.add(id));
-    unawaited(viewModel.deleteNotification(id));
+    if (viewModel.removeWithUndo(id)) _showUndoSnackBar(viewModel, id);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (_pendingDismissIds.remove(id)) {

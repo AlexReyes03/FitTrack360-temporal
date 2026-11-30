@@ -412,6 +412,9 @@ void main() {
           const Offset(-500, 0),
         );
         await tester.pumpAndSettle();
+        // El borrado remoto se ejecuta al cerrarse el aviso de «Deshacer».
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
         expect(find.text('Nuevo inicio de sesión'), findsOneWidget);
@@ -425,6 +428,92 @@ void main() {
         expect(viewModel.mutationError, isNull);
       },
     );
+
+    testWidgets(
+      'deslizar muestra «Deshacer» y lo restaura sin borrar en el API',
+      (tester) async {
+        final repository = _FakeNotificationsRepository(seed: _seed());
+        final viewModel = NotificationsViewModel(repository: repository);
+        addTearDown(viewModel.dispose);
+        await tester.pumpWidget(
+          MaterialApp(home: NotificationsPage(viewModel: viewModel)),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.drag(
+          find.byKey(const ValueKey('n-login')),
+          const Offset(-500, 0),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Nuevo inicio de sesión'), findsNothing);
+        expect(find.text(notificationDeletedMessage), findsOneWidget);
+        expect(find.widgetWithText(SnackBarAction, 'Deshacer'), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(SnackBarAction, 'Deshacer'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Nuevo inicio de sesión'), findsOneWidget);
+        expect(viewModel.notifications.map((n) => n.id), [
+          'n-login',
+          'n-password',
+          'n-reminder',
+        ]);
+        expect(repository.deleteCalls, isEmpty);
+      },
+    );
+
+    testWidgets('si no se deshace, borra en el API al cerrarse el aviso', (
+      tester,
+    ) async {
+      final repository = _FakeNotificationsRepository(seed: _seed());
+      final viewModel = NotificationsViewModel(repository: repository);
+      addTearDown(viewModel.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: NotificationsPage(viewModel: viewModel)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.drag(
+        find.byKey(const ValueKey('n-login')),
+        const Offset(-500, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(repository.deleteCalls, isEmpty);
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      expect(find.text(notificationDeletedMessage), findsNothing);
+      expect(repository.deleteCalls, ['n-login']);
+      expect(find.text('Nuevo inicio de sesión'), findsNothing);
+    });
+
+    testWidgets('borrar otra notificación confirma el borrado anterior', (
+      tester,
+    ) async {
+      final repository = _FakeNotificationsRepository(seed: _seed());
+      final viewModel = NotificationsViewModel(repository: repository);
+      addTearDown(viewModel.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: NotificationsPage(viewModel: viewModel)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.drag(
+        find.byKey(const ValueKey('n-login')),
+        const Offset(-500, 0),
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(
+        find.byKey(const ValueKey('n-password')),
+        const Offset(-500, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(repository.deleteCalls, ['n-login']);
+      expect(find.text(notificationDeletedMessage), findsOneWidget);
+    });
   });
 }
 
@@ -438,6 +527,7 @@ class _FakeNotificationsRepository implements NotificationsRepository {
   Object? updateError;
   Object? deleteError;
   int fetchCalls = 0;
+  final List<String> deleteCalls = [];
 
   @override
   Future<List<AppNotification>> fetchNotifications({
@@ -476,6 +566,7 @@ class _FakeNotificationsRepository implements NotificationsRepository {
 
   @override
   Future<void> deleteNotification(String id) {
+    deleteCalls.add(id);
     if (deleteError != null) return Future.error(deleteError!);
     _items.removeWhere((item) => item.id == id);
     return Future<void>.value();

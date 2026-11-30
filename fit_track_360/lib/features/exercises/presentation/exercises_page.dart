@@ -298,7 +298,7 @@ class _ExercisesPageState extends State<ExercisesPage> {
               child: AsyncStateView<ExercisePage>(
                 state: _state,
                 onRetry: _load,
-                loadingMessage: 'Cargando ejercicios...',
+                loadingMessage: 'Cargando ejercicios…',
                 emptyBuilder: _empty,
                 errorBuilder: (error, _) => _error(error),
                 dataBuilder: _results,

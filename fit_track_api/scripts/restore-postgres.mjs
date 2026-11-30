@@ -4,12 +4,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const dumpArg = process.argv[2];
+const dumpArg = process.argv.slice(2).find((arg) => arg !== '--');
 
 if (!dumpArg) {
-  console.error(
-    'Uso: node scripts/restore-postgres.mjs <ruta-al-dump.dump>',
-  );
+  console.error('Uso: node scripts/restore-postgres.mjs <ruta-al-dump.dump>');
   process.exit(1);
 }
 

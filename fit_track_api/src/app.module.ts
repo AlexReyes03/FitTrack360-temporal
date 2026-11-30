@@ -3,14 +3,15 @@ import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
-import { validateEnv } from './config/env';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { FoodsModule } from './foods/foods.module';
 import { HealthModule } from './health/health.module';
 import { MealsModule } from './meals/meals.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PrivacyModule } from './privacy/privacy.module';
 import { PhotosModule } from './photos/photos.module';
+import { ProgressModule } from './progress/progress.module';
 import { RoutinesModule } from './routines/routines.module';
 import { ExercisesModule } from './exercises/exercises.module';
 import { ExerciseMediaModule } from './static/exercise-media.module';
@@ -20,7 +21,7 @@ import { WorkoutsModule } from './workouts/workouts.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
+    ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
     HealthModule,
     AuthModule,
@@ -32,8 +33,10 @@ import { WorkoutsModule } from './workouts/workouts.module';
     RoutinesModule,
     FoodsModule,
     MealsModule,
+    NotificationsModule,
     ExercisesModule,
     DashboardModule,
+    ProgressModule,
     ExerciseMediaModule.register(),
   ],
   controllers: [AppController],

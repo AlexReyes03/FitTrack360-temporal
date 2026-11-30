@@ -19,6 +19,9 @@ class DsTextField extends StatefulWidget {
   final FocusNode? focusNode;
   final String? errorText;
 
+  /// Pistas para el gestor de contraseñas / autocompletado del sistema.
+  final Iterable<String>? autofillHints;
+
   const DsTextField({
     super.key,
     required this.controller,
@@ -30,6 +33,7 @@ class DsTextField extends StatefulWidget {
     this.onChanged,
     this.focusNode,
     this.errorText,
+    this.autofillHints,
   });
 
   @override
@@ -76,6 +80,7 @@ class _DsTextFieldState extends State<DsTextField> {
           autocorrect: !widget.obscureText,
           enableSuggestions: !widget.obscureText,
           onChanged: widget.onChanged,
+          autofillHints: widget.autofillHints,
           style: const TextStyle(color: AppColors.textPrimary, fontSize: 15.5),
           cursorColor: AppColors.accentWhite,
           decoration: InputDecoration(

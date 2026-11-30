@@ -236,4 +236,15 @@ void main() {
 
     expect(find.text('LOGIN'), findsOneWidget);
   });
+
+  testWidgets('«Usuario» y «Correo» declaran autofillHints', (tester) async {
+    await _pumpRegister(tester, FakeAuthService());
+
+    final fields = tester.widgetList<TextField>(find.byType(TextField));
+    final hints = fields.map((field) => field.autofillHints).toList();
+
+    // Orden: nombre, usuario, correo, contraseña, confirmación.
+    expect(hints[1], [AutofillHints.username]);
+    expect(hints[2], [AutofillHints.email]);
+  });
 }

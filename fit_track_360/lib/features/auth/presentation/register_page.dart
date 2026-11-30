@@ -179,6 +179,7 @@ class _RegisterPageState extends State<RegisterPage> {
     bool obscureText = false,
     TextInputType? keyboardType,
     FocusNode? focusNode,
+    Iterable<String>? autofillHints,
   }) {
     return DsTextField(
       controller: _controller(field),
@@ -187,6 +188,7 @@ class _RegisterPageState extends State<RegisterPage> {
       hint: hint,
       obscureText: obscureText,
       keyboardType: keyboardType,
+      autofillHints: autofillHints,
       errorText: _fieldError(field),
       enabled: !_busy,
       onChanged: (value) => _viewModel.fieldChanged(field, value),
@@ -215,6 +217,7 @@ class _RegisterPageState extends State<RegisterPage> {
               RegisterField.username,
               label: AuthMessages.usernameLabel,
               hint: AuthMessages.usernameHint,
+              autofillHints: const [AutofillHints.username],
             ),
             const SizedBox(height: AppSpacing.sm),
             _field(
@@ -222,6 +225,7 @@ class _RegisterPageState extends State<RegisterPage> {
               label: AuthMessages.emailLabel,
               hint: AuthMessages.emailHint,
               keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
               focusNode: _emailFocusNode,
             ),
             const SizedBox(height: AppSpacing.sm),

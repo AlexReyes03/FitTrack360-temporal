@@ -12,6 +12,7 @@ import '../features/notifications/data/push_device_lifecycle_service.dart';
 import '../features/notifications/presentation/notifications_scope.dart';
 import '../features/notifications/presentation/notifications_view_model.dart';
 import '../features/notifications/presentation/push_device_scope.dart';
+import 'fit_track_material_localizations.dart';
 import 'router.dart';
 
 /// Idioma único de la app: español de México (pickers, menú de texto y
@@ -22,7 +23,8 @@ const List<Locale> fitTrackSupportedLocales = <Locale>[fitTrackLocale];
 
 const List<LocalizationsDelegate<dynamic>> fitTrackLocalizationsDelegates =
     <LocalizationsDelegate<dynamic>>[
-      GlobalMaterialLocalizations.delegate,
+      // «Aceptar» en vez de «ACEPTAR» en los pickers (ver la clase).
+      FitTrackMaterialLocalizations.delegate,
       GlobalWidgetsLocalizations.delegate,
       GlobalCupertinoLocalizations.delegate,
     ];
@@ -43,8 +45,10 @@ WidgetStateColor _selectedText({Color idle = AppColors.textPrimary}) =>
       return idle;
     });
 
+/// «Cancelar» y «Aceptar» comparten color y peso (sin mayúsculas sostenidas).
 final ButtonStyle _pickerActionStyle = TextButton.styleFrom(
   foregroundColor: AppColors.accentWhite,
+  textStyle: const TextStyle(fontWeight: FontWeight.w600),
 );
 
 const ShapeBorder _pickerShape = RoundedRectangleBorder(

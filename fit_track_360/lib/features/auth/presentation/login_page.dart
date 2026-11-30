@@ -8,6 +8,7 @@ import '../../../design_system/templates/form_page_template.dart';
 import '../../../design_system/tokens/app_spacing.dart';
 import '../../../design_system/widgets/ds_text_field.dart';
 import '../../notifications/presentation/notifications_scope.dart';
+import '../../notifications/presentation/push_notifications_scope.dart';
 import '../data/firebase_auth_service.dart';
 import '../domain/auth_messages.dart';
 import '../domain/auth_validators.dart';
@@ -125,7 +126,7 @@ class _LoginPageState extends State<LoginPage> {
   void _enterApp() {
     if (!mounted) return;
     NotificationsScope.maybeOf(context)?.clearOnLogout();
-    context.go('/app');
+    context.go(PushNotificationsScope.takePendingRouteOr(context, '/app'));
   }
 
   void _openForgotPassword() {

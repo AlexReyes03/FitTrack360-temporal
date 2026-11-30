@@ -12,6 +12,7 @@ import '../../../design_system/tokens/app_spacing.dart';
 import '../../../design_system/tokens/app_typography.dart';
 import '../../../design_system/widgets/ds_text_field.dart';
 import '../../notifications/presentation/notifications_scope.dart';
+import '../../notifications/presentation/push_notifications_scope.dart';
 import '../data/firebase_auth_service.dart';
 import '../domain/auth_messages.dart';
 import '../domain/auth_validators.dart';
@@ -172,7 +173,7 @@ class _RegisterPageState extends State<RegisterPage> {
   void _enterApp() {
     if (!mounted) return;
     NotificationsScope.maybeOf(context)?.clearOnLogout();
-    context.go('/app');
+    context.go(PushNotificationsScope.takePendingRouteOr(context, '/app'));
   }
 
   Widget _field(

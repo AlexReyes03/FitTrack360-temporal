@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../design_system/tokens/app_colors.dart';
+import '../../../../design_system/tokens/app_radii.dart';
 import '../../data/exercise.dart';
 import '../../data/exercise_media.dart';
 
@@ -51,7 +52,7 @@ class ExerciseMediaView extends StatelessWidget {
         : _image(cacheWidth);
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadii.option),
       child: ColoredBox(color: const Color(0x14FFFFFF), child: media),
     );
   }
@@ -104,7 +105,7 @@ class _MediaSkeleton extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.06),
           border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadii.option),
         ),
         child: const SizedBox.expand(),
       ),

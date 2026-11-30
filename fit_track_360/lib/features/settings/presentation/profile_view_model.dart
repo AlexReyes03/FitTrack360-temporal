@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/async_state.dart';
 import '../../../core/notifications/reminder_service.dart';
 import '../../../core/security/biometric_service.dart';
+import '../../../core/units/units_preference.dart';
 import '../../auth/data/logout_service.dart';
 import '../../notifications/data/push_device_lifecycle_service.dart';
 import '../domain/export_sharer.dart';
@@ -43,13 +44,15 @@ class ProfileViewModel extends ChangeNotifier {
     required ExportSharer exportSharer,
     PushDeviceLifecycle? pushDeviceService,
     DateTime Function()? clock,
+    UnitsPreference? unitsPreference,
   }) : _repository = profileRepository,
        _reminders = reminderService,
        _biometrics = biometricService,
        _logout = logoutService,
        _sharer = exportSharer,
        _pushLifecycle = pushDeviceService,
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? DateTime.now,
+       _units = unitsPreference ?? appUnitsPreference;
 
   final ProfileRepository _repository;
   final ReminderService _reminders;
@@ -58,8 +61,17 @@ class ProfileViewModel extends ChangeNotifier {
   final ExportSharer _sharer;
   final PushDeviceLifecycle? _pushLifecycle;
   final DateTime Function() _clock;
+  final UnitsPreference _units;
 
-  AsyncState<UserProfile> state = const AsyncLoading();
+  /// Cada perfil leído o guardado publica sus unidades al resto de la app.
+  AsyncState<UserProfile> get state => _state;
+  set state(AsyncState<UserProfile> value) {
+    _state = value;
+    final units = value.dataOrNull?.preferences.units;
+    if (units != null) _units.update(units);
+  }
+
+  AsyncState<UserProfile> _state = const AsyncLoading();
 
   /// Resumen histórico del último GET; el PATCH no lo trae y no lo borra.
   int? workoutCount;

@@ -275,7 +275,7 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
             ),
           const SizedBox(height: 16),
           PrimaryButton(
-            label: widget.isSubmitting ? 'Guardando...' : 'Guardar check-in',
+            label: widget.isSubmitting ? 'Guardando…' : 'Guardar check-in',
             onPressed: widget.isSubmitting ? null : _handleSubmit,
           ),
           if (widget.feedbackMessage != null) ...[

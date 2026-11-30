@@ -262,7 +262,7 @@ class _ProgressPhotoPageState extends State<ProgressPhotoPage> {
         ),
       ] else
         PrimaryButton(
-          label: _busy ? 'Subiendo...' : 'Agregar foto',
+          label: _busy ? 'Subiendo…' : 'Agregar foto',
           onPressed: _busy ? null : _openChoices,
         ),
       if (_cameraDenial != _CameraDenial.none) ...[

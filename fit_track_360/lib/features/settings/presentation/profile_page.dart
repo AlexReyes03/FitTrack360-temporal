@@ -498,7 +498,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               const SizedBox(height: 16),
               PrimaryButton(
-                label: _vm.saving ? 'Guardando...' : 'Guardar cambios',
+                label: _vm.saving ? 'Guardando…' : 'Guardar cambios',
                 onPressed: _vm.saving ? null : _save,
               ),
             ],

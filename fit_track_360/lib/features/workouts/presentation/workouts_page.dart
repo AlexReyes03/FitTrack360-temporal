@@ -177,7 +177,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
         OfflineBanner(service: _connectivity, onRetry: _load),
         Row(
           children: [
-            if (Navigator.of(context).canPop())
+            if (HomeNavigationShell.canGoBack(context))
               IconButton(
                 tooltip: 'Volver',
                 onPressed: () => Navigator.of(context).maybePop(),

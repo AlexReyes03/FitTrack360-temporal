@@ -342,7 +342,7 @@ class _TrackerSessionPageState extends State<TrackerSessionPage> {
       locationMode: vm.locationMode,
       gpsStatusLabel: vm.gpsStatusLabel,
       manualZoneController: _manualZoneController,
-      finishLabel: finishing ? 'Guardando...' : 'Finalizar sesión',
+      finishLabel: finishing ? 'Guardando…' : 'Finalizar sesión',
       onBack: _requestExit,
       onChangeExercise: _pickExercise,
       onPreviousExercise: multiple && vm.hasPreviousExercise

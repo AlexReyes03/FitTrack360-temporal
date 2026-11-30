@@ -281,22 +281,25 @@ void main() {
     expect(() => api.getById('r1'), throwsA(isA<SessionExpiredException>()));
   });
 
-  test('propaga el mensaje de error del API', () async {
-    final api = _api(
-      MockClient((request) async {
-        return _json({'message': 'Rutinas no disponibles'}, 500);
-      }),
-    );
+  test(
+    'un 500 del API se muestra con el mensaje genérico en español',
+    () async {
+      final api = _api(
+        MockClient((request) async {
+          return _json({'message': 'Rutinas no disponibles'}, 500);
+        }),
+      );
 
-    expect(
-      () => api.list(),
-      throwsA(
-        isA<AuthApiException>().having(
-          (error) => error.message,
-          'message',
-          'Rutinas no disponibles',
+      expect(
+        () => api.list(),
+        throwsA(
+          isA<AuthApiException>().having(
+            (error) => error.message,
+            'message',
+            apiUnavailableMessage,
+          ),
         ),
-      ),
-    );
-  });
+      );
+    },
+  );
 }

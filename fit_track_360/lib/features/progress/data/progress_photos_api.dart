@@ -37,7 +37,7 @@ class ProgressPhotosApi
   }) async {
     if (metricId != null && mealId != null) {
       throw const ProgressPhotoValidationException(
-        'Indique comida o métrica, no ambas',
+        'Elige una comida o una métrica, no ambas.',
       );
     }
     final fields = <String, String>{'metricId': ?metricId, 'mealId': ?mealId};

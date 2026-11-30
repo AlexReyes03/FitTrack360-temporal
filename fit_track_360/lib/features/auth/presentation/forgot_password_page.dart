@@ -127,7 +127,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                       ),
                       const SizedBox(height: 24),
                       PrimaryButton(
-                        label: _submitting ? 'Enviando...' : 'Enviar enlace',
+                        label: _submitting ? 'Enviando…' : 'Enviar enlace',
                         onPressed: _submitting ? null : _submit,
                       ),
                       if (_error != null) ...[

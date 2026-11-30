@@ -400,8 +400,7 @@ void main() {
     ) async {
       final deps = _Deps(revokeFails: true);
       await _pump(tester, deps);
-      await tester.tap(find.text('Cerrar sesión'));
-      await tester.pumpAndSettle();
+      await _logoutAndConfirm(tester);
       expect(deps.storage.accessToken, isNull);
       expect(find.text('login'), findsOneWidget);
     });
@@ -442,8 +441,7 @@ void main() {
 
         // Cerrar sesión revoca el token FCM aunque falle y navega a /login.
         push.revokeError = Exception('sin red');
-        await tester.tap(find.text('Cerrar sesión'));
-        await tester.pumpAndSettle();
+        await _logoutAndConfirm(tester);
         expect(push.revokeCalls, 2);
         expect(deps.storage.accessToken, isNull);
         expect(find.text('login'), findsOneWidget);
@@ -487,8 +485,7 @@ void main() {
         await tester.pumpWidget(MaterialApp.router(routerConfig: router));
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Cerrar sesión'));
-        await tester.pumpAndSettle();
+        await _logoutAndConfirm(tester);
 
         expect(push.revokeCalls, 1);
         expect(find.text('login'), findsOneWidget);
@@ -551,8 +548,7 @@ void main() {
         expect(notifications.unreadCount, 1);
         expect(notifications.notifications, hasLength(1));
 
-        await tester.tap(find.byKey(const Key('profile-logout-button')));
-        await tester.pumpAndSettle();
+        await _logoutAndConfirm(tester);
 
         expect(notifications.notifications, isEmpty);
         expect(notifications.unreadCount, 0);
@@ -636,6 +632,8 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('profile-logout-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('logout-confirm')));
       await tester.pump();
 
       final busyButton = tester.widget<PrimaryButton>(
@@ -699,8 +697,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(scopedPush.revokeCalls, 1);
 
-        await tester.tap(find.text('Cerrar sesión'));
-        await tester.pumpAndSettle();
+        await _logoutAndConfirm(tester);
         expect(scopedPush.revokeCalls, 2);
         expect(find.text('login'), findsOneWidget);
 
@@ -1088,6 +1085,150 @@ void main() {
       expect(find.byType(PrivacyNoticePage), findsNothing);
     });
   });
+
+  group('UX-07 confirmaciones', () {
+    testWidgets('«Cerrar sesión» no cierra la sesión sin confirmar', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      await _pump(tester, deps);
+
+      await tester.tap(find.byKey(const Key('profile-logout-button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('¿Cerrar sesión?'), findsOneWidget);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('¿Cerrar sesión?'), findsNothing);
+      expect(deps.storage.accessToken, 'access');
+      expect(deps.push.revokeCalls, 0);
+      expect(find.text('login'), findsNothing);
+      expect(find.byType(ProfilePage), findsOneWidget);
+    });
+
+    testWidgets('al confirmar «Cerrar sesión» limpia la sesión y va a login', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      await _pump(tester, deps);
+
+      await _logoutAndConfirm(tester);
+
+      expect(deps.storage.accessToken, isNull);
+      expect(find.text('login'), findsOneWidget);
+    });
+
+    testWidgets('con cambios sin guardar, «Volver» pregunta antes de salir', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      await _pumpPushed(tester, deps);
+      await tester.enterText(_field('Nombre'), 'Bea');
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Descartar cambios?'), findsOneWidget);
+
+      await tester.tap(find.text('Seguir editando'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfilePage), findsOneWidget);
+      expect(find.text('Bea'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Descartar'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfilePage), findsNothing);
+      expect(find.text('inicio'), findsOneWidget);
+      expect(deps.repository.updates, isEmpty);
+    });
+
+    testWidgets('el gesto de volver del sistema también pregunta', (
+      tester,
+    ) async {
+      await _pumpPushed(tester, _Deps());
+      await tester.enterText(_field('Calorías (kcal)'), '1800');
+      await tester.pump();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text('¿Descartar cambios?'), findsOneWidget);
+      expect(find.byType(ProfilePage), findsOneWidget);
+    });
+
+    testWidgets('sin cambios o tras guardarlos, «Volver» sale sin preguntar', (
+      tester,
+    ) async {
+      await _pumpPushed(tester, _Deps());
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Descartar cambios?'), findsNothing);
+      expect(find.text('inicio'), findsOneWidget);
+
+      await tester.tap(find.text('abrir perfil'));
+      await tester.pumpAndSettle();
+      await tester.enterText(_field('Nombre'), 'Bea');
+      await tester.tap(find.text('Guardar cambios'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Descartar cambios?'), findsNothing);
+      expect(find.text('inicio'), findsOneWidget);
+    });
+  });
+}
+
+/// Toca «Cerrar sesión» y confirma en el diálogo (UX-07).
+Future<void> _logoutAndConfirm(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('profile-logout-button')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const Key('logout-confirm')));
+  await tester.pumpAndSettle();
+}
+
+/// Perfil abierto con `push` desde otra ruta, para probar «Volver».
+Future<void> _pumpPushed(WidgetTester tester, _Deps deps) async {
+  tester.view.physicalSize = const Size(1200, 6000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final router = GoRouter(
+    initialLocation: '/inicio',
+    routes: [
+      GoRoute(
+        path: '/inicio',
+        builder: (context, state) => Scaffold(
+          body: Column(
+            children: [
+              const Text('inicio'),
+              TextButton(
+                onPressed: () => context.push('/perfil'),
+                child: const Text('abrir perfil'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/perfil',
+        builder: (context, state) => ProfilePage(
+          repository: deps.repository,
+          reminderService: deps.reminders,
+          biometricService: deps.biometrics,
+          exportSharer: deps.sharer,
+          connectivityService: deps.connectivity,
+          pushDeviceService: deps.push,
+        ),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('abrir perfil'));
+  await tester.pumpAndSettle();
 }
 
 /// Retrasa el GET para observar el estado Loading.

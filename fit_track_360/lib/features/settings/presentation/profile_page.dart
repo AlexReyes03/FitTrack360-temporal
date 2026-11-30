@@ -95,6 +95,9 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _loggingOut = false;
   bool _redirectingToLogin = false;
 
+  /// Ya se confirmó descartar los cambios: el siguiente pop no pregunta.
+  bool _leaving = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -175,20 +178,57 @@ class _ProfilePageState extends State<ProfilePage> {
     super.dispose();
   }
 
-  void _onFormEdited(String _) => _vm.formEdited();
+  void _onFormEdited(String _) {
+    _vm.formEdited();
+    // Actualiza `PopScope.canPop` con el estado de cambios sin guardar.
+    if (mounted) setState(() {});
+  }
+
+  ProfileForm _currentForm() => ProfileForm(
+    displayName: _name.text,
+    dailyCalorieGoal: _calories.text,
+    proteinGoalG: _protein.text,
+    carbsGoalG: _carbs.text,
+    fatGoalG: _fat.text,
+    restSeconds: _rest.text,
+  );
+
+  /// UX-07: el formulario tiene cambios que aún no se guardan.
+  bool get _hasUnsavedChanges {
+    final profile = _vm.profile;
+    return profile != null && _currentForm().hasChangesFrom(profile);
+  }
 
   Future<void> _save() async {
     FocusScope.of(context).unfocus();
-    await _vm.save(
-      ProfileForm(
-        displayName: _name.text,
-        dailyCalorieGoal: _calories.text,
-        proteinGoalG: _protein.text,
-        carbsGoalG: _carbs.text,
-        fatGoalG: _fat.text,
-        restSeconds: _rest.text,
+    await _vm.save(_currentForm());
+  }
+
+  /// «Volver»: con cambios sin guardar pregunta antes de salir.
+  void _onBackPressed() {
+    if (_hasUnsavedChanges && !_leaving) {
+      unawaited(_confirmDiscard());
+      return;
+    }
+    _goBack();
+  }
+
+  void _goBack() => context.canPop() ? context.pop() : context.go('/app');
+
+  Future<void> _confirmDiscard() async {
+    final discard = await showProfileGlassDialog<bool>(
+      context: context,
+      builder: (context) => const _ConfirmDialog(
+        title: '¿Descartar cambios?',
+        message: 'Si sales ahora, perderás lo que capturaste.',
+        confirmLabel: 'Descartar',
+        confirmKey: Key('discard-changes-confirm'),
+        cancelLabel: 'Seguir editando',
       ),
     );
+    if (discard != true || !mounted) return;
+    setState(() => _leaving = true);
+    _goBack();
   }
 
   /// Comparte el archivo; si el plugin falla, muestra el JSON para copiarlo.
@@ -205,7 +245,15 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _confirmDeleteAccount() async {
     final confirmed = await showProfileGlassDialog<bool>(
       context: context,
-      builder: (context) => const _DeleteAccountDialog(),
+      builder: (context) => const _ConfirmDialog(
+        title: '¿Eliminar tu cuenta?',
+        message:
+            'Borraremos tu perfil, entrenamientos, rutinas, comidas, medidas '
+            'y fotos. No podrás recuperarlos. Si quieres conservar una copia, '
+            'exporta tus datos antes.',
+        confirmLabel: 'Sí, eliminar mi cuenta',
+        confirmKey: Key('delete-account-confirm'),
+      ),
     );
     if (confirmed != true || !mounted) return;
     final deleted = await _vm.deleteAccount();
@@ -221,7 +269,18 @@ class _ProfilePageState extends State<ProfilePage> {
     return box.localToGlobal(Offset.zero) & box.size;
   }
 
+  /// UX-07: cerrar sesión pide confirmación antes de limpiar la sesión.
   Future<void> _logout() async {
+    final confirmed = await showProfileGlassDialog<bool>(
+      context: context,
+      builder: (context) => const _ConfirmDialog(
+        title: '¿Cerrar sesión?',
+        message: 'Tendrás que volver a iniciar sesión para ver tus datos.',
+        confirmLabel: 'Cerrar sesión',
+        confirmKey: Key('logout-confirm'),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() => _loggingOut = true);
     await _vm.logout();
     if (!mounted) return;
@@ -252,8 +311,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   if (showBack)
                     IconButton(
                       tooltip: 'Volver',
-                      onPressed: () =>
-                          context.canPop() ? context.pop() : context.go('/app'),
+                      onPressed: _onBackPressed,
                       icon: const Icon(
                         Icons.arrow_back,
                         color: AppColors.textSecondary,
@@ -292,9 +350,18 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
       ),
     );
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: embedded ? content : AppBackground(child: SafeArea(child: content)),
+    // UX-07: el gesto de volver del sistema también pregunta.
+    return PopScope<Object?>(
+      canPop: _leaving || !_hasUnsavedChanges,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_confirmDiscard());
+      },
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: embedded
+            ? content
+            : AppBackground(child: SafeArea(child: content)),
+      ),
     );
   }
 
@@ -609,9 +676,22 @@ class _ExportFallbackDialogState extends State<_ExportFallbackDialog> {
   }
 }
 
-/// Confirmación destructiva: devuelve true solo si el usuario confirma.
-class _DeleteAccountDialog extends StatelessWidget {
-  const _DeleteAccountDialog();
+/// Confirmación destructiva glass: devuelve true solo si el usuario confirma
+/// (eliminar cuenta, cerrar sesión y descartar cambios).
+class _ConfirmDialog extends StatelessWidget {
+  const _ConfirmDialog({
+    required this.title,
+    required this.message,
+    required this.confirmLabel,
+    required this.confirmKey,
+    this.cancelLabel = 'Cancelar',
+  });
+
+  final String title;
+  final String message;
+  final String confirmLabel;
+  final Key confirmKey;
+  final String cancelLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -619,13 +699,11 @@ class _DeleteAccountDialog extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('¿Eliminar tu cuenta?', style: _sectionTitle),
+        Text(title, style: _sectionTitle),
         const SizedBox(height: 8),
-        const Text(
-          'Borraremos tu perfil, entrenamientos, rutinas, comidas, medidas y '
-          'fotos. No podrás recuperarlos. Si quieres conservar una copia, '
-          'exporta tus datos antes.',
-          style: TextStyle(
+        Text(
+          message,
+          style: const TextStyle(
             color: AppColors.textSecondary,
             fontSize: 14,
             height: 1.45,
@@ -633,14 +711,14 @@ class _DeleteAccountDialog extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         PrimaryButton(
-          key: const Key('delete-account-confirm'),
-          label: 'Sí, eliminar mi cuenta',
+          key: confirmKey,
+          label: confirmLabel,
           variant: PrimaryButtonVariant.destructive,
           onPressed: () => Navigator.of(context).pop(true),
         ),
         const SizedBox(height: 10),
         ProfileGlassButton(
-          label: 'Cancelar',
+          label: cancelLabel,
           onPressed: () => Navigator.of(context).pop(false),
         ),
       ],

@@ -802,6 +802,9 @@ void main() {
 
         await tester.tap(find.byKey(const Key('profile-logout-button')));
         await tester.pumpAndSettle();
+        // UX-07: cerrar sesión pide confirmación.
+        await tester.tap(find.byKey(const Key('logout-confirm')));
+        await tester.pumpAndSettle();
 
         expect(push.revokeCalls, 1);
         expect(storage.accessToken, isNull);

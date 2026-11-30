@@ -145,6 +145,7 @@ Family: system sans (SF Pro / Inter / Segoe / Roboto). Body line-height ≈ 1.55
 | `authTitle` | 800 | 28 | `text.primary` | Login / register / recover title | 28 (auth) |
 | `metricValue` | 800 | 28 | `text.primary` | Hero number in a metric card | 28 (dashboard) |
 | `headline` | 800 | 22 | `text.primary` | Greeting, profile name, exercise name, EndState | 22, 18 (profile/placeholder) |
+| `dialogTitle` | 800 | 20 | `text.primary` | GlassDialog title | 20 (dialog) |
 | `sectionTitle` | 700 | 16 | `text.primary` | Card / section header | 16, 18 (`_sectionTitle` in profile) |
 | `cta` | 800 | 16 | `text.onAccent` | Primary button | — |
 | `secondaryCta` | 700 | 15.5 | `text.primary` | Glass secondary button | 15.5 |

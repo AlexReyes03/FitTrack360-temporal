@@ -253,6 +253,12 @@ void main() {
         color: AppColors.textPrimary,
       );
       expectStyle(
+        AppTypography.dialogTitle,
+        size: 20,
+        weight: FontWeight.w800,
+        color: AppColors.textPrimary,
+      );
+      expectStyle(
         AppTypography.sectionTitle,
         size: 16,
         weight: FontWeight.w700,
@@ -320,6 +326,7 @@ void main() {
         AppTypography.pageTitle.fontSize!,
         AppTypography.authTitle.fontSize!,
         AppTypography.headline.fontSize!,
+        AppTypography.dialogTitle.fontSize!,
         AppTypography.sectionTitle.fontSize!,
         AppTypography.cardTitle.fontSize!,
         AppTypography.label.fontSize!,

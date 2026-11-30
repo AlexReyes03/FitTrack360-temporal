@@ -43,6 +43,7 @@ class ProgressPage extends StatefulWidget {
     this.onSelectCheckInPhoto,
     this.onRemoveCheckInPhoto,
     this.onSubmitCheckIn,
+    this.onCheckInEdited,
     this.onComparePhotos,
     this.onAddPhoto,
     this.onRetryChart,
@@ -77,6 +78,9 @@ class ProgressPage extends StatefulWidget {
   final VoidCallback? onSelectCheckInPhoto;
   final VoidCallback? onRemoveCheckInPhoto;
   final ValueChanged<ProgressCheckInDraft>? onSubmitCheckIn;
+
+  /// El formulario cambió o falló su validación: se borra el aviso anterior.
+  final VoidCallback? onCheckInEdited;
   final VoidCallback? onComparePhotos;
   final VoidCallback? onAddPhoto;
   final VoidCallback? onRetryChart;
@@ -265,6 +269,7 @@ class _ProgressPageState extends State<ProgressPage> {
               onSelectPhoto: widget.onSelectCheckInPhoto,
               onRemovePhoto: widget.onRemoveCheckInPhoto,
               onSubmit: widget.onSubmitCheckIn,
+              onEdited: widget.onCheckInEdited,
             ),
             const SizedBox(height: 16),
             ProgressHistoryCard(

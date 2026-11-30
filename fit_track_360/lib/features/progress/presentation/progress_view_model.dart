@@ -12,6 +12,7 @@ import '../domain/progress_photo.dart';
 import '../domain/progress_photo_errors.dart';
 import '../domain/progress_photo_meta.dart';
 import '../domain/progress_photos_repository.dart';
+import 'progress_photo_format.dart';
 import 'state/progress_view_state.dart';
 
 /// Mensaje de degradación cuando no se inyecta [ProgressMetricsRepository].
@@ -250,6 +251,15 @@ class ProgressViewModel extends ChangeNotifier {
       isSubmittingCheckIn = false;
       _notify();
     }
+  }
+
+  /// Borra el aviso del último envío al editar el formulario o al aparecer
+  /// un error de validación, para no dejar «registrado correctamente» junto
+  /// a un error nuevo.
+  void clearCheckInFeedback() {
+    if (checkInFeedback == null) return;
+    checkInFeedback = null;
+    _notify();
   }
 
   void _setFeedback(String message, ProgressFeedbackTone tone) {
@@ -500,7 +510,7 @@ class ProgressViewModel extends ChangeNotifier {
 
   static String _shortDate(DateTime value) {
     final local = value.toLocal();
-    return '${local.day} ${_months[local.month - 1]}';
+    return '${local.day} ${progressMonthAbbreviations[local.month - 1]}';
   }
 
   static String _weightLabel(double value) => '${value.toStringAsFixed(1)} kg';
@@ -510,25 +520,7 @@ class ProgressViewModel extends ChangeNotifier {
     return value.toStringAsFixed(1);
   }
 
-  static String _formatDay(DateTime value) {
-    final local = value.toLocal();
-    return '${local.day} ${_months[local.month - 1]} ${local.year}';
-  }
-
-  static const _months = [
-    'ene',
-    'feb',
-    'mar',
-    'abr',
-    'may',
-    'jun',
-    'jul',
-    'ago',
-    'sep',
-    'oct',
-    'nov',
-    'dic',
-  ];
+  static String _formatDay(DateTime value) => formatPhotoDate(value);
 
   /// Expone estados AsyncState útiles para tests de VM.
   AsyncState<ProgressChartData> get chartAsync => switch (chartStatus) {

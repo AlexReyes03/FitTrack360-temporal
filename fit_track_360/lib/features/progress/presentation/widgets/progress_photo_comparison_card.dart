@@ -42,7 +42,8 @@ class ProgressPhotoComparisonCard extends StatelessWidget {
 
     return ProgressSectionShell(
       title: 'Comparación de fotos',
-      subtitle: 'Vista lado a lado: Inicial vs Actual',
+      // Neutro respecto al layout: en pantallas angostas las fotos se apilan.
+      subtitle: 'Tu foto inicial y la más reciente',
       status: effectiveStatus,
       emptyTitle: 'Sin fotos para comparar',
       emptyDescription:

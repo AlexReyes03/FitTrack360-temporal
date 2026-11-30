@@ -30,6 +30,7 @@ class ProgressCheckInCard extends StatefulWidget {
     this.onSelectPhoto,
     this.onRemovePhoto,
     this.onSubmit,
+    this.onEdited,
     this.onRetry,
   });
 
@@ -56,6 +57,10 @@ class ProgressCheckInCard extends StatefulWidget {
   final VoidCallback? onSelectPhoto;
   final VoidCallback? onRemovePhoto;
   final ValueChanged<ProgressCheckInDraft>? onSubmit;
+
+  /// Se llama al editar un campo o al fallar la validación: el aviso del
+  /// envío anterior ya no aplica.
+  final VoidCallback? onEdited;
   final VoidCallback? onRetry;
 
   @override
@@ -143,6 +148,7 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
     if (weightKg == null ||
         bodyFatValidation.error != null ||
         waistValidation.error != null) {
+      widget.onEdited?.call();
       return;
     }
 
@@ -182,6 +188,7 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
             enabled: !widget.isSubmitting,
             errorText: _weightError,
             onChanged: (_) {
+              widget.onEdited?.call();
               if (_weightError != null) {
                 setState(() => _weightError = null);
               }
@@ -203,6 +210,7 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
                   enabled: !widget.isSubmitting,
                   errorText: _bodyFatError,
                   onChanged: (_) {
+                    widget.onEdited?.call();
                     if (_bodyFatError != null) {
                       setState(() => _bodyFatError = null);
                     }
@@ -222,6 +230,7 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
                   enabled: !widget.isSubmitting,
                   errorText: _waistError,
                   onChanged: (_) {
+                    widget.onEdited?.call();
                     if (_waistError != null) {
                       setState(() => _waistError = null);
                     }
@@ -237,6 +246,7 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
             label: 'Notas del día (opcional)',
             hint: 'Ej. Medición en ayunas, buen descanso',
             enabled: !widget.isSubmitting,
+            onChanged: (_) => widget.onEdited?.call(),
           ),
           const SizedBox(height: 14),
           _PhotoSlotButton(

@@ -468,6 +468,47 @@ void main() {
   );
 
   testWidgets(
+    'el aviso de éxito desaparece al editar o al aparecer un error de validación',
+    (tester) async {
+      final vm = ProgressViewModel(
+        photos: FakeProgressPhotosRepository(),
+        metrics: FakeProgressMetricsRepository(),
+        clock: () => DateTime.utc(2026, 11, 15, 12),
+      );
+      addTearDown(vm.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: ProgressShellPage(viewModel: vm)),
+      );
+      await tester.pumpAndSettle();
+
+      Future<void> save() async {
+        await tester.ensureVisible(find.text('Guardar check-in'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Guardar check-in'));
+        await tester.pumpAndSettle();
+      }
+
+      await tester.ensureVisible(fieldFor('checkin-weight-field'));
+      await tester.enterText(fieldFor('checkin-weight-field'), '75.0');
+      await save();
+      expect(find.text('Check-in registrado correctamente.'), findsOneWidget);
+
+      // Un error de validación nuevo reemplaza al éxito anterior.
+      await save();
+      expect(find.text('Check-in registrado correctamente.'), findsNothing);
+      expect(vm.checkInFeedback, isNull);
+
+      // Editar cualquier campo también lo borra.
+      await tester.enterText(fieldFor('checkin-weight-field'), '74.0');
+      await save();
+      expect(find.text('Check-in registrado correctamente.'), findsOneWidget);
+      await tester.enterText(fieldFor('checkin-notes-field'), 'Nota');
+      await tester.pump();
+      expect(find.text('Check-in registrado correctamente.'), findsNothing);
+    },
+  );
+
+  testWidgets(
     'check-in con peso, medidas opcionales y foto limpia formulario y actualiza Inicial vs Actual',
     (tester) async {
       final metrics = FakeProgressMetricsRepository();

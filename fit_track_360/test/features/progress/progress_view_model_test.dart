@@ -407,6 +407,25 @@ void main() {
       },
     );
 
+    test('editar el formulario borra el aviso del último check-in', () async {
+      final vm = _metricsVm(
+        FakeProgressMetricsRepository(),
+        photos: FakeProgressPhotosRepository(),
+      );
+      await vm.submitCheckIn(_draft);
+      expect(vm.checkInFeedback, 'Check-in registrado correctamente.');
+      var notified = 0;
+      vm.addListener(() => notified++);
+
+      vm.clearCheckInFeedback();
+
+      expect(vm.checkInFeedback, isNull);
+      expect(notified, 1);
+      vm.clearCheckInFeedback();
+      expect(notified, 1, reason: 'sin aviso no vuelve a notificar');
+      vm.dispose();
+    });
+
     test('check-in con foto vincula metricId y muestra el peso real', () async {
       final metrics = FakeProgressMetricsRepository();
       final photos = FakeProgressPhotosRepository();

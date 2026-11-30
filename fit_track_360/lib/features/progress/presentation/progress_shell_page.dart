@@ -195,6 +195,7 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
           onRangeChanged: _vm.setRange,
           onSelectCheckInPhoto: _selectCheckInPhoto,
           onRemoveCheckInPhoto: _vm.clearPendingPhoto,
+          onCheckInEdited: _vm.clearCheckInFeedback,
           // El resultado se muestra dentro del formulario (checkInFeedback).
           onSubmitCheckIn: (ProgressCheckInDraft draft) =>
               _vm.submitCheckIn(draft),

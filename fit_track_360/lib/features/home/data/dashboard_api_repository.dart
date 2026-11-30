@@ -34,7 +34,7 @@ class DashboardApiRepository implements DashboardRepository {
     }
     final body = jsonDecode(utf8.decode(response.bodyBytes));
     if (body is! Map<String, dynamic>) {
-      throw const AuthApiException('No se pudo conectar');
+      throw const AuthApiException(apiNetworkErrorMessage);
     }
     return DashboardToday.fromJson(body);
   }

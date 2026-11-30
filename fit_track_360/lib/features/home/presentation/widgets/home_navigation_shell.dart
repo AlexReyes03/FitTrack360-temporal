@@ -37,8 +37,24 @@ class HomeNavigationShell extends StatelessWidget {
         null;
   }
 
+  /// Si la vista en [context] debe ofrecer «Volver».
+  ///
+  /// Solo cuenta rutas que quedan *debajo* de la vista: en su propio navigator
+  /// o, para una pestaña, debajo del shell. Los diálogos y hojas inferiores
+  /// abiertos *encima* no cuentan; `context.canPop()` sí los contaba y la
+  /// flecha aparecía detrás del scrim al reconstruirse la vista.
+  static bool canGoBack(BuildContext context) {
+    if (ModalRoute.of(context)?.impliesAppBarDismissal ?? false) return true;
+    return context
+            .dependOnInheritedWidgetOfExactType<_HomeNavigationShellScope>()
+            ?.shellHasRouteBelow ??
+        false;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final shellHasRouteBelow =
+        ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: AppBackground(
@@ -56,6 +72,7 @@ class HomeNavigationShell extends StatelessWidget {
                   ?header,
                   Expanded(
                     child: _HomeNavigationShellScope(
+                      shellHasRouteBelow: shellHasRouteBelow,
                       // El shell ya absorbe el inset superior y la barra
                       // inferior absorbe el inferior.
                       child: MediaQuery.removePadding(
@@ -83,8 +100,15 @@ class HomeNavigationShell extends StatelessWidget {
 }
 
 class _HomeNavigationShellScope extends InheritedWidget {
-  const _HomeNavigationShellScope({required super.child});
+  const _HomeNavigationShellScope({
+    required this.shellHasRouteBelow,
+    required super.child,
+  });
+
+  /// Hay una ruta debajo del shell (p. ej. se abrió encima de otra página).
+  final bool shellHasRouteBelow;
 
   @override
-  bool updateShouldNotify(_HomeNavigationShellScope oldWidget) => false;
+  bool updateShouldNotify(_HomeNavigationShellScope oldWidget) =>
+      shellHasRouteBelow != oldWidget.shellHasRouteBelow;
 }

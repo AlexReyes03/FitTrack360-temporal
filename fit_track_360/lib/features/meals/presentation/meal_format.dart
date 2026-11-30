@@ -1,12 +1,8 @@
+import '../../../core/format/app_format.dart';
 import '../domain/macros.dart';
 
-/// Hasta una décima, sin ceros sobrantes.
-String formatAmount(double value) {
-  final rounded = (value * 10).round() / 10;
-  return rounded == rounded.roundToDouble()
-      ? rounded.toInt().toString()
-      : rounded.toString();
-}
+/// Hasta una décima, sin ceros sobrantes y con separador de miles es-MX.
+String formatAmount(double value) => AppFormat.number(value);
 
 String formatMacros(Macros macros) =>
     '${formatAmount(macros.kcal)} kcal · P ${formatAmount(macros.proteinG)} g'

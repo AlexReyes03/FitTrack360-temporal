@@ -6,6 +6,7 @@ import 'package:fit_track_360/features/notifications/data/device_token_api.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:fit_track_360/features/auth/data/auth_api.dart';
 
 class _FakeStorage implements SessionStorage {
   String? access = 'access';
@@ -81,7 +82,7 @@ void main() {
       api.registerDeviceToken(token: 'tok-1', platform: 'android'),
       throwsA(
         isA<DeviceTokenApiException>()
-            .having((error) => error.message, 'message', 'token inválido')
+            .having((error) => error.message, 'message', apiValidationMessage)
             .having((error) => error.statusCode, 'statusCode', 400),
       ),
     );
@@ -156,7 +157,7 @@ void main() {
       api.revokeDeviceToken(token: 'tok-1'),
       throwsA(
         isA<DeviceTokenApiException>()
-            .having((error) => error.message, 'message', 'fallo interno')
+            .having((error) => error.message, 'message', apiUnavailableMessage)
             .having((error) => error.statusCode, 'statusCode', 500),
       ),
     );

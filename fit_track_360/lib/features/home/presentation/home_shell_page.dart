@@ -221,6 +221,11 @@ class _HomeShellPageState extends State<HomeShellPage> {
                   color: AppColors.accentWhite,
                   backgroundColor: AppColors.bgMid,
                   child: SingleChildScrollView(
+                    // Guarda el offset en el PageStorage de la ruta de Inicio:
+                    // si el Scrollable se vuelve a crear (p. ej. al reconstruir
+                    // el shell), recupera la posición en vez de volver arriba
+                    // (#252).
+                    key: homeDashboardScrollKey,
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
                     child: Column(
@@ -294,6 +299,9 @@ class _HomeShellPageState extends State<HomeShellPage> {
     );
   }
 }
+
+/// Clave de [PageStorage] del scroll del dashboard de Inicio (#252).
+const homeDashboardScrollKey = PageStorageKey<String>('home-dashboard-scroll');
 
 DashboardBlockStatus _blockStatus<T>(AsyncState<T> state) {
   return switch (state) {

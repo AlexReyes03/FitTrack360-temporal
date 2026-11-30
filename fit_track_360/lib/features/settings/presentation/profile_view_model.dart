@@ -4,7 +4,7 @@ import 'dart:ui' show Rect;
 import 'package:flutter/foundation.dart';
 
 import '../../../core/async_state.dart';
-import '../../../core/network/api_client.dart';
+import '../../../core/network/api_client.dart' show SessionExpiredException;
 import '../../../core/notifications/reminder_service.dart';
 import '../../../core/security/biometric_service.dart';
 import '../../../core/units/units_preference.dart';
@@ -28,12 +28,32 @@ const biometricFailedMessage =
 const exportUnavailableMessage =
     'La exportación aún no está disponible. Intenta más tarde.';
 const exportShareFailedMessage =
-    'No se pudo abrir el menú para compartir. Copia tus datos desde aquí.';
+    'No se pudo abrir el menú para compartir. Copia tus datos desde la '
+    'ventana que abrimos.';
 const saveFailedMessage =
     'No se pudieron guardar los cambios. Intenta de nuevo.';
+const formSavedMessage = 'Cambios guardados.';
+const preferenceSavedMessage = 'Preferencia guardada.';
+const preferenceFailedMessage =
+    'No se pudo guardar la preferencia. Intenta de nuevo.';
 const deleteAccountFailedMessage =
     'No se pudo eliminar la cuenta. Intenta de nuevo.';
 const sessionExpiredMessage = 'Tu sesión expiró. Inicia sesión de nuevo.';
+
+/// Tono del aviso: éxito (neutro con palomita), aviso (ámbar) o error (rojo).
+enum ProfileFeedbackKind { success, warning, error }
+
+/// Aviso no bloqueante que la vista muestra junto a la acción que lo causó.
+class ProfileFeedback {
+  const ProfileFeedback(this.text, this.kind);
+
+  const ProfileFeedback.success(this.text) : kind = ProfileFeedbackKind.success;
+  const ProfileFeedback.warning(this.text) : kind = ProfileFeedbackKind.warning;
+  const ProfileFeedback.error(this.text) : kind = ProfileFeedbackKind.error;
+
+  final String text;
+  final ProfileFeedbackKind kind;
+}
 
 /// Hora local del recordatorio diario (P3, programación inexacta).
 const reminderHour = 20;
@@ -81,13 +101,26 @@ class ProfileViewModel extends ChangeNotifier {
   int? workoutCount;
   bool reminderSupported = false;
   bool biometricAvailable = false;
-  bool saving = false;
-  bool deleting = false;
-  bool sessionExpired = false;
   Map<String, String> fieldErrors = const {};
 
-  /// Aviso no bloqueante (éxito o fallo) para mostrar en la vista.
-  String? message;
+  /// Regla de guardado: el formulario (nombre, metas y descanso) se guarda
+  /// con «Guardar cambios»; unidades e interruptores, al instante.
+  bool savingForm = false;
+  bool updatingPreferences = false;
+  bool exporting = false;
+  bool deleting = false;
+
+  /// El API rechazó la sesión: la vista debe volver a `/login`.
+  bool sessionExpired = false;
+
+  /// Avisos por sección, para mostrarlos junto a su acción.
+  ProfileFeedback? formFeedback;
+  ProfileFeedback? preferencesFeedback;
+  ProfileFeedback? dataFeedback;
+  ProfileFeedback? _lastFeedback;
+
+  /// Texto del aviso más reciente, de cualquier sección.
+  String? get message => _lastFeedback?.text;
 
   /// true cuando el permiso de P3 quedó denegado permanentemente.
   bool showOpenSettings = false;
@@ -107,6 +140,12 @@ class ProfileViewModel extends ChangeNotifier {
       if (result != null && result.preferences.notificationsEnabled) {
         unawaited(_syncPush(notificationsEnabled: true));
       }
+    } on SessionExpiredException catch (error, stackTrace) {
+      state = AsyncError(error, stackTrace);
+      workoutCount = null;
+      sessionExpired = true;
+      _notify();
+      return;
     } catch (error, stackTrace) {
       state = AsyncError(error, stackTrace);
       workoutCount = null; // El resumen se omite si el API no responde.
@@ -124,66 +163,124 @@ class ProfileViewModel extends ChangeNotifier {
     }
   }
 
-  /// Valida en cliente y, si pasa, envía nombre, metas y preferencias.
-  Future<bool> save(
-    ProfileForm form, {
-    required WeightUnit weightUnit,
-    required DistanceUnit distanceUnit,
-  }) async {
+  /// Valida en cliente y, si pasa, envía nombre, metas y descanso. Las
+  /// unidades no viajan desde aquí: se guardan al tocarlas.
+  Future<bool> save(ProfileForm form) async {
     final current = profile;
-    if (current == null) return false;
+    if (current == null || savingForm) return false;
     final result = validateProfileForm(form);
     fieldErrors = result.errors;
-    message = null;
+    _setFeedback(form: null);
     if (!result.isValid) {
       _notify();
       return false;
     }
-    final saved = await _update(
+    savingForm = true;
+    _notify();
+    final error = await _patch(
       ProfileUpdate(
         displayName: result.displayName,
         goals: result.goals,
         preferences: current.preferences.copyWith(
-          weightUnit: weightUnit,
-          distanceUnit: distanceUnit,
           restSeconds: result.restSeconds,
         ),
       ),
     );
-    if (saved) message = 'Cambios guardados.';
+    savingForm = false;
+    if (error == _PatchResult.ok) {
+      _setFeedback(form: const ProfileFeedback.success(formSavedMessage));
+    } else if (error == _PatchResult.failed) {
+      _setFeedback(form: const ProfileFeedback.error(saveFailedMessage));
+    }
     _notify();
-    return saved;
+    return error == _PatchResult.ok;
   }
 
-  Future<bool> _update(ProfileUpdate update) async {
-    saving = true;
+  /// El usuario volvió a escribir en el formulario: el aviso del último
+  /// guardado ya no describe lo que hay en pantalla, así que se retira.
+  void formEdited() {
+    if (formFeedback == null) return;
+    _setFeedback(form: null);
     _notify();
+  }
+
+  Future<void> setWeightUnit(WeightUnit unit) async {
+    final current = profile;
+    if (current == null || current.preferences.weightUnit == unit) return;
+    await _savePreferences(current.preferences.copyWith(weightUnit: unit));
+  }
+
+  Future<void> setDistanceUnit(DistanceUnit unit) async {
+    final current = profile;
+    if (current == null || current.preferences.distanceUnit == unit) return;
+    await _savePreferences(current.preferences.copyWith(distanceUnit: unit));
+  }
+
+  /// Guarda una preferencia al instante y avisa en su sección.
+  Future<bool> _savePreferences(UserPreferences preferences) async {
+    if (updatingPreferences) return false;
+    _setFeedback(preferences: null);
+    updatingPreferences = true;
+    _notify();
+    final result = await _patch(ProfileUpdate(preferences: preferences));
+    updatingPreferences = false;
+    if (result == _PatchResult.ok) {
+      _setFeedback(
+        preferences: const ProfileFeedback.success(preferenceSavedMessage),
+      );
+    } else if (result == _PatchResult.failed) {
+      _setFeedback(
+        preferences: const ProfileFeedback.error(preferenceFailedMessage),
+      );
+    }
+    _notify();
+    return result == _PatchResult.ok;
+  }
+
+  Future<_PatchResult> _patch(ProfileUpdate update) async {
     try {
       final updated = await _repository.updateProfile(update);
       state = AsyncData(updated);
-      return true;
+      return _PatchResult.ok;
+    } on SessionExpiredException {
+      sessionExpired = true;
+      return _PatchResult.sessionExpired;
     } catch (_) {
-      message = saveFailedMessage;
-      return false;
-    } finally {
-      saving = false;
+      return _PatchResult.failed;
     }
   }
 
-  /// P3: pedir permiso al activar; revertir si se niega.
+  /// Reemplaza el aviso de cada sección indicada; el resto queda igual.
+  void _setFeedback({
+    Object? form = _keep,
+    Object? preferences = _keep,
+    Object? data = _keep,
+  }) {
+    ProfileFeedback? apply(Object? next, ProfileFeedback? previous) {
+      if (identical(next, _keep)) return previous;
+      if (next == null && identical(_lastFeedback, previous)) {
+        _lastFeedback = null;
+      }
+      if (next != null) _lastFeedback = next as ProfileFeedback;
+      return next as ProfileFeedback?;
+    }
+
+    formFeedback = apply(form, formFeedback);
+    preferencesFeedback = apply(preferences, preferencesFeedback);
+    dataFeedback = apply(data, dataFeedback);
+  }
+
+  /// P3: pedir permiso al activar; revertir si se niega. Se guarda al
+  /// instante, como el resto de preferencias.
   Future<void> setReminder(bool enabled) async {
     final current = profile;
-    if (current == null || !reminderSupported) return;
-    message = null;
+    if (current == null || !reminderSupported || updatingPreferences) return;
+    _setFeedback(preferences: null);
     showOpenSettings = false;
     if (!enabled) {
       await _reminders.cancel();
-      await _update(
-        ProfileUpdate(
-          preferences: current.preferences.copyWith(
-            notificationsEnabled: false,
-          ),
-        ),
+      await _savePreferences(
+        current.preferences.copyWith(notificationsEnabled: false),
       );
       await _revokePush();
       _notify();
@@ -196,21 +293,25 @@ class ProfileViewModel extends ChangeNotifier {
           hour: reminderHour,
           minute: reminderMinute,
         );
-        await _update(
-          ProfileUpdate(
-            preferences: current.preferences.copyWith(
-              notificationsEnabled: true,
-            ),
+        final saved = await _savePreferences(
+          current.preferences.copyWith(notificationsEnabled: true),
+        );
+        if (saved) {
+          await _syncPush(
+            notificationsEnabled: true,
+            requestPermissionIfNeeded: true,
+          );
+        }
+      case ReminderPermission.denied:
+        _setFeedback(
+          preferences: const ProfileFeedback.warning(reminderDeniedMessage),
+        );
+      case ReminderPermission.permanentlyDenied:
+        _setFeedback(
+          preferences: const ProfileFeedback.warning(
+            reminderPermanentlyDeniedMessage,
           ),
         );
-        await _syncPush(
-          notificationsEnabled: true,
-          requestPermissionIfNeeded: true,
-        );
-      case ReminderPermission.denied:
-        message = reminderDeniedMessage;
-      case ReminderPermission.permanentlyDenied:
-        message = reminderPermanentlyDeniedMessage;
         showOpenSettings = true;
     }
     _notify();
@@ -221,8 +322,8 @@ class ProfileViewModel extends ChangeNotifier {
   /// O1: exige autenticar antes de activar; desactivar no la pide.
   Future<void> setBiometric(bool enabled) async {
     final current = profile;
-    if (current == null || !biometricAvailable) return;
-    message = null;
+    if (current == null || !biometricAvailable || updatingPreferences) return;
+    _setFeedback(preferences: null);
     if (enabled) {
       var ok = false;
       try {
@@ -233,50 +334,59 @@ class ProfileViewModel extends ChangeNotifier {
         ok = false;
       }
       if (!ok) {
-        message = biometricFailedMessage;
+        _setFeedback(
+          preferences: const ProfileFeedback.warning(biometricFailedMessage),
+        );
         _notify();
         return;
       }
     }
-    await _update(
-      ProfileUpdate(
-        preferences: current.preferences.copyWith(biometricEnabled: enabled),
-      ),
+    await _savePreferences(
+      current.preferences.copyWith(biometricEnabled: enabled),
     );
-    _notify();
   }
 
   /// Exporta y comparte el JSON como archivo (O10).
   ///
   /// Devuelve el JSON solo cuando la vista debe mostrarlo en el diálogo de
-  /// respaldo (el plugin falló); null si se compartió o si no hay exportación.
+  /// respaldo (el plugin falló); null si se compartió, si no hay exportación
+  /// o si ya hay una exportación en curso.
   Future<String?> exportData({Rect? origin}) async {
-    message = null;
+    if (exporting) return null;
+    exporting = true;
     sessionExpired = false;
-    final String json;
+    _setFeedback(data: null);
+    _notify();
     try {
-      json = await _repository.exportData();
-    } on SessionExpiredException {
-      sessionExpired = true;
-      message = sessionExpiredMessage;
+      final String json;
+      try {
+        json = await _repository.exportData();
+      } on SessionExpiredException {
+        sessionExpired = true;
+        _setFeedback(data: const ProfileFeedback.error(sessionExpiredMessage));
+        return null;
+      } catch (_) {
+        _setFeedback(
+          data: const ProfileFeedback.error(exportUnavailableMessage),
+        );
+        return null;
+      }
+      try {
+        await _sharer.shareJson(
+          json: json,
+          fileName: exportFileName(_clock()),
+          origin: origin,
+        );
+        return null;
+      } catch (_) {
+        _setFeedback(
+          data: const ProfileFeedback.warning(exportShareFailedMessage),
+        );
+        return json;
+      }
+    } finally {
+      exporting = false;
       _notify();
-      return null;
-    } catch (_) {
-      message = exportUnavailableMessage;
-      _notify();
-      return null;
-    }
-    try {
-      await _sharer.shareJson(
-        json: json,
-        fileName: exportFileName(_clock()),
-        origin: origin,
-      );
-      return null;
-    } catch (_) {
-      message = exportShareFailedMessage;
-      _notify();
-      return json;
     }
   }
 
@@ -286,8 +396,8 @@ class ProfileViewModel extends ChangeNotifier {
   /// Solo devuelve true cuando el servidor confirma la eliminación.
   Future<bool> deleteAccount() async {
     if (deleting) return false;
-    message = null;
     sessionExpired = false;
+    _setFeedback(data: null);
     deleting = true;
     _notify();
     try {
@@ -295,10 +405,12 @@ class ProfileViewModel extends ChangeNotifier {
       return true;
     } on SessionExpiredException {
       sessionExpired = true;
-      message = sessionExpiredMessage;
+      _setFeedback(data: const ProfileFeedback.error(sessionExpiredMessage));
       return false;
     } catch (_) {
-      message = deleteAccountFailedMessage;
+      _setFeedback(
+        data: const ProfileFeedback.error(deleteAccountFailedMessage),
+      );
       return false;
     } finally {
       deleting = false;
@@ -334,6 +446,8 @@ class ProfileViewModel extends ChangeNotifier {
     }
   }
 
+  static const Object _keep = Object();
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }
@@ -344,3 +458,5 @@ class ProfileViewModel extends ChangeNotifier {
     super.dispose();
   }
 }
+
+enum _PatchResult { ok, failed, sessionExpired }

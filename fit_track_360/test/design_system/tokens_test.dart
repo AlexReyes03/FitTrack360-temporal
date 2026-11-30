@@ -138,6 +138,14 @@ void main() {
       expect(AppColors.scrim, const Color(0x99000000));
     });
 
+    test('variante neutral de StatusBanner', () {
+      expect(AppColors.neutralFill, const Color(0x14FFFFFF));
+      expect(AppColors.neutralBorder, const Color(0x33FFFFFF));
+      expect(AppColors.neutralText, AppColors.zinc100);
+      expect(AppColors.neutralFill.a, closeTo(0.08, 0.003));
+      expect(AppColors.neutralBorder.a, closeTo(0.20, 0.003));
+    });
+
     test('tokens de gráfica', () {
       expect(AppColors.chartLine, AppColors.accentWhite);
       expect(AppColors.chartGrid.a, closeTo(0.08, 0.003));

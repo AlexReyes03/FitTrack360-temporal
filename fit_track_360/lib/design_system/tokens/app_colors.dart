@@ -54,6 +54,11 @@ class AppColors {
   static const Color dangerBorder = Color(0x73F87171);
   static const Color dangerText = Color(0xFFFECACA);
 
+  /// Variante neutral: relleno blanco 8 %, borde blanco 20 %, texto zinc100.
+  static const Color neutralFill = Color(0x14FFFFFF);
+  static const Color neutralBorder = Color(0x33FFFFFF);
+  static const Color neutralText = zinc100;
+
   // Boton destructivo (Liquid Glass rojo)
   static const Color dangerSolidTop = Color(0xFFEF4444);
   static const Color dangerSolidMid = Color(0xFFDC2626);

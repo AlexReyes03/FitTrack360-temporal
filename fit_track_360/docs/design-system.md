@@ -66,6 +66,9 @@ Units in **dp** (base 16: 1 rem in the web reference ≈ 16 dp). Colors in hex.
 | `danger.fill` | `#ef4444` at 16% opacity | StatusBanner danger background |
 | `danger.border` | `#f87171` at 45% opacity | StatusBanner danger border |
 | `danger.text` | `#fecaca` | StatusBanner danger text |
+| `neutral.fill` | white 8 % (`0x14FFFFFF`) | StatusBanner neutral background |
+| `neutral.border` | white 20 % (`0x33FFFFFF`) | StatusBanner neutral border |
+| `neutral.text` | `zinc.100` (`#f4f4f5`) | StatusBanner neutral text |
 | `glass.shadow` | `rgba(0,0,0,0.78)` | Outer drop shadow of GlassSurface and bottom nav bar |
 | `scrim` | `rgba(0,0,0,0.60)` | Barrier under modal sheets and dialogs |
 | `glass.tileFill` | white 3.5 % | Tile inside a card (OptionTile idle, dashboard tiles) |

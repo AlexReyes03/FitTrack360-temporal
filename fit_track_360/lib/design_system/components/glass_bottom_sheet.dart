@@ -11,14 +11,21 @@ import 'glass_dialog.dart';
 ///
 /// Para listas de opciones (p. ej. «Cámara / Galería») usa
 /// [GlassSheetAction] como hijos.
+///
+/// Por defecto se abre en el navigator raíz ([useRootNavigator]) para que la
+/// hoja y su scrim cubran la barra inferior del shell, igual que los diálogos
+/// glass: con la hoja abierta no se puede cambiar de pestaña y la hoja no se
+/// queda abierta en una pestaña de atrás (#255).
 Future<T?> showGlassBottomSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   String? title,
   bool isScrollControlled = false,
+  bool useRootNavigator = true,
 }) {
   return showModalBottomSheet<T>(
     context: context,
+    useRootNavigator: useRootNavigator,
     isScrollControlled: isScrollControlled,
     showDragHandle: true,
     backgroundColor: AppColors.bgMid,

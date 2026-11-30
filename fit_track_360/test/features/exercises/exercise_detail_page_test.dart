@@ -1,4 +1,6 @@
 import 'package:fit_track_360/core/network/api_client.dart';
+import 'package:fit_track_360/core/widgets/offline_banner.dart';
+import 'package:fit_track_360/core/widgets/remote_state_views.dart';
 import 'package:fit_track_360/features/exercises/data/exercises_api.dart';
 import 'package:fit_track_360/features/exercises/presentation/exercise_detail_page.dart';
 import 'package:fit_track_360/features/exercises/presentation/widgets/exercise_media_view.dart';
@@ -8,12 +10,14 @@ import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import '../settings/fakes.dart' show FakeConnectivityService;
 import 'support/exercise_test_support.dart';
 
 Future<void> pumpDetail(
   WidgetTester tester, {
   required MockClient client,
   String id = '0001',
+  FakeConnectivityService? connectivity,
 }) async {
   // Superficie alta para que el ListView construya también las secciones de
   // abajo (pasos, errores comunes, atribución).
@@ -37,6 +41,7 @@ Future<void> pumpDetail(
         builder: (context, state) => ExerciseDetailPage(
           exerciseId: state.pathParameters['id']!,
           api: api,
+          connectivityService: connectivity ?? FakeConnectivityService(),
         ),
       ),
       GoRoute(
@@ -171,6 +176,52 @@ void main() {
 
     expect(find.text(ExercisesApi.notFoundMessage), findsOneWidget);
     expect(find.text('Reintentar'), findsOneWidget);
+    expect(find.byType(RemoteErrorView), findsOneWidget);
+    expect(find.byType(TextButton), findsNothing);
+  });
+
+  testWidgets('la carga usa RemoteLoadingView y no un spinner suelto', (
+    tester,
+  ) async {
+    await pumpDetail(
+      tester,
+      client: MockClient((request) async {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        return jsonResponse(exerciseJson());
+      }),
+    );
+    await tester.pump();
+
+    expect(find.byType(RemoteLoadingView), findsOneWidget);
+    expect(find.text('Cargando ejercicio...'), findsOneWidget);
+    await flush(tester);
+  });
+
+  testWidgets('sin conexión muestra el banner offline y su Reintentar '
+      'recarga el detalle', (tester) async {
+    var calls = 0;
+    final connectivity = FakeConnectivityService(online: false);
+    await pumpDetail(
+      tester,
+      connectivity: connectivity,
+      client: MockClient((request) async {
+        calls++;
+        if (calls == 1) throw http.ClientException('sin red');
+        return jsonResponse(exerciseJson());
+      }),
+    );
+    await flush(tester);
+
+    expect(find.byType(OfflineBanner), findsOneWidget);
+    expect(find.text('Sin conexión'), findsOneWidget);
+
+    connectivity.online = true;
+    await tester.tap(find.bySemanticsLabel('Reintentar conexión'));
+    await flush(tester);
+
+    expect(calls, 2);
+    expect(find.text('Sin conexión'), findsNothing);
+    expect(find.text('3/4 sit-up'), findsOneWidget);
   });
 
   testWidgets('reintenta el detalle tras un error de red', (tester) async {

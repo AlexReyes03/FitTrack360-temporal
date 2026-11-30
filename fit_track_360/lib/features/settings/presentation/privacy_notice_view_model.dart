@@ -16,10 +16,10 @@ const privacyConsentVersionMessage =
     'vigente.';
 
 class PrivacyNoticeViewModel extends ChangeNotifier {
-  PrivacyNoticeViewModel(this._repository, {required this.userId});
+  PrivacyNoticeViewModel(this._repository, {this.userId});
 
   final PrivacyRepository _repository;
-  final String userId;
+  final String? userId;
 
   AsyncState<PrivacyNotice> state = const AsyncLoading();
   ConsentReceipt? receipt;
@@ -32,8 +32,14 @@ class PrivacyNoticeViewModel extends ChangeNotifier {
 
   bool get versionSupported => notice?.version == supportedPrivacyNoticeVersion;
 
+  bool get canRegisterConsent => userId != null;
+
   bool get canAcceptConsent =>
-      notice != null && versionSupported && receipt == null && !submitting;
+      canRegisterConsent &&
+      notice != null &&
+      versionSupported &&
+      receipt == null &&
+      !submitting;
 
   String errorMessage(Object error) => error is SessionExpiredException
       ? privacySessionExpiredMessage
@@ -55,13 +61,14 @@ class PrivacyNoticeViewModel extends ChangeNotifier {
 
   Future<void> acceptConsent() async {
     final current = notice;
-    if (current == null || !canAcceptConsent) return;
+    final consentUserId = userId;
+    if (current == null || consentUserId == null || !canAcceptConsent) return;
     submitting = true;
     error = null;
     _notify();
     try {
       receipt = await _repository.registerConsent(
-        userId: userId,
+        userId: consentUserId,
         version: current.version,
       );
     } on SessionExpiredException {

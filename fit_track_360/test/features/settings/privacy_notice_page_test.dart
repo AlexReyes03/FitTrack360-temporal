@@ -14,7 +14,7 @@ import 'fakes.dart';
 Future<void> _pump(
   WidgetTester tester,
   FakePrivacyRepository repository, {
-  String userId = 'u1',
+  String? userId = 'u1',
 }) async {
   tester.view.physicalSize = const Size(1200, 4000);
   tester.view.devicePixelRatio = 1;
@@ -54,6 +54,26 @@ void main() {
       expect(find.textContaining('atención médica'), findsOneWidget);
       expect(find.byKey(const Key('privacy-medical-missing')), findsNothing);
     });
+
+    testWidgets(
+      'sin userId muestra solo el aviso, sin acciones de consentimiento',
+      (tester) async {
+        final repo = FakePrivacyRepository();
+        await _pump(tester, repo, userId: null);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Versión 2 · 16 de noviembre de 2026'),
+          findsOneWidget,
+        );
+        expect(find.text('Salud'), findsOneWidget);
+        expect(find.text('Consentimiento'), findsNothing);
+        expect(find.byKey(const Key('privacy-consent-checkbox')), findsNothing);
+        expect(find.text('Aceptar aviso'), findsNothing);
+        expect(repo.consents, isEmpty);
+        expect(const PrivacyNoticePage().userId, isNull);
+      },
+    );
 
     testWidgets('error con reintento', (tester) async {
       final repo = FakePrivacyRepository()..noticeError = Exception('500');

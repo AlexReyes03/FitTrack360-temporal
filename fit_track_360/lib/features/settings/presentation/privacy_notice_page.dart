@@ -13,9 +13,10 @@ import '../domain/privacy_repository.dart';
 import 'privacy_notice_view_model.dart';
 
 class PrivacyNoticePage extends StatefulWidget {
-  const PrivacyNoticePage({super.key, required this.userId, this.repository});
+  const PrivacyNoticePage({super.key, this.userId, this.repository});
 
-  final String userId;
+  /// Usuario que registra el consentimiento. Sin él, la página es solo lectura.
+  final String? userId;
   final PrivacyRepository? repository;
 
   @override
@@ -142,8 +143,7 @@ class _PrivacyNoticePageState extends State<PrivacyNoticePage> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        _consent(),
+        if (_vm.canRegisterConsent) ...[const SizedBox(height: 16), _consent()],
       ],
     );
   }

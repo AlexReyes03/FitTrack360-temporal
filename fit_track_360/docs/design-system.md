@@ -169,7 +169,7 @@ Family: system sans (SF Pro / Inter / Segoe / Roboto). Body line-height ≈ 1.55
 | `space.lg` | 32 (web 28–40) | Screen vertical padding |
 | `content.maxWidth` | 760 | Max column width (`AppSpacing.contentMaxWidth`; never `760` literal) |
 
-Semantic aliases: `AppSpacing.cardPadding = md (24)` for **every** glass card (Inicio, Progreso, Comidas, Perfil use the same padding) and `AppSpacing.sectionGap = base (16)` between cards.
+Semantic aliases: `AppSpacing.cardPadding = 20` for content glass cards (Inicio, Progreso, Tracker, Comidas, Perfil); it is its own value, separate from `md` (24), so those screens keep their current padding, and `AppSpacing.sectionGap = base (16)` between cards.
 
 **Literal → token (fase B).** Measured `SizedBox` literals: 16 ×35, 12 ×28, 6 ×25, 4 ×19, 8 ×18, 10 ×18, 2 ×8, 14 ×8, 24 ×6, 18 ×5.
 
@@ -181,7 +181,8 @@ Semantic aliases: `AppSpacing.cardPadding = md (24)` for **every** glass card (I
 | 8 | `xs` | |
 | 10, 12, 14 | `sm` | 14 inside OptionTile stays as the DS control–label gap |
 | 16, 18 | `base` / `sectionGap` | |
-| 20, 24 | `md` / `cardPadding` | Card padding 20 → 24 unifies the four modules |
+| 20 | `cardPadding` | Content card padding (not part of the spacing scale) |
+| 24 | `md` | |
 | 32 | `lg` | |
 
 GlassSurface padding: 24 dp (mobile) / 32–36 dp (width ≥ 768).  

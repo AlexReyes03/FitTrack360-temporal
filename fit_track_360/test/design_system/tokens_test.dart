@@ -171,7 +171,9 @@ void main() {
     });
 
     test('alias semánticos para tarjetas y secciones', () {
-      expect(AppSpacing.cardPadding, AppSpacing.md);
+      expect(AppSpacing.cardPadding, 20);
+      expect(AppSpacing.cardPadding, lessThan(AppSpacing.md));
+      expect(AppSpacing.cardPadding, greaterThan(AppSpacing.base));
       expect(AppSpacing.sectionGap, AppSpacing.base);
     });
   });

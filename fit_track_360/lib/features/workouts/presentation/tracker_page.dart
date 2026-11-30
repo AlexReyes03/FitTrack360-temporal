@@ -492,24 +492,28 @@ class _ExerciseHeaderCard extends StatelessWidget {
           ),
           if (onPreviousExercise != null || onNextExercise != null) ...[
             const SizedBox(height: AppSpacing.xs),
-            Row(
+            // Cada botón ocupa su ancho natural; si no caben juntos, el
+            // segundo baja de línea en vez de cortar el texto.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
               children: [
-                Expanded(
-                  child: TrackerGlassButton(
-                    label: 'Anterior',
-                    icon: Icons.chevron_left_rounded,
-                    compact: true,
-                    onPressed: onPreviousExercise,
-                  ),
+                TrackerGlassButton(
+                  label: 'Anterior',
+                  semanticLabel: 'Ejercicio anterior',
+                  icon: Icons.chevron_left_rounded,
+                  compact: true,
+                  onPressed: onPreviousExercise,
                 ),
-                const SizedBox(width: AppSpacing.xs),
-                Expanded(
-                  child: TrackerGlassButton(
-                    label: 'Siguiente ejercicio',
-                    icon: Icons.chevron_right_rounded,
-                    compact: true,
-                    onPressed: onNextExercise,
-                  ),
+                TrackerGlassButton(
+                  // Texto corto para que quepa en 393 pt; el lector de
+                  // pantalla anuncia la acción completa.
+                  label: 'Siguiente',
+                  semanticLabel: 'Siguiente ejercicio',
+                  icon: Icons.chevron_right_rounded,
+                  compact: true,
+                  onPressed: onNextExercise,
                 ),
               ],
             ),

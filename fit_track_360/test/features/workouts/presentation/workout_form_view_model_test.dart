@@ -58,14 +58,50 @@ void main() {
 
       expect(result, WorkoutFormSaveResult.saved);
       final draft = api.created.single;
-      expect(draft.startedAt, _now);
-      expect(draft.endedAt, _now.add(const Duration(minutes: 45)));
+      final start = _now.subtract(const Duration(minutes: 60));
+      expect(draft.startedAt, start);
+      expect(draft.endedAt, start.add(const Duration(minutes: 45)));
       expect(
         draft.toCreateWorkoutPayload()['endedAt'],
-        _now.add(const Duration(minutes: 45)).toUtc().toIso8601String(),
+        start.add(const Duration(minutes: 45)).toUtc().toIso8601String(),
       );
     },
   );
+
+  test('un registro nuevo empieza una duración antes de ahora', () async {
+    final api = _RecordingApi();
+    final vm = _vm(api);
+    vm.editor.addExercise(exerciseId: '0001', name: 'Sentadilla');
+
+    expect(vm.startedAt, _now.subtract(const Duration(minutes: 60)));
+    expect(vm.durationError, isNull);
+    expect(await vm.save(), WorkoutFormSaveResult.saved);
+    expect(api.created.single.endedAt, _now);
+  });
+
+  test('un fin en el futuro marca la duración y no guarda', () async {
+    final api = _RecordingApi();
+    final vm = _vm(api);
+    vm.editor.addExercise(exerciseId: '0001', name: 'Sentadilla');
+
+    vm.setStartedAt(_now);
+
+    expect(vm.durationError, WorkoutFormViewModel.futureEndMessage);
+    expect(
+      WorkoutFormViewModel.futureEndMessage,
+      'El entrenamiento terminaría en el futuro. Reduce la duración o '
+      'elige un inicio anterior.',
+    );
+    expect(await vm.save(), WorkoutFormSaveResult.invalid);
+    expect(api.created, isEmpty);
+
+    vm.setStartedAt(_now.subtract(const Duration(minutes: 30)));
+    expect(vm.durationError, WorkoutFormViewModel.futureEndMessage);
+    vm.setDuration('30');
+    expect(vm.durationError, isNull);
+    expect(await vm.save(), WorkoutFormSaveResult.saved);
+    expect(api.created.single.endedAt, _now);
+  });
 
   test('editar una sesión sin fin exige la duración y envía endedAt', () async {
     final api = _RecordingApi();

@@ -272,37 +272,36 @@ class _TrackerSetRowState extends State<_TrackerSetRow> {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          Row(
+          // Uno debajo del otro: con botones −/+ de 48 pt el campo sigue
+          // siendo legible en 393 pt.
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: WorkoutStepperField(
-                  label: 'Peso (kg)',
-                  controller: _weightController,
-                  hasError: item.hasWeightError,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  inputFormatters: WorkoutInputFormatters.decimal,
-                  decrementTooltip: 'Disminuir peso',
-                  incrementTooltip: 'Aumentar peso',
-                  onChanged: widget.onWeightChanged,
-                  onDecrement: widget.onDecrementWeight,
-                  onIncrement: widget.onIncrementWeight,
+              WorkoutStepperField(
+                label: 'Peso (kg)',
+                controller: _weightController,
+                hasError: item.hasWeightError,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
+                inputFormatters: WorkoutInputFormatters.decimal,
+                decrementTooltip: 'Disminuir peso',
+                incrementTooltip: 'Aumentar peso',
+                onChanged: widget.onWeightChanged,
+                onDecrement: widget.onDecrementWeight,
+                onIncrement: widget.onIncrementWeight,
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: WorkoutStepperField(
-                  label: 'Repeticiones',
-                  controller: _repsController,
-                  hasError: item.hasRepsError,
-                  inputFormatters: WorkoutInputFormatters.integer,
-                  decrementTooltip: 'Disminuir repeticiones',
-                  incrementTooltip: 'Aumentar repeticiones',
-                  onChanged: widget.onRepsChanged,
-                  onDecrement: widget.onDecrementReps,
-                  onIncrement: widget.onIncrementReps,
-                ),
+              const SizedBox(height: AppSpacing.sm),
+              WorkoutStepperField(
+                label: 'Repeticiones',
+                controller: _repsController,
+                hasError: item.hasRepsError,
+                inputFormatters: WorkoutInputFormatters.integer,
+                decrementTooltip: 'Disminuir repeticiones',
+                incrementTooltip: 'Aumentar repeticiones',
+                onChanged: widget.onRepsChanged,
+                onDecrement: widget.onDecrementReps,
+                onIncrement: widget.onIncrementReps,
               ),
             ],
           ),

@@ -17,6 +17,7 @@ Future<bool> showWorkoutConfirmDialog(
   required String message,
   required String confirmLabel,
   String cancelLabel = 'Cancelar',
+  bool destructive = true,
 }) async {
   final confirmed = await showDialog<bool>(
     context: context,
@@ -49,7 +50,9 @@ Future<bool> showWorkoutConfirmDialog(
             const SizedBox(height: AppSpacing.md),
             PrimaryButton(
               label: confirmLabel,
-              variant: PrimaryButtonVariant.destructive,
+              variant: destructive
+                  ? PrimaryButtonVariant.destructive
+                  : PrimaryButtonVariant.primary,
               onPressed: () => Navigator.of(context).pop(true),
             ),
             const SizedBox(height: AppSpacing.xs),
@@ -85,3 +88,18 @@ Future<bool> showDiscardSessionDialog(BuildContext context) =>
       confirmLabel: 'Descartar sesión',
       cancelLabel: 'Seguir entrenando',
     );
+
+/// Aviso al finalizar con series sin completar, que no se guardan.
+Future<bool> showFinishWithPendingSetsDialog(
+  BuildContext context, {
+  required int pendingSets,
+}) => showWorkoutConfirmDialog(
+  context,
+  title: '¿Finalizar la sesión?',
+  message:
+      '${pendingSets == 1 ? 'Se descartará 1 serie no completada' : 'Se descartarán $pendingSets series no completadas'}. '
+      'Solo se guardan las series que marcaste como completadas.',
+  confirmLabel: 'Finalizar',
+  cancelLabel: 'Seguir entrenando',
+  destructive: false,
+);

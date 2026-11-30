@@ -21,11 +21,15 @@ class WorkoutFormViewModel extends ChangeNotifier {
     this.editingSession,
     WorkoutSessionDraft? draft,
     DateTime Function()? now,
-  }) : _draft = draft {
-    final clock = now ?? DateTime.now;
+  }) : _draft = draft,
+       _clock = now ?? DateTime.now {
     final session = editingSession;
+    // Un registro nuevo empieza una duración antes de ahora para que, con
+    // los valores por defecto, el fin no quede en el futuro.
     _startedAt =
-        session?.startedAt.toLocal() ?? draft?.startedAt.toLocal() ?? clock();
+        session?.startedAt.toLocal() ??
+        draft?.startedAt.toLocal() ??
+        _clock().subtract(const Duration(minutes: defaultDurationMinutes));
     final ended = session?.endedAt ?? draft?.endedAt;
     if (session != null || draft?.endedAt != null) {
       final minutes = ended?.difference(session?.startedAt ?? draft!.startedAt);
@@ -44,9 +48,15 @@ class WorkoutFormViewModel extends ChangeNotifier {
   static const int defaultRestSeconds = 90;
   static const int maxRestSeconds = 900;
 
+  /// Error de la duración cuando inicio + duración queda después de ahora.
+  static const String futureEndMessage =
+      'El entrenamiento terminaría en el futuro. Reduce la duración o elige '
+      'un inicio anterior.';
+
   final WorkoutsApi _api;
   final WorkoutSession? editingSession;
   final WorkoutSessionDraft? _draft;
+  final DateTime Function() _clock;
   late final SessionEditorViewModel editor;
 
   late DateTime _startedAt;
@@ -75,13 +85,20 @@ class WorkoutFormViewModel extends ChangeNotifier {
   bool get dirty => _formDirty || editor.dirty;
 
   String? get durationError {
-    if (!_submitted && !_durationTouched) return null;
-    final text = _durationText.trim();
-    if (text.isEmpty) return 'Indica cuánto duró el entrenamiento';
-    final value = int.tryParse(text);
-    if (value == null || value < 1 || value > maxDurationMinutes) {
-      return 'De 1 a $maxDurationMinutes minutos';
+    final value = int.tryParse(_durationText.trim());
+    final validRange =
+        value != null && value >= 1 && value <= maxDurationMinutes;
+    // Un fin en el futuro se avisa en cuanto ocurre (al cambiar el inicio o
+    // la duración), no solo al guardar.
+    if (validRange &&
+        _startedAt.add(Duration(minutes: value)).isAfter(_clock())) {
+      return futureEndMessage;
     }
+    if (!_submitted && !_durationTouched) return null;
+    if (_durationText.trim().isEmpty) {
+      return 'Indica cuánto duró el entrenamiento';
+    }
+    if (!validRange) return 'De 1 a $maxDurationMinutes minutos';
     return null;
   }
 

@@ -34,6 +34,17 @@ Sesiones de entrenamiento, tracker en vivo e historial (data/domain/presentation
   `ExerciseMediaView` del catálogo.
 - `PopScope` con «¿Descartar cambios?» en el formulario y «¿Descartar la
   sesión?» en el tracker activo, también con el gesto de volver del sistema.
+- QA en iPhone (393 pt): el título «Entrenamientos» se reduce con
+  `FittedBox` en vez de partirse; el botón «Siguiente» es corto y anuncia
+  «Siguiente ejercicio». `TrackerGlassButton` se anuncia como botón y mide al
+  menos 48 pt de alto; `TrackerIconControl` tiene un área táctil de 48 × 48
+  aunque el dibujo sea más chico, por eso peso y repeticiones van uno debajo
+  del otro. Los campos numéricos anuncian su etiqueta.
+- Un registro pasado empieza, por defecto, una duración antes de ahora; si
+  inicio + duración queda en el futuro, la duración muestra el error y no se
+  guarda.
+- Finalizar con series sin completar pide confirmación e indica cuántas se
+  descartarán.
 
 ## Pendiente de migrar al DS (#222)
 

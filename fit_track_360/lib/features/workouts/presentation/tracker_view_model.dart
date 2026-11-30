@@ -624,6 +624,18 @@ class TrackerViewModel extends ChangeNotifier {
     }
   }
 
+  /// Series marcadas como completadas en todos los ejercicios.
+  int get completedSetCount => _slots.fold(
+    0,
+    (total, slot) => total + slot.sets.where((set) => set.completed).length,
+  );
+
+  /// Series sin completar: al finalizar se descartan, por eso se avisa.
+  int get pendingSetCount => _slots.fold(
+    0,
+    (total, slot) => total + slot.sets.where((set) => !set.completed).length,
+  );
+
   /// Valida las series completadas de todos los ejercicios y persiste la
   /// sesión. Devuelve el id creado o null. Las series pendientes no se
   /// validan ni se envían.

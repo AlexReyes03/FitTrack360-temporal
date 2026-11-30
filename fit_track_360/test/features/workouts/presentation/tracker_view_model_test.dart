@@ -558,6 +558,18 @@ void main() {
       },
     );
 
+    test('cuenta las series no completadas que se descartarán', () {
+      final vm = planVm(FakeWorkoutsRepository(sessions: const []));
+      expect(vm.completedSetCount, 0);
+      expect(vm.pendingSetCount, 3);
+
+      vm.toggleSetCompleted(0);
+      vm.nextExercise();
+
+      expect(vm.completedSetCount, 1);
+      expect(vm.pendingSetCount, 2);
+    });
+
     test('un error en otro ejercicio lleva a ese ejercicio', () async {
       final vm = planVm(FakeWorkoutsRepository(sessions: const []));
       vm.toggleSetCompleted(0);

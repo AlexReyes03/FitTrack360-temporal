@@ -69,12 +69,14 @@ class WorkoutStepperField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: AppTypography.body.copyWith(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: showError ? AppColors.dangerText : AppColors.textSecondary,
+        ExcludeSemantics(
+          child: Text(
+            label,
+            style: AppTypography.body.copyWith(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: showError ? AppColors.dangerText : AppColors.textSecondary,
+            ),
           ),
         ),
         const SizedBox(height: 6),
@@ -83,44 +85,46 @@ class WorkoutStepperField extends StatelessWidget {
             TrackerIconControl(
               icon: Icons.remove_rounded,
               tooltip: decrementTooltip,
-              size: 34,
               onPressed: onDecrement,
             ),
             const SizedBox(width: 6),
             Expanded(
-              child: TextField(
-                key: fieldKey,
-                controller: controller,
-                keyboardType: keyboardType,
-                inputFormatters: inputFormatters,
-                textAlign: TextAlign.center,
-                onChanged: onChanged,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
-                cursorColor: AppColors.accentWhite,
-                decoration: InputDecoration(
-                  isDense: true,
-                  filled: true,
-                  fillColor: const Color(0xB807080C),
-                  contentPadding: const EdgeInsets.symmetric(
-                    vertical: 9,
-                    horizontal: 8,
+              child: Semantics(
+                label: label,
+                child: TextField(
+                  key: fieldKey,
+                  controller: controller,
+                  keyboardType: keyboardType,
+                  inputFormatters: inputFormatters,
+                  textAlign: TextAlign.center,
+                  onChanged: onChanged,
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: [FontFeature.tabularFigures()],
                   ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadii.badge + 2),
-                    borderSide: BorderSide(color: borderColor),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadii.badge + 2),
-                    borderSide: BorderSide(
-                      color: showError
-                          ? AppColors.dangerBorder
-                          : Colors.white.withValues(alpha: 0.6),
-                      width: 1.5,
+                  cursorColor: AppColors.accentWhite,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    filled: true,
+                    fillColor: const Color(0xB807080C),
+                    contentPadding: const EdgeInsets.symmetric(
+                      vertical: 9,
+                      horizontal: 8,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadii.badge + 2),
+                      borderSide: BorderSide(color: borderColor),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadii.badge + 2),
+                      borderSide: BorderSide(
+                        color: showError
+                            ? AppColors.dangerBorder
+                            : Colors.white.withValues(alpha: 0.6),
+                        width: 1.5,
+                      ),
                     ),
                   ),
                 ),
@@ -130,7 +134,6 @@ class WorkoutStepperField extends StatelessWidget {
             TrackerIconControl(
               icon: Icons.add_rounded,
               tooltip: incrementTooltip,
-              size: 34,
               onPressed: onIncrement,
             ),
           ],
@@ -184,53 +187,62 @@ class WorkoutNumberField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
+        // La etiqueta visible se anuncia en el propio campo.
+        ExcludeSemantics(
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
         const SizedBox(height: 8),
-        TextField(
-          key: fieldKey,
-          controller: controller,
-          keyboardType: keyboardType,
-          inputFormatters: inputFormatters,
-          enabled: enabled,
-          onChanged: onChanged,
-          style: const TextStyle(color: AppColors.textPrimary, fontSize: 15.5),
-          cursorColor: AppColors.accentWhite,
-          decoration: InputDecoration(
-            helperText: errorText == null ? helperText : null,
-            helperMaxLines: 2,
-            helperStyle: const TextStyle(
-              color: AppColors.textMuted,
-              fontSize: 12.5,
+        Semantics(
+          label: label,
+          child: TextField(
+            key: fieldKey,
+            controller: controller,
+            keyboardType: keyboardType,
+            inputFormatters: inputFormatters,
+            enabled: enabled,
+            onChanged: onChanged,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 15.5,
             ),
-            errorText: errorText,
-            errorMaxLines: 2,
-            errorStyle: const TextStyle(
-              color: AppColors.dangerText,
-              fontSize: 12.5,
+            cursorColor: AppColors.accentWhite,
+            decoration: InputDecoration(
+              helperText: errorText == null ? helperText : null,
+              helperMaxLines: 2,
+              helperStyle: const TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 12.5,
+              ),
+              errorText: errorText,
+              errorMaxLines: 2,
+              errorStyle: const TextStyle(
+                color: AppColors.dangerText,
+                fontSize: 12.5,
+              ),
+              suffixText: suffixText,
+              suffixStyle: const TextStyle(color: AppColors.textSecondary),
+              filled: true,
+              fillColor: const Color(0xB807080C),
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: 12,
+                horizontal: 16,
+              ),
+              enabledBorder: _border(Colors.white.withValues(alpha: 0.18)),
+              focusedBorder: _border(
+                Colors.white.withValues(alpha: 0.6),
+                width: 1.5,
+              ),
+              disabledBorder: _border(Colors.white.withValues(alpha: 0.10)),
+              errorBorder: _border(AppColors.dangerBorder),
+              focusedErrorBorder: _border(AppColors.dangerBorder, width: 1.5),
             ),
-            suffixText: suffixText,
-            suffixStyle: const TextStyle(color: AppColors.textSecondary),
-            filled: true,
-            fillColor: const Color(0xB807080C),
-            contentPadding: const EdgeInsets.symmetric(
-              vertical: 12,
-              horizontal: 16,
-            ),
-            enabledBorder: _border(Colors.white.withValues(alpha: 0.18)),
-            focusedBorder: _border(
-              Colors.white.withValues(alpha: 0.6),
-              width: 1.5,
-            ),
-            disabledBorder: _border(Colors.white.withValues(alpha: 0.10)),
-            errorBorder: _border(AppColors.dangerBorder),
-            focusedErrorBorder: _border(AppColors.dangerBorder, width: 1.5),
           ),
         ),
       ],

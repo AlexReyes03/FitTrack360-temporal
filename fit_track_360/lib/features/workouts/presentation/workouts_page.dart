@@ -186,9 +186,21 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
                   color: AppColors.textSecondary,
                 ),
               ),
+            // El título nunca se parte a mitad de palabra: si «Rutinas» le
+            // quita ancho (pantallas angostas o texto grande), se reduce.
             const Expanded(
-              child: Text('Entrenamientos', style: AppTypography.pageTitle),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  'Entrenamientos',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: AppTypography.pageTitle,
+                ),
+              ),
             ),
+            const SizedBox(width: AppSpacing.xs),
             TrackerGlassButton(
               label: 'Rutinas',
               icon: Icons.list_alt_rounded,

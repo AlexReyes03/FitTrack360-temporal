@@ -230,13 +230,13 @@ void main() {
     await _completeFirstSet(tester);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('Siguiente ejercicio'),
+      find.text('Siguiente'),
       -250,
       scrollable: _scrollable().first,
     );
-    await tester.ensureVisible(find.text('Siguiente ejercicio'));
+    await tester.ensureVisible(find.text('Siguiente'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Siguiente ejercicio'));
+    await tester.tap(find.text('Siguiente'));
     await tester.pumpAndSettle();
     expect(find.text('Ejercicio 2 de 2'), findsOneWidget);
     expect(find.text('Zancada'), findsOneWidget);
@@ -247,6 +247,19 @@ void main() {
     await tester.tap(find.text('Finalizar sesión'));
     await tester.pumpAndSettle();
 
+    // Sentadilla tenía 2 series y solo se completó una: se avisa.
+    expect(find.text('¿Finalizar la sesión?'), findsOneWidget);
+    expect(
+      find.text(
+        'Se descartará 1 serie no completada. Solo se guardan las series '
+        'que marcaste como completadas.',
+      ),
+      findsOneWidget,
+    );
+    expect(repository.createdPayloads, isEmpty);
+    await tester.tap(find.text('Finalizar'));
+    await tester.pumpAndSettle();
+
     final payload = repository.createdPayloads.single;
     expect(payload['routineId'], 'rutina-1');
     expect(payload['endedAt'], isNotNull);
@@ -255,6 +268,35 @@ void main() {
       {'exerciseId': 'ej-b', 'order': 2, 'weight': 0.0, 'reps': 12},
     ]);
     expect(find.text('Detalle created-1'), findsOneWidget);
+  });
+
+  testWidgets('cancelar el aviso de series pendientes no guarda', (
+    tester,
+  ) async {
+    final repository = FakeWorkoutsRepository(sessions: const []);
+    await _pumpTracker(
+      tester,
+      args: TrackerSessionArgs(draft: _routineDraft),
+      repository: repository,
+    );
+    await _completeFirstSet(tester);
+
+    await _scrollTo(tester, find.text('Finalizar sesión'));
+    await tester.tap(find.text('Finalizar sesión'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Se descartarán 2 series no completadas. Solo se guardan las series '
+        'que marcaste como completadas.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Seguir entrenando'));
+    await tester.pumpAndSettle();
+
+    expect(repository.createdPayloads, isEmpty);
+    expect(find.text('Sesión activa'), findsOneWidget);
+    await _unmount(tester);
   });
 
   group('salir con una sesión activa', () {

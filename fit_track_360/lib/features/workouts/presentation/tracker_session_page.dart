@@ -162,6 +162,15 @@ class _TrackerSessionPageState extends State<TrackerSessionPage> {
   Future<void> _finish() async {
     final vm = _viewModel;
     if (vm == null) return;
+    // Las series no completadas se descartan: se avisa antes de guardar.
+    final pending = vm.pendingSetCount;
+    if (pending > 0 && vm.completedSetCount > 0) {
+      final confirmed = await showFinishWithPendingSetsDialog(
+        context,
+        pendingSets: pending,
+      );
+      if (!confirmed || !mounted) return;
+    }
     final id = await vm.finishSession();
     if (!mounted) return;
     if (id != null) {

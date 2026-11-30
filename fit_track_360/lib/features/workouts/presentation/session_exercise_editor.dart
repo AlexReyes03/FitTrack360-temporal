@@ -259,40 +259,38 @@ class _SetRowState extends State<_SetRow> {
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          // Uno debajo del otro: con botones −/+ de 48 pt el campo sigue
+          // siendo legible en 393 pt.
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: WorkoutStepperField(
-                  label: 'Repeticiones',
-                  fieldKey: Key('reps-$b-$s'),
-                  controller: _reps,
-                  inputFormatters: WorkoutInputFormatters.integer,
-                  errorText: vm.repsError(b, s),
-                  decrementTooltip: 'Disminuir repeticiones',
-                  incrementTooltip: 'Aumentar repeticiones',
-                  onChanged: (value) => vm.setReps(b, s, value),
-                  onDecrement: () => vm.decrementReps(b, s),
-                  onIncrement: () => vm.incrementReps(b, s),
-                ),
+              WorkoutStepperField(
+                label: 'Repeticiones',
+                fieldKey: Key('reps-$b-$s'),
+                controller: _reps,
+                inputFormatters: WorkoutInputFormatters.integer,
+                errorText: vm.repsError(b, s),
+                decrementTooltip: 'Disminuir repeticiones',
+                incrementTooltip: 'Aumentar repeticiones',
+                onChanged: (value) => vm.setReps(b, s, value),
+                onDecrement: () => vm.decrementReps(b, s),
+                onIncrement: () => vm.incrementReps(b, s),
               ),
-              const SizedBox(width: AppSpacing.xs),
-              Expanded(
-                child: WorkoutStepperField(
-                  label: 'Peso (kg)',
-                  fieldKey: Key('weight-$b-$s'),
-                  controller: _weight,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  inputFormatters: WorkoutInputFormatters.decimal,
-                  errorText: vm.weightError(b, s),
-                  decrementTooltip: 'Disminuir peso',
-                  incrementTooltip: 'Aumentar peso',
-                  onChanged: (value) => vm.setWeight(b, s, value),
-                  onDecrement: () => vm.decrementWeight(b, s),
-                  onIncrement: () => vm.incrementWeight(b, s),
+              const SizedBox(height: AppSpacing.xs),
+              WorkoutStepperField(
+                label: 'Peso (kg)',
+                fieldKey: Key('weight-$b-$s'),
+                controller: _weight,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
+                inputFormatters: WorkoutInputFormatters.decimal,
+                errorText: vm.weightError(b, s),
+                decrementTooltip: 'Disminuir peso',
+                incrementTooltip: 'Aumentar peso',
+                onChanged: (value) => vm.setWeight(b, s, value),
+                onDecrement: () => vm.decrementWeight(b, s),
+                onIncrement: () => vm.incrementWeight(b, s),
               ),
             ],
           ),

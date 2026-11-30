@@ -34,7 +34,7 @@ describe('W12-BE-07 · Aislamiento S4 (rutinas, métricas y fotos)', () => {
     routineAId = routine.body.id;
 
     const metric = await request(server)
-      .post('/api/v1/progress/metrics')
+      .post('/api/v1/progress')
       .set(authA)
       .send({
         measuredAt: '2026-11-18T09:00:00.000Z',
@@ -114,26 +114,26 @@ describe('W12-BE-07 · Aislamiento S4 (rutinas, métricas y fotos)', () => {
 
   it('retorna 404 (nunca 403) cuando B accede a la métrica de A', async () => {
     const get = await request(server())
-      .get(`/api/v1/progress/metrics/${metricAId}`)
+      .get(`/api/v1/progress/${metricAId}`)
       .set(authB());
     expect(get.status).toBe(404);
     expect(get.status).not.toBe(403);
 
     const patch = await request(server())
-      .patch(`/api/v1/progress/metrics/${metricAId}`)
+      .patch(`/api/v1/progress/${metricAId}`)
       .set(authB())
       .send({ weightKg: 1 });
     expect(patch.status).toBe(404);
     expect(patch.status).not.toBe(403);
 
     const del = await request(server())
-      .delete(`/api/v1/progress/metrics/${metricAId}`)
+      .delete(`/api/v1/progress/${metricAId}`)
       .set(authB());
     expect(del.status).toBe(404);
     expect(del.status).not.toBe(403);
 
     const listB = await request(server())
-      .get('/api/v1/progress/metrics')
+      .get('/api/v1/progress')
       .set(authB())
       .expect(200);
     expect(listB.body).toEqual([]);

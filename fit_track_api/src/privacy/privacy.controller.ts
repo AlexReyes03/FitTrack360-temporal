@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiCreatedResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -51,7 +52,7 @@ export class PrivacyController {
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Registra el consentimiento del propio usuario' })
   @ApiParam({ name: 'userId' })
-  @ApiOkResponse({ description: 'Consentimiento registrado' })
+  @ApiCreatedResponse({ description: 'Consentimiento registrado' })
   @ApiNotFoundResponse({
     description: 'Usuario ajeno o versión inválida (Regla S4: 404)',
   })
@@ -65,9 +66,12 @@ export class PrivacyController {
   }
 
   @Get(':userId/export')
+  @ApiOperation({
+    summary: 'Exportación legacy; preferir GET /users/me/export',
+    deprecated: true,
+  })
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  @ApiOperation({ summary: 'Exporta los datos del propio usuario' })
   @ApiParam({ name: 'userId' })
   @ApiOkResponse({ type: UserExportResponseDto })
   @ApiNotFoundResponse({
@@ -86,9 +90,12 @@ export class PrivacyController {
 
   @Delete(':userId')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Eliminación legacy; preferir DELETE /users/me',
+    deprecated: true,
+  })
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  @ApiOperation({ summary: 'Elimina la cuenta propia (ARCO)' })
   @ApiParam({ name: 'userId' })
   @ApiNoContentResponse({ description: 'Cuenta eliminada' })
   @ApiNotFoundResponse({

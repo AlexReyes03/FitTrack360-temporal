@@ -6,7 +6,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { App } from 'supertest/types';
-import { configureApp } from '../../src/app.setup';
+import { APP_HTTP_OPTIONS, configureApp } from '../../src/app.setup';
 import { AuthModule } from '../../src/auth/auth.module';
 import {
   FIREBASE_TOKEN_VERIFIER,
@@ -542,17 +542,24 @@ export function createInMemoryW12Store() {
       findMany: ({
         where,
         orderBy,
+        take,
       }: {
-        where: { userId: string };
+        where: { userId: string; measuredAt?: DateRange };
         orderBy?: { measuredAt: 'asc' | 'desc' };
+        take?: number;
       }) => {
-        const rows = metrics.filter((m) => m.userId === where.userId);
+        const rows = metrics.filter(
+          (m) =>
+            m.userId === where.userId &&
+            inRange(m.measuredAt, where.measuredAt),
+        );
         const sorted = [...rows].sort((a, b) =>
           orderBy?.measuredAt === 'asc'
             ? a.measuredAt.getTime() - b.measuredAt.getTime()
             : b.measuredAt.getTime() - a.measuredAt.getTime(),
         );
-        return Promise.resolve(sorted.map((m) => ({ ...m })));
+        const limited = take === undefined ? sorted : sorted.slice(0, take);
+        return Promise.resolve(limited.map((m) => ({ ...m })));
       },
       findFirst: ({
         where,
@@ -584,7 +591,11 @@ export function createInMemoryW12Store() {
       }) => {
         const row = metrics.find((m) => m.id === where.id);
         if (!row) throw new Error('BodyMetric not found');
-        Object.assign(row, data);
+        for (const [key, value] of Object.entries(data)) {
+          if (value !== undefined) {
+            (row as unknown as Record<string, unknown>)[key] = value;
+          }
+        }
         return Promise.resolve({ ...row });
       },
       delete: ({ where }: { where: { id: string } }) => {
@@ -696,7 +707,8 @@ export async function createW12TestingContext(): Promise<W12IntegrationContext> 
     .useValue(storage)
     .compile();
 
-  const app = moduleRef.createNestApplication<INestApplication<App>>();
+  const app =
+    moduleRef.createNestApplication<INestApplication<App>>(APP_HTTP_OPTIONS);
   configureApp(app);
   await app.init();
 

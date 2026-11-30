@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -7,31 +9,61 @@ import '../../../design_system/components/primary_button.dart';
 import '../../../design_system/templates/form_page_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/widgets/ds_text_field.dart';
+import '../../notifications/presentation/notifications_scope.dart';
 import '../data/auth_api.dart';
 import '../data/firebase_auth_service.dart';
+import '../data/google_auth_gateway.dart';
 import '../domain/auth_validators.dart';
+import 'widgets/google_sign_in_section.dart';
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  final VoidCallback? onGooglePressed;
+  final bool googleLoading;
+  final FirebaseAuthService? authService;
+
+  const LoginPage({
+    super.key,
+    this.onGooglePressed,
+    this.googleLoading = false,
+    this.authService,
+  });
 
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final FirebaseAuthService _auth = FirebaseAuthService();
+  late final FirebaseAuthService _auth =
+      widget.authService ?? FirebaseAuthService();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final FocusNode _emailFocusNode = FocusNode();
 
   bool _submitting = false;
+  bool _googleLoading = false;
   bool _emailTouched = false;
+  bool _didClearNotificationsOnMount = false;
   String? _error;
+
+  bool get _anyGoogleLoading => widget.googleLoading || _googleLoading;
 
   @override
   void initState() {
     super.initState();
     _emailFocusNode.addListener(_handleEmailFocus);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didClearNotificationsOnMount) return;
+    _didClearNotificationsOnMount = true;
+    final notifications = NotificationsScope.maybeOf(context);
+    if (notifications != null) {
+      scheduleMicrotask(() {
+        if (mounted) notifications.clearOnLogout();
+      });
+    }
   }
 
   void _handleEmailFocus() {
@@ -74,6 +106,7 @@ class _LoginPageState extends State<LoginPage> {
     try {
       await _auth.login(email: email, password: password);
       if (!mounted) return;
+      NotificationsScope.maybeOf(context)?.clearOnLogout();
       context.go('/app');
     } on AuthApiException catch (e) {
       if (!mounted) return;
@@ -83,6 +116,35 @@ class _LoginPageState extends State<LoginPage> {
       setState(() => _error = 'No se pudo conectar');
     } finally {
       if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _submitGoogle() async {
+    if (widget.onGooglePressed != null) {
+      widget.onGooglePressed!();
+      return;
+    }
+    if (_submitting || _anyGoogleLoading) return;
+
+    setState(() {
+      _error = null;
+      _googleLoading = true;
+    });
+    try {
+      await _auth.loginWithGoogle(allowAutoRegister: false);
+      if (!mounted) return;
+      NotificationsScope.maybeOf(context)?.clearOnLogout();
+      context.go('/app');
+    } on GoogleSignInCancelledException {
+      // Cancelar deja la pantalla de login sin error fatal.
+    } on AuthApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'No se pudo conectar');
+    } finally {
+      if (mounted) setState(() => _googleLoading = false);
     }
   }
 
@@ -124,7 +186,7 @@ class _LoginPageState extends State<LoginPage> {
               hint: 'ejemplo@correo.com',
               keyboardType: TextInputType.emailAddress,
               errorText: _emailError,
-              enabled: !_submitting,
+              enabled: !_submitting && !_anyGoogleLoading,
             ),
             const SizedBox(height: 16),
             DsTextField(
@@ -132,12 +194,18 @@ class _LoginPageState extends State<LoginPage> {
               label: 'Contraseña',
               hint: 'Minimo 8 caracteres',
               obscureText: true,
-              enabled: !_submitting,
+              enabled: !_submitting && !_anyGoogleLoading,
             ),
             const SizedBox(height: 24),
             PrimaryButton(
               label: 'Entrar',
-              onPressed: _submitting ? null : _submit,
+              onPressed: (_submitting || _anyGoogleLoading) ? null : _submit,
+            ),
+            const SizedBox(height: 16),
+            GoogleAuthSection(
+              onGooglePressed: _submitGoogle,
+              isLoading: _anyGoogleLoading,
+              enabled: !_submitting,
             ),
             if (_error != null) ...[
               const SizedBox(height: 16),

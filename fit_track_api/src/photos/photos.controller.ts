@@ -17,6 +17,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
+  ApiBadRequestResponse,
   ApiBearerAuth,
   ApiBody,
   ApiConsumes,
@@ -29,7 +30,6 @@ import {
   ApiProduces,
   ApiTags,
   ApiUnauthorizedResponse,
-  ApiBadRequestResponse,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
 import {
@@ -55,7 +55,7 @@ export class PhotosController {
   @Post()
   @ApiOperation({
     summary:
-      'Sube una foto reencodada sin EXIF, opcionalmente ligada a meal o métrica',
+      'Sube una foto JPEG, PNG o WebP reencodada sin EXIF, opcionalmente ligada a meal o métrica',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({

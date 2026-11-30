@@ -34,12 +34,16 @@ describe('W12-BE-07 · Flujo de integración (rutina, sesión, métrica, foto, d
       paths['/api/v1/routines/{id}/start']?.post?.responses?.['201'],
     ).toBeDefined();
 
-    expect(paths['/api/v1/progress/metrics']?.post?.tags).toContain('progress');
+    expect(paths['/api/v1/progress']?.post?.tags).toContain('progress');
+    expect(paths['/api/v1/progress']?.post?.responses?.['201']).toBeDefined();
     expect(
-      paths['/api/v1/progress/metrics']?.post?.responses?.['201'],
+      paths['/api/v1/progress/latest']?.get?.responses?.['200'],
     ).toBeDefined();
     expect(
-      paths['/api/v1/progress/metrics/{id}']?.get?.responses?.['404'],
+      paths['/api/v1/progress/series']?.get?.responses?.['200'],
+    ).toBeDefined();
+    expect(
+      paths['/api/v1/progress/{id}']?.get?.responses?.['404'],
     ).toBeDefined();
 
     expect(paths['/api/v1/photos']?.post?.tags).toContain('photos');
@@ -64,7 +68,7 @@ describe('W12-BE-07 · Flujo de integración (rutina, sesión, métrica, foto, d
     ).toBeDefined();
 
     expect(components.schemas.RoutineResponseDto).toBeDefined();
-    expect(components.schemas.MetricResponseDto).toBeDefined();
+    expect(components.schemas.BodyMetricResponseDto).toBeDefined();
     expect(components.schemas.PhotoResponseDto).toBeDefined();
     expect(components.schemas.UserExportResponseDto).toBeDefined();
     expect(components.schemas.DashboardTodayDto).toBeDefined();
@@ -100,7 +104,7 @@ describe('W12-BE-07 · Flujo de integración (rutina, sesión, métrica, foto, d
     expect(startRes.body.sets.length).toBe(2);
 
     const metricRes = await request(server())
-      .post('/api/v1/progress/metrics')
+      .post('/api/v1/progress')
       .set(authA())
       .send({
         measuredAt: '2026-11-18T08:00:00.000Z',

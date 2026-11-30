@@ -418,7 +418,7 @@ Glass pill for every non-primary action (`lib/design_system/components/secondary
 | Size | Visual height | Tap target | Padding | Label | Icon |
 | --- | --- | --- | --- | --- | --- |
 | `normal` | 48 dp | 48 dp | 12×24 dp | `secondaryCta` (15.5, w700) | 18 dp |
-| `compact` | 36 dp | 48 dp (transparent band) | 8×14 dp | `secondaryCta` at 13 dp | 15 dp |
+| `compact` | 36 dp | 48 dp (transparent band) | 8×14 dp | `label` (14) at w700 | 15 dp |
 
 | Variant / state | Fill | Border | Label |
 | --- | --- | --- | --- |
@@ -437,16 +437,14 @@ Tertiary text action with a 48 dp tap target (`TextButton` underneath). Default:
 
 ### StatusBanner
 
-**Anatomy:** icon (20 dp) → optional title (15, w700) → message (13.5, line height 1.45) → optional `action` full width below the text, or optional compact `trailing` to the right (e.g. «Reintentar» in the offline banner). Placed under the CTA or beside submit feedback.
+**Anatomy:** icon (20 dp) → optional title (`bannerTitle`, 15 w700) → message (`bannerBody`, 13, line height 1.4) → optional `action` full width below the text, or optional compact `trailing` to the right (e.g. «Reintentar» in the offline banner). Placed under the CTA or beside submit feedback.
 
 | Variant | Background | Border | Text | Default icon |
 | --- | --- | --- | --- | --- |
 | Warning | `#f59e0b` @ 14% (`warningFill`) | `#fbbf24` @ 40% (`warningBorder`) | `#fde68a` (`warningText`) | `info_outline_rounded` |
-| Neutral | white @ 8% (*) | white @ 20% (*) | `#f4f4f5` (`zinc100`) | `info_outline_rounded` |
+| Neutral | white @ 8% (`neutralFill`) | white @ 20% (`neutralBorder`) | `#f4f4f5` (`neutralText`) | `info_outline_rounded` |
 | Success | same as Neutral | same as Neutral | same as Neutral | `check_circle_outline_rounded` |
 | Danger | `#ef4444` @ 16% (`dangerFill`) | `#f87171` @ 45% (`dangerBorder`) | `#fecaca` (`dangerText`) | `error_outline_rounded` |
-
-(*) Implemented with the closest existing tokens, `glassFillStrong` (10%) and `glassBorderStrong` (28%), until #221 adds neutral banner tokens.
 
 **Success is not green:** the accent is monochrome, so confirmations («Cambios guardados») use the Neutral palette with a check mark.
 
@@ -456,15 +454,15 @@ Radius 14 dp (`radius.banner`); padding 15×18 dp; light blur sigma 10. `icon` o
 
 ### GlassDialog
 
-`showGlassDialog(context:, builder:)` opens a `Dialog` whose content is a `GlassSurface` (max width 520 dp, inset `space.md`) over the DS scrim. `GlassDialog(title:, message:, content:, actions:)`: title 20 dp w800 (`Semantics(header: true)`), message `body` in `text.secondary`, actions stacked full width with `space.xs` gaps, primary first.
+`showGlassDialog(context:, builder:)` opens a `Dialog` whose content is a `GlassSurface` (max width 520 dp, inset `space.md`) over the DS scrim. `GlassDialog(title:, message:, content:, actions:)`: title `dialogTitle` (20 dp w800, `Semantics(header: true)`), message `body` in `text.secondary`, actions stacked full width with `space.xs` gaps, primary first.
 
 `showGlassConfirmDialog(context:, title:, message:, confirmLabel:, cancelLabel: 'Cancelar', destructive:)` returns `Future<bool>`: `true` only on confirm; cancel, scrim tap or system back return `false`. With `destructive: true` the confirm button is `PrimaryButton` destructive (red).
 
-**Scrim:** `bgDeep` @ 80% (`glassBarrierColor`). Temporary value: switch to the `scrim` token from #221.
+**Scrim:** `AppColors.scrim` (`bgDeep` @ 80%), exposed as `glassBarrierColor`.
 
 ### GlassBottomSheet
 
-`showGlassBottomSheet(context:, builder:, title:)`: modal sheet on `bgMid`, top radius `radius.card`, 1 dp `glassBorder` outline, drag handle in `glassBorderStrong`, DS scrim, bottom safe area. Options use `GlassSheetAction(icon:, label:, onTap:, destructive:)`: 56 dp rows, icon 22 dp, label 15 dp w600 (`dangerText` when destructive). Example: the progress «Cámara / Galería» picker.
+`showGlassBottomSheet(context:, builder:, title:)`: modal sheet on `bgMid`, top radius `radius.card`, 1 dp `glassBorder` outline, drag handle in `glassBorderStrong`, DS scrim, bottom safe area. Options use `GlassSheetAction(icon:, label:, onTap:, destructive:)`: 56 dp rows, icon 22 dp, label `cardTitle` at w600 (`dangerText` when destructive). Example: the progress «Cámara / Galería» picker.
 
 ### AppSnackBar
 
@@ -477,10 +475,10 @@ Material widgets that still appear (pickers, raw dialogs, chips, switches) inher
 | Theme | Values |
 | --- | --- |
 | `colorScheme` | every role in white/silver/zinc (no Material teal) |
-| `dialogTheme` | `bgMid`, no surface tint, card radius with `glassBorder`, DS scrim, title 20 w800, content `text.secondary` |
+| `dialogTheme` | `bgMid`, no surface tint, card radius with `glassBorder`, `scrim`, title `dialogTitle`, content `text.secondary` |
 | `snackBarTheme` | floating, `bgMid`, banner radius, `glassBorderStrong`, action `accent.white` |
-| `chipTheme` | selected `accent.white` + `text.onAccent` label + check `text.onAccent`; idle `glassFillSoft` + `zinc200` label + `glassBorderStrong`; stadium shape. Fixes the teal selected meal-type chip («Desayuno») |
-| `bottomSheetTheme` | `bgMid`, drag handle, top card radius, DS scrim |
+| `chipTheme` | selected `accent.white` + `text.onAccent` label + check `text.onAccent`; idle `glassFillSoft` + `zinc200` label + `glassBorderStrong`; labels use `label` (14 w600); stadium shape. Fixes the teal selected meal-type chip («Desayuno») |
+| `bottomSheetTheme` | `bgMid`, drag handle, top card radius, `scrim` |
 | `progressIndicatorTheme` | `accent.white`, linear track `glassFillStrong` |
 | `textButtonTheme` | `accent.white` (disabled `text.muted`), min 48×48 dp, w700 |
 | `switchTheme` | on: track `accent.white`, thumb `text.onAccent`; off: track `controlFillIdle`, thumb `accent.silver`; outline `glassBorderStrong` |

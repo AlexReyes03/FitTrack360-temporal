@@ -7,16 +7,16 @@ import 'glass_surface.dart';
 import 'primary_button.dart';
 import 'secondary_button.dart';
 
-/// Velo detrás de diálogos y hojas modales. No hay token de scrim: se usa
-/// `bgDeep` al 80 %. Cambiar a token `scrim` de #221.
-final Color glassBarrierColor = AppColors.bgDeep.withValues(alpha: 0.8);
+/// Velo detrás de diálogos y hojas modales ([AppColors.scrim]: `bgDeep` al
+/// 80 %).
+const Color glassBarrierColor = AppColors.scrim;
 
 /// Ancho máximo de un diálogo glass en tabletas.
 const double _dialogMaxWidth = 520;
 
 /// Diálogo con superficie [GlassSurface] (sin `AlertDialog` Material).
 ///
-/// Anatomía: título (20, w800) → mensaje en `textSecondary` y/o [content] →
+/// Anatomía: título ([AppTypography.dialogTitle]) → mensaje en `textSecondary` y/o [content] →
 /// [actions] apiladas a todo el ancho (la principal primero).
 class GlassDialog extends StatelessWidget {
   const GlassDialog({
@@ -32,12 +32,7 @@ class GlassDialog extends StatelessWidget {
   final Widget? content;
   final List<Widget> actions;
 
-  static const TextStyle titleStyle = TextStyle(
-    color: AppColors.textPrimary,
-    fontSize: 20,
-    fontWeight: FontWeight.w800,
-    letterSpacing: -0.3,
-  );
+  static const TextStyle titleStyle = AppTypography.dialogTitle;
 
   @override
   Widget build(BuildContext context) {

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../tokens/app_colors.dart';
 import '../tokens/app_radii.dart';
 import '../tokens/app_spacing.dart';
+import '../tokens/app_typography.dart';
 
 /// Variante de [StatusBanner].
 ///
@@ -38,18 +39,16 @@ class StatusBannerPalette {
         text: AppColors.warningText,
         icon: Icons.info_outline_rounded,
       ),
-      // El doc pide blanco @ 8 % / @ 20 %; se usan los tokens glass más
-      // cercanos. Cambiar a tokens `neutralFill`/`neutralBorder` de #221.
       StatusBannerVariant.neutral => const StatusBannerPalette(
-        fill: AppColors.glassFillStrong,
-        border: AppColors.glassBorderStrong,
-        text: AppColors.zinc100,
+        fill: AppColors.neutralFill,
+        border: AppColors.neutralBorder,
+        text: AppColors.neutralText,
         icon: Icons.info_outline_rounded,
       ),
       StatusBannerVariant.success => const StatusBannerPalette(
-        fill: AppColors.glassFillStrong,
-        border: AppColors.glassBorderStrong,
-        text: AppColors.zinc100,
+        fill: AppColors.neutralFill,
+        border: AppColors.neutralBorder,
+        text: AppColors.neutralText,
         icon: Icons.check_circle_outline_rounded,
       ),
       StatusBannerVariant.danger => const StatusBannerPalette(
@@ -64,7 +63,8 @@ class StatusBannerPalette {
 
 /// Aviso de estado del DS (Warning / Neutral / Success / Danger).
 ///
-/// Anatomía: ícono → título opcional (15, w700) → mensaje (13.5) →
+/// Anatomía: ícono → título opcional ([AppTypography.bannerTitle]) → mensaje
+/// ([AppTypography.bannerBody]) →
 /// [action] opcional a todo el ancho debajo del texto, o [trailing] compacto
 /// a la derecha (p. ej. «Reintentar» en el aviso sin conexión).
 ///
@@ -110,17 +110,13 @@ class StatusBanner extends StatelessWidget {
         if (hasTitle) ...[
           Text(
             title!,
-            style: TextStyle(
-              color: palette.text,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-            ),
+            style: AppTypography.bannerTitle.copyWith(color: palette.text),
           ),
           const SizedBox(height: 4),
         ],
         Text(
           message,
-          style: TextStyle(color: palette.text, fontSize: 13.5, height: 1.45),
+          style: AppTypography.bannerBody.copyWith(color: palette.text),
         ),
       ],
     );

@@ -119,8 +119,8 @@ class _SecondaryButtonState extends State<SecondaryButton> {
     }
 
     final textStyle = compact
-        ? AppTypography.secondaryCta.copyWith(
-            fontSize: 13,
+        ? AppTypography.label.copyWith(
+            fontWeight: FontWeight.w700,
             height: 1.2,
             color: foreground,
           )

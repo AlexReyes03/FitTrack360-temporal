@@ -53,10 +53,6 @@ const ShapeBorder _pickerShape = RoundedRectangleBorder(
   side: BorderSide(color: AppColors.glassBorder),
 );
 
-/// Velo de diálogos y hojas. Sin token de scrim: `bgDeep` al 80 %.
-/// Cambiar a token `scrim` de #221 (mismo valor que `glassBarrierColor`).
-final Color _scrim = AppColors.bgDeep.withValues(alpha: 0.8);
-
 /// Chips monocromos: seleccionado en accentWhite con texto textOnAccent; en
 /// reposo vidrio tenue. Evita el teal/silver de `secondaryContainer`.
 final ChipThemeData _chipTheme = ChipThemeData(
@@ -75,15 +71,11 @@ final ChipThemeData _chipTheme = ChipThemeData(
     ),
   ),
   shape: const StadiumBorder(),
-  labelStyle: TextStyle(
+  labelStyle: AppTypography.label.copyWith(
     color: _selectedText(idle: AppColors.zinc200),
-    fontSize: 14,
-    fontWeight: FontWeight.w600,
   ),
-  secondaryLabelStyle: const TextStyle(
+  secondaryLabelStyle: AppTypography.label.copyWith(
     color: AppColors.textOnAccent,
-    fontSize: 14,
-    fontWeight: FontWeight.w600,
   ),
   iconTheme: const IconThemeData(color: AppColors.textPrimary, size: 18),
 );
@@ -167,14 +159,9 @@ final ThemeData fitTrackDarkTheme = ThemeData(
   dialogTheme: DialogThemeData(
     backgroundColor: AppColors.bgMid,
     surfaceTintColor: Colors.transparent,
-    barrierColor: _scrim,
+    barrierColor: AppColors.scrim,
     shape: _pickerShape,
-    titleTextStyle: const TextStyle(
-      color: AppColors.textPrimary,
-      fontSize: 20,
-      fontWeight: FontWeight.w800,
-      letterSpacing: -0.3,
-    ),
+    titleTextStyle: AppTypography.dialogTitle,
     contentTextStyle: AppTypography.body.copyWith(
       color: AppColors.textSecondary,
     ),
@@ -197,7 +184,7 @@ final ThemeData fitTrackDarkTheme = ThemeData(
     backgroundColor: AppColors.bgMid,
     modalBackgroundColor: AppColors.bgMid,
     surfaceTintColor: Colors.transparent,
-    modalBarrierColor: _scrim,
+    modalBarrierColor: AppColors.scrim,
     elevation: 0,
     modalElevation: 0,
     showDragHandle: true,

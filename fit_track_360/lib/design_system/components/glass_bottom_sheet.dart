@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../tokens/app_colors.dart';
 import '../tokens/app_radii.dart';
 import '../tokens/app_spacing.dart';
+import '../tokens/app_typography.dart';
 import 'glass_dialog.dart';
 
 /// Abre una hoja modal inferior oscura con borde glass, asa de arrastre y
@@ -93,9 +94,8 @@ class GlassSheetAction extends StatelessWidget {
                 Expanded(
                   child: Text(
                     label,
-                    style: TextStyle(
+                    style: AppTypography.cardTitle.copyWith(
                       color: color,
-                      fontSize: 15,
                       fontWeight: FontWeight.w600,
                     ),
                   ),

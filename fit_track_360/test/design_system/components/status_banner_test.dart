@@ -1,5 +1,6 @@
 import 'package:fit_track_360/design_system/components/status_banner.dart';
 import 'package:fit_track_360/design_system/tokens/app_colors.dart';
+import 'package:fit_track_360/design_system/tokens/app_typography.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -22,15 +23,15 @@ void main() {
         Icons.info_outline_rounded,
       ),
       StatusBannerVariant.neutral: (
-        AppColors.glassFillStrong,
-        AppColors.glassBorderStrong,
-        AppColors.zinc100,
+        AppColors.neutralFill,
+        AppColors.neutralBorder,
+        AppColors.neutralText,
         Icons.info_outline_rounded,
       ),
       StatusBannerVariant.success: (
-        AppColors.glassFillStrong,
-        AppColors.glassBorderStrong,
-        AppColors.zinc100,
+        AppColors.neutralFill,
+        AppColors.neutralBorder,
+        AppColors.neutralText,
         Icons.check_circle_outline_rounded,
       ),
       StatusBannerVariant.danger: (
@@ -58,6 +59,27 @@ void main() {
         expect(find.byIcon(icon), findsOneWidget);
       });
     }
+
+    testWidgets('título y mensaje usan bannerTitle y bannerBody', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        dsHarness(
+          const StatusBanner(
+            variant: StatusBannerVariant.warning,
+            title: 'Título',
+            message: 'Texto',
+          ),
+        ),
+      );
+      final title = tester.widget<Text>(find.text('Título')).style!;
+      final body = tester.widget<Text>(find.text('Texto')).style!;
+      expect(title.fontSize, AppTypography.bannerTitle.fontSize);
+      expect(title.fontWeight, AppTypography.bannerTitle.fontWeight);
+      expect(body.fontSize, AppTypography.bannerBody.fontSize);
+      expect(body.height, AppTypography.bannerBody.height);
+      expect(body.color, AppColors.warningText);
+    });
 
     testWidgets('éxito usa la paleta neutra con palomita (no verde)', (
       tester,

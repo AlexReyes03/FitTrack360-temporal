@@ -1,5 +1,6 @@
 import 'package:fit_track_360/app/app.dart';
 import 'package:fit_track_360/design_system/tokens/app_colors.dart';
+import 'package:fit_track_360/design_system/tokens/app_typography.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -64,7 +65,8 @@ void main() {
     test('dialogTheme oscuro con borde glass y velo del DS', () {
       expect(theme.dialogTheme.backgroundColor, AppColors.bgMid);
       expect(theme.dialogTheme.surfaceTintColor, Colors.transparent);
-      expect(theme.dialogTheme.barrierColor, isNotNull);
+      expect(theme.dialogTheme.barrierColor, AppColors.scrim);
+      expect(theme.dialogTheme.titleTextStyle, AppTypography.dialogTitle);
       final shape = theme.dialogTheme.shape! as RoundedRectangleBorder;
       expect(shape.side.color, AppColors.glassBorder);
     });
@@ -108,6 +110,7 @@ void main() {
       expect(sheet.modalBackgroundColor, AppColors.bgMid);
       expect(sheet.showDragHandle, isTrue);
       expect(sheet.surfaceTintColor, Colors.transparent);
+      expect(sheet.modalBarrierColor, AppColors.scrim);
     });
 
     test('progressIndicatorTheme en accentWhite', () {

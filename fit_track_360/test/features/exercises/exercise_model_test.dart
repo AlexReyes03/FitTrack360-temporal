@@ -190,4 +190,44 @@ void main() {
       );
     });
   });
+
+  group('Exercise.instructionsSummaryEs', () {
+    Exercise build({String? instructions, List<String>? steps}) =>
+        Exercise.fromJson(
+          exerciseJson(instructionsEs: instructions, instructionStepsEs: steps),
+        );
+
+    test('se omite cuando solo repite los pasos (caso del seed)', () {
+      final exercise = build(
+        instructions:
+            'Túmbate sobre tu espalda.  Levanta el torso hasta 45 grados. '
+            'Repite.',
+        steps: const [
+          'Túmbate sobre tu espalda.',
+          'Levanta el torso hasta 45 grados.',
+          'Repite.',
+        ],
+      );
+
+      expect(exercise.instructionsSummaryEs, isNull);
+    });
+
+    test('se conserva cuando agrega información distinta a los pasos', () {
+      final exercise = build(
+        instructions: 'Mantén el abdomen activo todo el tiempo.',
+        steps: const ['Túmbate sobre tu espalda.', 'Levanta el torso.'],
+      );
+
+      expect(
+        exercise.instructionsSummaryEs,
+        'Mantén el abdomen activo todo el tiempo.',
+      );
+    });
+
+    test('sin pasos se muestran las instrucciones', () {
+      final exercise = build(instructions: 'Túmbate sobre tu espalda.');
+
+      expect(exercise.instructionsSummaryEs, 'Túmbate sobre tu espalda.');
+    });
+  });
 }

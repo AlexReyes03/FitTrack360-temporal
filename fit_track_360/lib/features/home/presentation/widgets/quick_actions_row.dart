@@ -92,11 +92,19 @@ class _QuickActionCardState extends State<_QuickActionCard> {
   @override
   Widget build(BuildContext context) {
     final enabled = widget.action.onTap != null;
+    final subtitle = widget.action.subtitle;
+    final hasSubtitle = subtitle != null && subtitle.isNotEmpty;
 
+    // Una sola etiqueta (título + subtítulo): sin excluir la semántica de los
+    // `Text` hijos, VoiceOver repetía el título (#256).
     return Semantics(
       button: true,
       enabled: enabled,
-      label: widget.action.label,
+      label: hasSubtitle
+          ? '${widget.action.label}\n$subtitle'
+          : widget.action.label,
+      onTap: widget.action.onTap,
+      excludeSemantics: true,
       child: Opacity(
         opacity: enabled ? 1 : 0.45,
         child: GestureDetector(

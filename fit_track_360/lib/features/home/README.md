@@ -23,3 +23,14 @@ Aqui va el resumen del dia: workout, macros y pasos (data/domain/presentation).
   («Entrenar», «Comida», «Foto progreso»). Si la palabra más larga no cabe
   entera en la columna (pantallas estrechas o texto grande), el bloque pasa
   de cuadrícula de tres columnas a una fila por acceso.
+
+## Decisiones (#252, #256)
+
+- **Scroll de Inicio con `PageStorageKey`.** `homeDashboardScrollKey` guarda el
+  offset en el `PageStorage` de la ruta de Inicio; si el `Scrollable` se vuelve
+  a crear, recupera la posición en vez de volver arriba.
+- **Cuerpo del shell en su propio contenedor de semántica.** El navigator
+  anidado de cada pestaña pinta un `ModalBarrier` con `BlockSemantics`, que
+  borraba del árbol de accesibilidad el header (logo y campana).
+  `HomeNavigationShell` envuelve el cuerpo en `Semantics(container: true)`.
+- Las pruebas del shell real comparten `test/features/home/support/home_shell_harness.dart`.

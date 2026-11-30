@@ -1,6 +1,11 @@
 import 'package:fit_track_360/core/async_state.dart';
 import 'package:fit_track_360/core/widgets/remote_state_views.dart';
+import 'package:fit_track_360/design_system/components/glass_surface.dart';
+import 'package:fit_track_360/design_system/components/primary_button.dart';
+import 'package:fit_track_360/design_system/components/secondary_button.dart';
+import 'package:fit_track_360/design_system/components/status_banner.dart';
 import 'package:fit_track_360/design_system/tokens/app_colors.dart';
+import 'package:fit_track_360/design_system/tokens/app_radii.dart';
 import 'package:fit_track_360/design_system/tokens/app_typography.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -163,5 +168,111 @@ void main() {
         .whereType<BoxDecoration>()
         .singleWhere((d) => d.shape == BoxShape.circle);
     expect(well.color, AppColors.skeletonFill);
+  });
+
+  group('UX-03: contrato visual unificado', () {
+    testWidgets('loading, empty y error comparten el radio AppRadii.state', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_wrap(const RemoteLoadingView()));
+      expect(
+        tester.widget<GlassSurface>(find.byType(GlassSurface)).radius,
+        AppRadii.state,
+      );
+
+      await tester.pumpWidget(_wrap(const RemoteEmptyView()));
+      expect(
+        tester.widget<GlassSurface>(find.byType(GlassSurface)).radius,
+        AppRadii.state,
+      );
+
+      await tester.pumpWidget(_wrap(RemoteErrorView(onRetry: () {})));
+      expect(
+        tester.widget<StatusBanner>(find.byType(StatusBanner)).radius,
+        AppRadii.state,
+      );
+      expect(AppRadii.state, AppRadii.card);
+    });
+
+    testWidgets('RemoteLoadingIndicator es el único spinner monocromo', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_wrap(const RemoteLoadingIndicator()));
+      final spinner = tester.widget<CircularProgressIndicator>(
+        find.byType(CircularProgressIndicator),
+      );
+      expect(spinner.color, AppColors.accentWhite);
+      expect(
+        find.bySemanticsLabel('Cargando'),
+        findsOneWidget,
+        reason: 'el indicador suelto se anuncia a lectores de pantalla',
+      );
+
+      await tester.pumpWidget(_wrap(const RemoteLoadingView()));
+      expect(find.byType(RemoteLoadingIndicator), findsOneWidget);
+    });
+
+    testWidgets('variante compacta de error usa Reintentar compacto a la '
+        'derecha', (tester) async {
+      var retried = 0;
+      await tester.pumpWidget(
+        _wrap(
+          RemoteErrorView(
+            compact: true,
+            title: 'No se pudo actualizar',
+            message: 'Mostramos lo último que cargamos.',
+            onRetry: () => retried++,
+          ),
+        ),
+      );
+
+      final banner = tester.widget<StatusBanner>(find.byType(StatusBanner));
+      expect(banner.action, isNull);
+      expect(banner.trailing, isA<SecondaryButton>());
+      expect(find.byType(PrimaryButton), findsNothing);
+
+      await tester.tap(find.text('Reintentar'));
+      await tester.pump();
+      expect(retried, 1);
+    });
+
+    testWidgets('variantes compactas de loading y empty reducen el relleno', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(const RemoteLoadingView(compact: true, message: 'Sección')),
+      );
+      expect(
+        tester.widget<GlassSurface>(find.byType(GlassSurface)).padding,
+        const EdgeInsets.all(16),
+      );
+
+      await tester.pumpWidget(
+        _wrap(const RemoteEmptyView(compact: true, title: 'Sin datos')),
+      );
+      expect(
+        tester.widget<GlassSurface>(find.byType(GlassSurface)).padding,
+        const EdgeInsets.all(16),
+      );
+    });
+
+    testWidgets('AsyncStateView propaga compact a las vistas por defecto', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          AsyncStateView<String>(
+            state: AsyncError<String>(Exception('x')),
+            compact: true,
+            onRetry: () {},
+            dataBuilder: Text.new,
+          ),
+        ),
+      );
+      expect(
+        tester.widget<RemoteErrorView>(find.byType(RemoteErrorView)).compact,
+        isTrue,
+      );
+    });
   });
 }

@@ -14,7 +14,7 @@ import '../async_state.dart';
 class RemoteLoadingView extends StatelessWidget {
   const RemoteLoadingView({
     super.key,
-    this.message = 'Cargando...',
+    this.message = 'Cargando…',
     this.showSkeleton = true,
     this.skeletonLines = 3,
   });
@@ -180,7 +180,7 @@ class AsyncStateView<T> extends StatelessWidget {
     super.key,
     required this.state,
     required this.dataBuilder,
-    this.loadingMessage = 'Cargando...',
+    this.loadingMessage = 'Cargando…',
     this.emptyTitle = 'Sin contenido todavía',
     this.emptyMessage = 'Cuando haya registros aparecerán aquí.',
     this.emptyIcon = Icons.inbox_outlined,

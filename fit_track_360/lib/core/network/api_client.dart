@@ -8,12 +8,12 @@ import 'package:http_parser/http_parser.dart';
 import '../../features/auth/data/auth_api.dart';
 import '../session_storage.dart';
 
-/// La sesion ya no se puede renovar: el refresh del ID token fallo.
+/// La sesión ya no se puede renovar: el refresh del ID token falló.
 class SessionExpiredException implements Exception {
   const SessionExpiredException();
 
   @override
-  String toString() => 'Sesion expirada';
+  String toString() => apiSessionExpiredMessage;
 }
 
 /// Cliente HTTP con Bearer (ID token Firebase). Ante 401 fuerza un refresh

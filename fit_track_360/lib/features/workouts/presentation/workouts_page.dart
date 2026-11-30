@@ -236,7 +236,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
         AsyncStateView<List<WorkoutSession>>(
           state: _state,
           onRetry: _load,
-          loadingMessage: 'Cargando sesiones...',
+          loadingMessage: 'Cargando sesiones…',
           emptyTitle: 'Aún no tienes sesiones',
           emptyMessage:
               'Entrena ahora o registra un entrenamiento pasado para empezar '

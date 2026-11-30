@@ -269,7 +269,7 @@ class _WorkoutFormPageState extends State<WorkoutFormPage> {
         const SizedBox(height: AppSpacing.md),
         PrimaryButton(
           label: _vm.saving
-              ? 'Guardando...'
+              ? 'Guardando…'
               : editing
               ? 'Guardar cambios'
               : 'Registrar entrenamiento',

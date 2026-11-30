@@ -298,7 +298,7 @@ class _DetailContent extends StatelessWidget {
               Expanded(
                 child: TrackerGlassButton(
                   key: shareKey,
-                  label: sharing ? 'Compartiendo...' : 'Compartir',
+                  label: sharing ? 'Compartiendo…' : 'Compartir',
                   icon: Icons.ios_share_rounded,
                   onPressed: sharing ? null : onShare,
                 ),
@@ -363,7 +363,7 @@ class _DetailContent extends StatelessWidget {
           _ComparisonSection(state: comparison),
           const SizedBox(height: AppSpacing.lg),
           TrackerGlassButton(
-            label: deleting ? 'Eliminando...' : 'Eliminar sesión',
+            label: deleting ? 'Eliminando…' : 'Eliminar sesión',
             icon: Icons.delete_outline_rounded,
             destructive: true,
             onPressed: deleting ? null : onDelete,

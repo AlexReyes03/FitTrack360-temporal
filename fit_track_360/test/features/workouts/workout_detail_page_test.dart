@@ -317,9 +317,9 @@ void main() {
 
         await tester.tap(find.text('Compartir'));
         await tester.pump();
-        expect(find.text('Compartiendo...'), findsOneWidget);
+        expect(find.text('Compartiendo…'), findsOneWidget);
 
-        await tester.tap(find.text('Compartiendo...'));
+        await tester.tap(find.text('Compartiendo…'));
         await tester.pump();
         expect(sharer.calls, 1);
 

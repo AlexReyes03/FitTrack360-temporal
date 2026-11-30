@@ -129,7 +129,7 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
   Widget _results() {
     return switch (_viewModel.state) {
       AsyncLoading() => const RemoteLoadingView(
-        message: 'Cargando ejercicios...',
+        message: 'Cargando ejercicios…',
       ),
       AsyncError(:final error) => RemoteErrorView(
         title: 'No se pudo cargar',

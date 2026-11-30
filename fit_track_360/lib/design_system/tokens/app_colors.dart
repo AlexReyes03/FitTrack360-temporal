@@ -71,8 +71,9 @@ class AppColors {
   /// Sombra exterior de GlassSurface y de la barra de navegación (78 % negro).
   static const Color glassShadow = Color(0xC7000000);
 
-  /// Velo bajo hojas modales y diálogos (60 % negro).
-  static const Color scrim = Color(0x99000000);
+  /// Velo bajo hojas modales y diálogos ([bgDeep] al 80 %). Mismo valor que
+  /// la barrera de GlassDialog y GlassBottomSheet.
+  static const Color scrim = Color(0xCC07080C);
 
   // Superficies glass derivadas (blanco translúcido). Sustituyen a
   // `Colors.white.withValues(alpha: x)`; ver tabla de mapeo en

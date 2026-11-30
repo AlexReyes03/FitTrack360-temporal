@@ -70,7 +70,7 @@ Units in **dp** (base 16: 1 rem in the web reference ≈ 16 dp). Colors in hex.
 | `neutral.border` | white 20 % (`0x33FFFFFF`) | StatusBanner neutral border |
 | `neutral.text` | `zinc.100` (`#f4f4f5`) | StatusBanner neutral text |
 | `glass.shadow` | `rgba(0,0,0,0.78)` | Outer drop shadow of GlassSurface and bottom nav bar |
-| `scrim` | `rgba(0,0,0,0.60)` | Barrier under modal sheets and dialogs |
+| `scrim` | `bg.deep` at 80 % (`0xCC07080C`) | Barrier under modal sheets and dialogs (GlassDialog, GlassBottomSheet) |
 | `glass.tileFill` | white 3.5 % | Tile inside a card (OptionTile idle, dashboard tiles) |
 | `skeleton.fill` | white 6 % | Loading skeleton blocks, circular icon wells |
 | `glass.divider` | white 8 % | Soft tile borders and dividers inside glass |

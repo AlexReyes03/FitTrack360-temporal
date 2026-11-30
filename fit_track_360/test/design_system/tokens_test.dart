@@ -134,8 +134,10 @@ void main() {
       }
     });
 
-    test('scrim es negro translúcido', () {
-      expect(AppColors.scrim, const Color(0x99000000));
+    test('scrim es bgDeep translúcido al 80 %', () {
+      expect(AppColors.scrim, const Color(0xCC07080C));
+      expect(AppColors.scrim.withValues(alpha: 1), AppColors.bgDeep);
+      expect(AppColors.scrim.a, closeTo(0.80, 0.003));
     });
 
     test('variante neutral de StatusBanner', () {

@@ -284,7 +284,7 @@ Scale labels under the grid (“not at all likely” / “very likely”) in `te
 
 **Keyboard and autofill (`DsTextField`):** pass `textInputAction` (`next` between fields, `done`/`send` on the last one) with `onSubmitted`, and `autofillHints` inside an `AutofillGroup` for email/password/name. Also accepts `focusNode`, `textCapitalization`, `inputFormatters` and `maxLength`.
 
-**Numeric fields:** use `DsTextField.integer` (digits only, `TextInputType.number`) or `DsTextField.decimal` (digits plus a single `,` or `.`, optional `maxDecimals`, decimal keyboard). Letters cannot be typed; parse with `DsTextField.parseDecimal` (accepts comma or point) and show validation per field through `errorText`, not only in a global banner.
+**Numeric fields:** use `DsTextField.integer` (digits only, `TextInputType.number`) or `DsTextField.decimal` (digits plus a single `,` or `.`, optional `maxDecimals`, decimal keyboard). Letters cannot be typed; parse with `DsTextField.parseDecimal` (accepts comma or point) and show validation per field through `errorText`, not only in a global banner. Error messages wrap (up to 4 lines) instead of being truncated, so keep them short but complete.
 
 **Screen readers:** the visible label is excluded from semantics and exposed once as the field's label, so it is announced as "Correo, text field" without duplication.
 

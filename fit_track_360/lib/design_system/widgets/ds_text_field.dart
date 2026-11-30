@@ -8,7 +8,7 @@ import '../tokens/app_colors.dart';
 ///
 /// Si [obscureText] es true muestra un boton para alternar la visibilidad del
 /// texto y, cuando [errorText] no es null, pinta el borde y el mensaje en el
-/// color de error del DS.
+/// color de error del DS. El mensaje hace wrap (hasta 4 lineas).
 ///
 /// Accesibilidad: la etiqueta visible se excluye del arbol semantico y se
 /// expone una sola vez como label del campo, asi el lector de pantalla anuncia
@@ -120,6 +120,9 @@ class DsTextField extends StatefulWidget {
   State<DsTextField> createState() => _DsTextFieldState();
 }
 
+/// Líneas máximas del mensaje de error antes de recortarlo.
+const int _errorMaxLines = 4;
+
 class _DsTextFieldState extends State<DsTextField> {
   bool _obscured = false;
 
@@ -181,6 +184,9 @@ class _DsTextFieldState extends State<DsTextField> {
               hintText: widget.hint,
               hintStyle: const TextStyle(color: AppColors.textMuted),
               errorText: widget.errorText,
+              // Sin límite de líneas el mensaje se corta con «…» en campos
+              // angostos (p. ej. dos columnas); se permite hacer wrap.
+              errorMaxLines: _errorMaxLines,
               errorStyle: const TextStyle(
                 color: AppColors.dangerText,
                 fontSize: 12.5,

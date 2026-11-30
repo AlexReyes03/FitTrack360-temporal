@@ -1,5 +1,6 @@
 import 'package:fit_track_360/design_system/widgets/ds_text_field.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -246,6 +247,62 @@ void main() {
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await expectLater(tester, meetsGuideline(textContrastGuideline));
       handle.dispose();
+    });
+  });
+
+  group('DsTextField errores', () {
+    const longError = 'Usa al menos 8 caracteres, una mayúscula y un número.';
+
+    testWidgets('el mensaje de error largo hace wrap en vez de truncarse', (
+      tester,
+    ) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        _host(
+          SizedBox(
+            width: 300,
+            child: DsTextField(
+              controller: controller,
+              label: 'Contraseña',
+              errorText: longError,
+            ),
+          ),
+        ),
+      );
+
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.text(longError),
+      );
+      expect(paragraph.didExceedMaxLines, isFalse);
+      // Ocupa más de una línea dentro del ancho disponible.
+      expect(paragraph.size.height, greaterThan(12.5 * 1.6));
+    });
+
+    testWidgets('los constructores numéricos también hacen wrap del error', (
+      tester,
+    ) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        _host(
+          SizedBox(
+            width: 300,
+            child: DsTextField.decimal(
+              controller: controller,
+              label: 'Peso',
+              errorText: 'Ingresa un peso entre 20 y 400 kg con punto decimal.',
+            ),
+          ),
+        ),
+      );
+
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.text('Ingresa un peso entre 20 y 400 kg con punto decimal.'),
+      );
+      expect(paragraph.didExceedMaxLines, isFalse);
     });
   });
 }

@@ -219,7 +219,8 @@ class _ProgressPageState extends State<ProgressPage> {
 
     final embedded = HomeNavigationShell.isEmbedded(context);
     final showBack =
-        widget.onBack != null && (!embedded || Navigator.of(context).canPop());
+        widget.onBack != null &&
+        (!embedded || HomeNavigationShell.canGoBack(context));
     final content = Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: AppSpacing.contentMaxWidth),

@@ -218,7 +218,7 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     final embedded = HomeNavigationShell.isEmbedded(context);
-    final showBack = !embedded || context.canPop();
+    final showBack = !embedded || HomeNavigationShell.canGoBack(context);
     final content = Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 760),

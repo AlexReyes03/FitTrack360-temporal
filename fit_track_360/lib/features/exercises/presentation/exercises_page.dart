@@ -294,7 +294,7 @@ class _ExercisesPageState extends State<ExercisesPage> {
   }
 
   Widget _header({required bool embedded}) {
-    final showBack = !embedded || context.canPop();
+    final showBack = !embedded || HomeNavigationShell.canGoBack(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         showBack ? AppSpacing.xs : AppSpacing.md,

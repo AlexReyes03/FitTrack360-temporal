@@ -2,10 +2,16 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
+  Optional,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import {
+  type LoginEventContext,
+  NotificationEventsService,
+} from '../notifications/notification-events.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUserDto } from './dto/auth-response.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -17,10 +23,14 @@ import {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     @Inject(FIREBASE_TOKEN_VERIFIER)
     private readonly verifier: FirebaseTokenVerifier,
+    @Optional()
+    private readonly notificationEvents?: NotificationEventsService,
   ) {}
 
   /** Crea el User de Postgres ligado al UID del ID token. */
@@ -77,14 +87,21 @@ export class AuthService {
    * Resuelve el User por firebaseUid (post-login Firebase / Google).
    * Si el correo ya pertenece a otro firebaseUid, responde 409 (una cuenta
    * por correo; AUTH-02). No crea filas aquí: el alta va por `register`.
+   * Dispara una notificación de seguridad NEW_LOGIN si el acceso/dispositivo
+   * no se ha visto en la ventana activa, sin propagar fallos de notificación.
    */
-  async session(idToken: string): Promise<AuthUserDto> {
+  async session(
+    idToken: string,
+    context?: LoginEventContext,
+  ): Promise<AuthUserDto> {
     const verified = await this.verify(idToken);
     const user = await this.prisma.user.findUnique({
       where: { firebaseUid: verified.uid },
     });
     if (user) {
-      return this.toDto(user);
+      const dto = this.toDto(user);
+      await this.safeNotifyNewLogin(user.id, context);
+      return dto;
     }
 
     const byEmail = await this.prisma.user.findUnique({
@@ -97,6 +114,48 @@ export class AuthService {
     }
 
     throw new UnauthorizedException('Usuario no sincronizado');
+  }
+
+  /**
+   * Punto de sincronización post-cambio o restablecimiento de contraseña en
+   * Firebase Auth. Verifica el Bearer token y genera la notificación in-app
+   * PASSWORD_CHANGED sin recibir ni almacenar contraseñas, hashes ni PII.
+   */
+  async confirmPasswordChanged(idToken: string): Promise<void> {
+    const verified = await this.verify(idToken);
+    const user = await this.prisma.user.findUnique({
+      where: { firebaseUid: verified.uid },
+    });
+    if (!user) {
+      throw new UnauthorizedException('Usuario no sincronizado');
+    }
+
+    await this.safeNotifyPasswordChanged(user.id);
+  }
+
+  private async safeNotifyNewLogin(
+    userId: string,
+    context?: LoginEventContext,
+  ): Promise<void> {
+    if (!this.notificationEvents) return;
+    try {
+      await this.notificationEvents.recordNewLoginIfNeeded(userId, context);
+    } catch {
+      this.logger.warn(
+        'Error encapsulado al disparar notificación de seguridad NEW_LOGIN',
+      );
+    }
+  }
+
+  private async safeNotifyPasswordChanged(userId: string): Promise<void> {
+    if (!this.notificationEvents) return;
+    try {
+      await this.notificationEvents.recordPasswordChanged(userId);
+    } catch {
+      this.logger.warn(
+        'Error encapsulado al disparar notificación de seguridad PASSWORD_CHANGED',
+      );
+    }
   }
 
   /** Revoca refresh tokens de Firebase para el UID del Bearer. */

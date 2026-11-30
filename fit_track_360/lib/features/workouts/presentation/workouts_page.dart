@@ -268,7 +268,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
         OfflineBanner(service: _connectivity, onRetry: _load),
         Row(
           children: [
-            if (Navigator.of(context).canPop())
+            if (HomeNavigationShell.canGoBack(context))
               IconButton(
                 tooltip: 'Volver',
                 onPressed: () => Navigator.of(context).maybePop(),
@@ -348,7 +348,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
         const SizedBox(height: 16),
         PrimaryButton(
           label: _creating
-              ? 'Guardando...'
+              ? 'Guardando…'
               : widget.editingSession == null
               ? 'Registrar entrenamiento'
               : 'Guardar cambios',
@@ -359,7 +359,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
           AsyncStateView<List<WorkoutSession>>(
             state: _state,
             onRetry: _load,
-            loadingMessage: 'Cargando sesiones...',
+            loadingMessage: 'Cargando sesiones…',
             emptyTitle: 'Aún no tienes sesiones',
             emptyMessage: 'Crea una sesión para empezar el historial.',
             errorBuilder: (error, _) => RemoteErrorView(

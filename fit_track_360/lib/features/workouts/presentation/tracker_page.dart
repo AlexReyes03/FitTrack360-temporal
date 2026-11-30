@@ -512,7 +512,7 @@ class _NotesSection extends StatelessWidget {
             ),
             cursorColor: AppColors.accentWhite,
             decoration: InputDecoration(
-              hintText: 'Agrega sensaciones, técnica o ajustes para la próxima sesión...',
+              hintText: 'Agrega sensaciones, técnica o ajustes para la próxima sesión…',
               hintStyle: const TextStyle(color: AppColors.textMuted),
               filled: true,
               fillColor: const Color(0xB807080C),

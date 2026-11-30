@@ -18,7 +18,7 @@ class WorkoutsApi {
     }
     final body = jsonDecode(utf8.decode(response.bodyBytes));
     if (body is! List) {
-      throw const AuthApiException('No se pudo conectar');
+      throw const AuthApiException(apiNetworkErrorMessage);
     }
     return body
         .map((item) => WorkoutSession.fromJson(item as Map<String, dynamic>))

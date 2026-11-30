@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/async_state.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/units/units_preference.dart';
 import '../domain/dashboard_repository.dart';
 import '../domain/dashboard_today.dart';
 import '../domain/steps_sensor.dart';
@@ -21,11 +22,20 @@ class HomeDashboardViewModel extends ChangeNotifier {
     required this._repository,
     this._stepsSensor,
     DateTime Function()? now,
-  }) : _now = now ?? DateTime.now;
+    UnitsPreference? unitsPreference,
+  }) : _now = now ?? DateTime.now,
+       _units = unitsPreference ?? appUnitsPreference {
+    _units.addListener(_onUnitsChanged);
+    unawaited(_units.ensureLoaded());
+  }
 
   final DashboardRepository _repository;
   final StepsSensor? _stepsSensor;
   final DateTime Function() _now;
+
+  /// Preferencia kg/lb del perfil (UX-14); el API siempre manda kg.
+  final UnitsPreference _units;
+  LatestBodyMetric? _latestMetric;
 
   bool _disposed = false;
   StreamSubscription<StepsSnapshot>? _stepsSubscription;
@@ -118,7 +128,7 @@ class HomeDashboardViewModel extends ChangeNotifier {
       _session = AsyncData(_mapSession(session));
     }
 
-    final metric = today.latestMetric;
+    final metric = _latestMetric = today.latestMetric;
     if (metric == null || !metric.hasDisplayValue) {
       _metric = const AsyncEmpty();
     } else {
@@ -286,12 +296,15 @@ class HomeDashboardViewModel extends ChangeNotifier {
     );
   }
 
-  static DashboardMetricData _mapMetric(LatestBodyMetric metric, DateTime now) {
+  DashboardMetricData _mapMetric(LatestBodyMetric metric, DateTime now) {
     final measured = metric.measuredAt.toLocal();
     if (metric.weightKg != null) {
       return DashboardMetricData(
-        weightValue: _oneDecimal(metric.weightKg!),
-        unit: 'kg',
+        weightValue: _units.value.weightNumber(
+          metric.weightKg!,
+          trimZero: true,
+        ),
+        unit: _units.value.weightSymbol,
         recordedAtLabel: _relativeDayLabel(measured, now),
         deltaLabel: 'Último registro corporal',
       );
@@ -353,6 +366,14 @@ class HomeDashboardViewModel extends ChangeNotifier {
     return _formatDayMonth(measured);
   }
 
+  /// Cambió kg/lb en Perfil: se vuelve a formatear sin pedir datos al API.
+  void _onUnitsChanged() {
+    final latest = _latestMetric;
+    if (_disposed || latest == null || _metric is! AsyncData) return;
+    _metric = AsyncData(_mapMetric(latest, _now()));
+    _notify();
+  }
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }
@@ -360,6 +381,7 @@ class HomeDashboardViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _units.removeListener(_onUnitsChanged);
     unawaited(_stepsSubscription?.cancel());
     _stepsSubscription = null;
     unawaited(_stepsSensor?.dispose() ?? Future<void>.value());

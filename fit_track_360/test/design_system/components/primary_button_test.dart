@@ -145,5 +145,37 @@ void main() {
       await tester.tap(find.byType(PrimaryButton));
       expect(taps, 1);
     });
+
+    testWidgets('borde, halo y degradado presionado vienen de tokens', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        dsHarness(PrimaryButton(label: 'Guardar', onPressed: () {})),
+      );
+      BoxDecoration decoration() =>
+          tester
+                  .widget<AnimatedContainer>(
+                    find.descendant(
+                      of: find.byType(PrimaryButton),
+                      matching: find.byType(AnimatedContainer),
+                    ),
+                  )
+                  .decoration!
+              as BoxDecoration;
+
+      expect((decoration().border! as Border).top.color, AppColors.ctaBorder);
+      expect(decoration().boxShadow!.single.color, AppColors.ctaShadow);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Guardar')),
+      );
+      await tester.pump();
+      expect((decoration().gradient! as LinearGradient).colors, const [
+        AppColors.accentWhite,
+        AppColors.zinc100,
+        AppColors.zinc200,
+      ]);
+      await gesture.up();
+    });
   });
 }

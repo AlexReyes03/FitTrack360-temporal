@@ -226,9 +226,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('cumple las guías de accesibilidad de Flutter', (
-      tester,
-    ) async {
+    testWidgets('cumple las guías de accesibilidad de Flutter', (tester) async {
       final handle = tester.ensureSemantics();
       final controller = TextEditingController();
       addTearDown(controller.dispose);

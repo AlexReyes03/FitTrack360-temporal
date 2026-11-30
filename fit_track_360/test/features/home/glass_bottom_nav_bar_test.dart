@@ -25,9 +25,8 @@ Widget _host({
     theme: fitTrackDarkTheme,
     home: Builder(
       builder: (context) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
         child: Scaffold(
           backgroundColor: AppColors.bgDeep,
           body: const SizedBox.expand(),

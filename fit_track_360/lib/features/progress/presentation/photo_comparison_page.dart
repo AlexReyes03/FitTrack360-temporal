@@ -3,6 +3,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/async_state.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/connectivity_service.dart';
+import '../../../core/widgets/offline_banner.dart';
+import '../../../core/widgets/remote_state_views.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_spacing.dart';
@@ -18,12 +21,16 @@ class PhotoComparisonPage extends StatefulWidget {
     this.loader,
     this.onRetry,
     this.fallbackLocation = '/app',
+    this.connectivityService,
   });
 
   final AsyncState<PhotoComparison> state;
   final ProgressPhotoLoader? loader;
   final VoidCallback? onRetry;
   final String fallbackLocation;
+
+  /// Fuente de conectividad del banner offline; inyectable en pruebas.
+  final ConnectivityService? connectivityService;
 
   @override
   State<PhotoComparisonPage> createState() => _PhotoComparisonPageState();
@@ -73,12 +80,14 @@ class _PhotoComparisonPageState extends State<PhotoComparisonPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _header(),
+                OfflineBanner(
+                  service: widget.connectivityService,
+                  onRetry: () => widget.onRetry?.call(),
+                ),
                 Expanded(
                   child: widget.state.when(
-                    loading: () => const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.accentWhite,
-                      ),
+                    loading: () => _centered(
+                      const RemoteLoadingView(message: 'Cargando fotos…'),
                     ),
                     data: (comparison) =>
                         comparison.isEmpty ? _empty() : _content(comparison),
@@ -206,54 +215,32 @@ class _PhotoComparisonPageState extends State<PhotoComparisonPage> {
   }
 
   Widget _empty() {
-    return _centeredMessage(
-      'Aún no hay fotos de progreso para comparar.',
-      action: TextButton(
-        onPressed: _openAddPhoto,
-        child: const Text(
-          'Agregar foto',
-          style: TextStyle(color: AppColors.textSecondary),
-        ),
+    return _centered(
+      RemoteEmptyView(
+        icon: Icons.photo_library_outlined,
+        title: 'Sin fotos para comparar',
+        message: 'Aún no hay fotos de progreso para comparar.',
+        actionLabel: 'Agregar foto',
+        onAction: _openAddPhoto,
       ),
     );
   }
 
   Widget _error() {
-    final onRetry = widget.onRetry;
-    return _centeredMessage(
-      'No se pudieron cargar las fotos.',
-      action: onRetry == null
-          ? null
-          : TextButton(
-              onPressed: onRetry,
-              child: const Text(
-                'Reintentar',
-                style: TextStyle(color: AppColors.textSecondary),
-              ),
-            ),
+    return _centered(
+      RemoteErrorView(
+        title: 'No se pudo cargar la comparación',
+        message: 'No se pudieron cargar las fotos.',
+        onRetry: widget.onRetry,
+      ),
     );
   }
 
-  Widget _centeredMessage(String message, {Widget? action}) {
+  Widget _centered(Widget state) {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: AppTypography.body.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-            if (action != null) ...[
-              const SizedBox(height: AppSpacing.xs),
-              action,
-            ],
-          ],
-        ),
+        child: state,
       ),
     );
   }

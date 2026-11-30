@@ -760,6 +760,23 @@ void main() {
       },
     );
 
+    test(
+      'refresh con un borrado pendiente no vuelve a mostrar el aviso',
+      () async {
+        final (viewModel, _) = await loaded();
+        viewModel.removeWithUndo('login');
+
+        await viewModel.refresh();
+
+        expect(viewModel.notifications.map((n) => n.id), [
+          'password',
+          'reminder',
+        ]);
+        viewModel.undoRemove('login');
+        expect(viewModel.notifications.map((n) => n.id).first, 'login');
+      },
+    );
+
     test('deleteAll incluye los pendientes y ya no los borra aparte', () async {
       final (viewModel, repository) = await loaded();
       viewModel.removeWithUndo('login');

@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:fit_track_360/core/async_state.dart';
+import 'package:fit_track_360/core/widgets/offline_banner.dart';
+import 'package:fit_track_360/core/widgets/remote_state_views.dart';
+import 'package:fit_track_360/design_system/components/primary_button.dart';
 import 'package:fit_track_360/features/progress/data/progress_photos_api.dart';
 import 'package:fit_track_360/features/progress/domain/progress_photo.dart';
 import 'package:fit_track_360/features/progress/presentation/photo_comparison_page.dart';
@@ -9,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import '../settings/fakes.dart' show FakeConnectivityService;
 import 'support/fake_progress_photo_loader.dart';
 import 'support/progress_test_data.dart';
 import 'support/progress_test_helpers.dart';
@@ -18,6 +22,7 @@ Future<void> _pumpPage(
   required AsyncState<PhotoComparison> state,
   FakeProgressPhotoLoader? loader,
   VoidCallback? onRetry,
+  FakeConnectivityService? connectivity,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -25,6 +30,7 @@ Future<void> _pumpPage(
         state: state,
         loader: loader ?? FakeProgressPhotoLoader(),
         onRetry: onRetry,
+        connectivityService: connectivity ?? FakeConnectivityService(),
       ),
     ),
   );
@@ -36,6 +42,7 @@ void main() {
     tester,
   ) async {
     await _pumpPage(tester, state: const AsyncLoading<PhotoComparison>());
+    expect(find.byType(RemoteLoadingView), findsOneWidget);
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
@@ -94,7 +101,8 @@ void main() {
       find.text('Aún no hay fotos de progreso para comparar.'),
       findsOneWidget,
     );
-    expect(find.widgetWithText(TextButton, 'Agregar foto'), findsOneWidget);
+    expect(find.byType(RemoteEmptyView), findsOneWidget);
+    expect(find.widgetWithText(PrimaryButton, 'Agregar foto'), findsOneWidget);
   });
 
   testWidgets('muestra error y permite reintentar', (tester) async {
@@ -107,8 +115,34 @@ void main() {
     );
 
     expect(find.text('No se pudieron cargar las fotos.'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, 'Reintentar'));
+    expect(find.byType(RemoteErrorView), findsOneWidget);
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Reintentar'));
     expect(retries, 1);
+  });
+
+  testWidgets('sin conexión muestra el banner offline y reintenta', (
+    tester,
+  ) async {
+    var retries = 0;
+    final connectivity = FakeConnectivityService(online: false);
+
+    await _pumpPage(
+      tester,
+      state: AsyncError<PhotoComparison>(Exception('fallo')),
+      onRetry: () => retries++,
+      connectivity: connectivity,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OfflineBanner), findsOneWidget);
+    expect(find.text('Sin conexión'), findsOneWidget);
+
+    connectivity.online = true;
+    await tester.tap(find.bySemanticsLabel('Reintentar conexión'));
+    await tester.pumpAndSettle();
+
+    expect(retries, 1);
+    expect(find.text('Sin conexión'), findsNothing);
   });
 
   testWidgets('cada imagen se carga de forma independiente', (tester) async {
@@ -261,7 +295,7 @@ void main() {
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(TextButton, 'Agregar foto'));
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Agregar foto'));
     await tester.pumpAndSettle();
 
     expect(find.text('alta foto'), findsOneWidget);

@@ -103,7 +103,7 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
                 Expanded(
                   child: _state.when(
                     loading: () => _centered(
-                      const RemoteLoadingView(message: 'Cargando ejercicio...'),
+                      const RemoteLoadingView(message: 'Cargando ejercicio…'),
                     ),
                     data: (exercise) => _detail(exercise),
                     error: (error, _) => _error(error),

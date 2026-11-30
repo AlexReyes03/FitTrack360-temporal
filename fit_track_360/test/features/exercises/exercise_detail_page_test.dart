@@ -193,7 +193,7 @@ void main() {
     await tester.pump();
 
     expect(find.byType(RemoteLoadingView), findsOneWidget);
-    expect(find.text('Cargando ejercicio...'), findsOneWidget);
+    expect(find.text('Cargando ejercicio…'), findsOneWidget);
     await flush(tester);
   });
 

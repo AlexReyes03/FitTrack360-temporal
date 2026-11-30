@@ -87,7 +87,7 @@ class _PhotoComparisonPageState extends State<PhotoComparisonPage> {
                 Expanded(
                   child: widget.state.when(
                     loading: () => _centered(
-                      const RemoteLoadingView(message: 'Cargando fotos...'),
+                      const RemoteLoadingView(message: 'Cargando fotos…'),
                     ),
                     data: (comparison) =>
                         comparison.isEmpty ? _empty() : _content(comparison),

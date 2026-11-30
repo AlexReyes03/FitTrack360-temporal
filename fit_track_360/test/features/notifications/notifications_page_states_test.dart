@@ -50,7 +50,7 @@ void main() {
       await tester.pump();
 
       expect(find.byType(RemoteLoadingView), findsOneWidget);
-      expect(find.text('Cargando notificaciones...'), findsOneWidget);
+      expect(find.text('Cargando notificaciones…'), findsOneWidget);
     });
 
     testWidgets('sin avisos usa RemoteEmptyView', (tester) async {

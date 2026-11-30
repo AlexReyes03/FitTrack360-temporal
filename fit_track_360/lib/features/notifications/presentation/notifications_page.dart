@@ -491,7 +491,7 @@ class _NotificationList extends StatelessWidget {
             !viewModel.hasLoaded)) {
       return const PullToRefreshFill(
         padding: _statePadding,
-        child: RemoteLoadingView(message: 'Cargando notificaciones...'),
+        child: RemoteLoadingView(message: 'Cargando notificaciones…'),
       );
     }
 

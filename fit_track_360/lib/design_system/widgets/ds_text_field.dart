@@ -44,6 +44,13 @@ class DsTextField extends StatefulWidget {
   /// Limite de caracteres; muestra el contador del campo cuando no es null.
   final int? maxLength;
 
+  /// Autocorreccion y sugerencias del teclado. Si quedan en null se derivan
+  /// del tipo de campo: se apagan en contrasenas, correos, URLs y campos con
+  /// [autofillHints] de usuario o correo (el teclado cambiaba
+  /// `qa-tester` por `as-tester`). En el resto quedan encendidas.
+  final bool? autocorrect;
+  final bool? enableSuggestions;
+
   const DsTextField({
     super.key,
     required this.controller,
@@ -61,6 +68,8 @@ class DsTextField extends StatefulWidget {
     this.textCapitalization = TextCapitalization.none,
     this.inputFormatters,
     this.maxLength,
+    this.autocorrect,
+    this.enableSuggestions,
   });
 
   /// Campo para enteros no negativos (series, repeticiones, pasos...).
@@ -78,6 +87,8 @@ class DsTextField extends StatefulWidget {
     this.onSubmitted,
     this.maxLength,
   }) : obscureText = false,
+       autocorrect = false,
+       enableSuggestions = false,
        keyboardType = TextInputType.number,
        autofillHints = null,
        textCapitalization = TextCapitalization.none,
@@ -100,6 +111,8 @@ class DsTextField extends StatefulWidget {
     this.maxLength,
     int? maxDecimals,
   }) : obscureText = false,
+       autocorrect = false,
+       enableSuggestions = false,
        keyboardType = const TextInputType.numberWithOptions(decimal: true),
        autofillHints = null,
        textCapitalization = TextCapitalization.none,
@@ -115,6 +128,28 @@ class DsTextField extends StatefulWidget {
     if (normalized.isEmpty) return null;
     return double.tryParse(normalized);
   }
+
+  /// true si el texto es un identificador (correo, usuario, URL o
+  /// contrasena) que el teclado no debe corregir ni capitalizar.
+  bool get _isIdentifier {
+    if (obscureText) return true;
+    final type = keyboardType;
+    if (type == TextInputType.emailAddress ||
+        type == TextInputType.url ||
+        type == TextInputType.visiblePassword) {
+      return true;
+    }
+    return autofillHints?.any(_identifierHints.contains) ?? false;
+  }
+
+  static const _identifierHints = {
+    AutofillHints.email,
+    AutofillHints.username,
+    AutofillHints.newUsername,
+    AutofillHints.password,
+    AutofillHints.newPassword,
+    AutofillHints.url,
+  };
 
   @override
   State<DsTextField> createState() => _DsTextFieldState();
@@ -166,13 +201,16 @@ class _DsTextFieldState extends State<DsTextField> {
             obscureText: _obscured,
             keyboardType: widget.keyboardType,
             enabled: widget.enabled,
-            autocorrect: !widget.obscureText,
-            enableSuggestions: !widget.obscureText,
+            autocorrect: widget.autocorrect ?? !widget._isIdentifier,
+            enableSuggestions:
+                widget.enableSuggestions ?? !widget._isIdentifier,
             onChanged: widget.onChanged,
             onSubmitted: widget.onSubmitted,
             textInputAction: widget.textInputAction,
             autofillHints: widget.autofillHints,
-            textCapitalization: widget.textCapitalization,
+            textCapitalization: widget._isIdentifier
+                ? TextCapitalization.none
+                : widget.textCapitalization,
             inputFormatters: widget.inputFormatters,
             maxLength: widget.maxLength,
             style: const TextStyle(

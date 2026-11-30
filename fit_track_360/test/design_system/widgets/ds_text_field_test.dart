@@ -305,4 +305,82 @@ void main() {
       expect(paragraph.didExceedMaxLines, isFalse);
     });
   });
+
+  group('DsTextField autocorrección', () {
+    Future<TextField> pumpField(WidgetTester tester, DsTextField field) async {
+      await tester.pumpWidget(_host(field));
+      return tester.widget<TextField>(find.byType(TextField));
+    }
+
+    testWidgets('el correo no se autocorrige ni sugiere ni capitaliza', (
+      tester,
+    ) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      final field = await pumpField(
+        tester,
+        DsTextField(
+          controller: controller,
+          label: 'Correo',
+          keyboardType: TextInputType.emailAddress,
+          textCapitalization: TextCapitalization.sentences,
+        ),
+      );
+
+      expect(field.autocorrect, isFalse);
+      expect(field.enableSuggestions, isFalse);
+      expect(field.textCapitalization, TextCapitalization.none);
+    });
+
+    testWidgets('el usuario (autofill username) no se autocorrige', (
+      tester,
+    ) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      final field = await pumpField(
+        tester,
+        DsTextField(
+          controller: controller,
+          label: 'Usuario',
+          autofillHints: const [AutofillHints.username],
+        ),
+      );
+
+      expect(field.autocorrect, isFalse);
+      expect(field.enableSuggestions, isFalse);
+    });
+
+    testWidgets('se puede apagar explícitamente en cualquier campo', (
+      tester,
+    ) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      final field = await pumpField(
+        tester,
+        DsTextField(
+          controller: controller,
+          label: 'Usuario',
+          autocorrect: false,
+          enableSuggestions: false,
+        ),
+      );
+
+      expect(field.autocorrect, isFalse);
+      expect(field.enableSuggestions, isFalse);
+    });
+
+    testWidgets('el texto libre conserva autocorrección y sugerencias', (
+      tester,
+    ) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      final field = await pumpField(
+        tester,
+        DsTextField(controller: controller, label: 'Nombre'),
+      );
+
+      expect(field.autocorrect, isTrue);
+      expect(field.enableSuggestions, isTrue);
+    });
+  });
 }

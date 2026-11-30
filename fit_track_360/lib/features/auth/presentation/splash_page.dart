@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/session_storage.dart';
 import '../../../design_system/components/app_logo.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
+import '../../notifications/presentation/push_notifications_scope.dart';
 
 /// Splash Liquid Glass mientras se resuelve la sesión: con ID token va a
 /// `/app`; sin sesión va directo a `/login` (sin espera fija ni botón).
@@ -29,7 +30,11 @@ class _SplashPageState extends State<SplashPage> {
       accessToken = null;
     }
     if (!mounted) return;
-    context.go(accessToken == null ? '/login' : '/app');
+    context.go(
+      accessToken == null
+          ? '/login'
+          : PushNotificationsScope.takePendingRouteOr(context, '/app'),
+    );
   }
 
   @override

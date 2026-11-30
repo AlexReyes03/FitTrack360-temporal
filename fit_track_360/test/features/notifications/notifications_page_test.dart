@@ -155,7 +155,7 @@ void main() {
           message: 'Ya tienes métricas de la semana.',
           type: AppNotificationType.reminder,
           createdAt: DateTime.now(),
-          targetRoute: '/destino',
+          targetRoute: '/app/progreso',
         ),
       ],
     );
@@ -168,7 +168,7 @@ void main() {
           builder: (_, _) => NotificationsPage(viewModel: viewModel),
         ),
         GoRoute(
-          path: '/destino',
+          path: '/app/progreso',
           builder: (_, _) => const Scaffold(body: Text('Pantalla destino')),
         ),
       ],
@@ -183,6 +183,56 @@ void main() {
 
     expect(find.text('Pantalla destino'), findsOneWidget);
     expect(viewModel.unreadCount, 0);
+  });
+
+  Future<void> pumpWithRoute(WidgetTester tester, String targetRoute) async {
+    final viewModel = NotificationsViewModel(
+      initialNotifications: [
+        AppNotification(
+          id: 'n-alias',
+          title: 'Entrenamiento pendiente hoy',
+          message: 'Aún no registras tu sesión.',
+          type: AppNotificationType.reminder,
+          createdAt: DateTime.now(),
+          targetRoute: targetRoute,
+        ),
+      ],
+    );
+    addTearDown(viewModel.dispose);
+    final router = GoRouter(
+      initialLocation: '/app/notificaciones',
+      routes: [
+        GoRoute(
+          path: '/app/notificaciones',
+          builder: (_, _) => NotificationsPage(viewModel: viewModel),
+        ),
+        GoRoute(
+          path: '/app/entrenamientos',
+          builder: (_, _) => const Scaffold(body: Text('Entrenamientos')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Entrenamiento pendiente hoy'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('el alias del backend /app/entrenamiento abre la ruta real', (
+    tester,
+  ) async {
+    await pumpWithRoute(tester, '/app/entrenamiento');
+    expect(find.text('Entrenamientos'), findsOneWidget);
+  });
+
+  testWidgets('un targetRoute fuera de la whitelist no navega ni lanza', (
+    tester,
+  ) async {
+    await pumpWithRoute(tester, '/app/admin');
+    expect(tester.takeException(), isNull);
+    expect(find.text('Entrenamientos'), findsNothing);
+    expect(find.text('Entrenamiento pendiente hoy'), findsOneWidget);
   });
 
   testWidgets('muestra confirmación al marcar todas como leídas', (

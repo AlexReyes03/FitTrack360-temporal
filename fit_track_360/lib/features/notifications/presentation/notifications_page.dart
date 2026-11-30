@@ -11,6 +11,7 @@ import '../../../design_system/tokens/app_radii.dart';
 import '../../../design_system/tokens/app_spacing.dart';
 import '../../../design_system/tokens/app_typography.dart';
 import '../domain/app_notification.dart';
+import '../domain/push_deep_link.dart';
 import 'notifications_scope.dart';
 import 'notifications_view_model.dart';
 
@@ -168,8 +169,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
   Future<void> _openNotification(String id) async {
     final viewModel = _viewModel;
     if (viewModel == null) return;
-    final route = await viewModel.openNotification(id);
-    if (!mounted || route == null || !route.startsWith('/')) return;
+    // Misma whitelist que el push: un targetRoute desconocido no navega.
+    final route = resolveInternalRoute(await viewModel.openNotification(id));
+    if (!mounted || route == null) return;
     context.push(route);
   }
 

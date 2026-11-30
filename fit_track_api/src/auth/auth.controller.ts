@@ -47,8 +47,29 @@ export class AuthController {
   @ApiOkResponse({ type: AuthUserDto })
   session(
     @Headers('authorization') authorization: string | undefined,
+    @Headers('user-agent') userAgent?: string,
+    @Headers('x-device-label') deviceLabel?: string,
   ): Promise<AuthUserDto> {
-    return this.authService.session(this.extractBearer(authorization));
+    return this.authService.session(this.extractBearer(authorization), {
+      userAgent,
+      deviceLabel,
+    });
+  }
+
+  @Post('password-changed')
+  @HttpCode(204)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Sincroniza el cambio de contraseña confirmado en Firebase Auth y registra la notificación de seguridad',
+  })
+  @ApiNoContentResponse()
+  confirmPasswordChanged(
+    @Headers('authorization') authorization: string | undefined,
+  ): Promise<void> {
+    return this.authService.confirmPasswordChanged(
+      this.extractBearer(authorization),
+    );
   }
 
   @Post('logout')

@@ -424,7 +424,7 @@ Glass pill for every non-primary action (`lib/design_system/components/secondary
 | Size | Visual height | Tap target | Padding | Label | Icon |
 | --- | --- | --- | --- | --- | --- |
 | `normal` | 48 dp | 48 dp | 12×24 dp | `secondaryCta` (15.5, w700) | 18 dp |
-| `compact` | 36 dp | 48 dp (transparent band) | 8×14 dp | `label` (14) at w700 | 15 dp |
+| `compact` | 40 dp | 48 dp (transparent band) | 8×14 dp | `label` (14) at w700 | 15 dp |
 
 | Variant / state | Fill | Border | Label |
 | --- | --- | --- | --- |

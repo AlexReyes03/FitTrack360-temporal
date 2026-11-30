@@ -17,6 +17,9 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   flutter_secure_storage: ^9.2.4
+  # Versión fijada por flutter_localizations; se usa para los formatos de
+  # MaterialLocalizations de es_MX (lib/app/fit_track_material_localizations.dart).
+  intl: any
   flutter_timezone: ^5.1.1
   geolocator: ^14.0.1
   go_router: ^16.2.4

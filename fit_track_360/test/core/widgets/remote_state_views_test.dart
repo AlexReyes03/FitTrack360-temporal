@@ -1,5 +1,7 @@
 import 'package:fit_track_360/core/async_state.dart';
 import 'package:fit_track_360/core/widgets/remote_state_views.dart';
+import 'package:fit_track_360/design_system/tokens/app_colors.dart';
+import 'package:fit_track_360/design_system/tokens/app_typography.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -116,5 +118,50 @@ void main() {
     await tester.tap(find.text('Reintentar'));
     await tester.pump();
     expect(retried, isTrue);
+  });
+
+  testWidgets('RemoteLoadingView usa roles de tipografía y tokens skeleton', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_wrap(const RemoteLoadingView(message: 'Carga')));
+
+    final style = tester.widget<Text>(find.text('Carga')).style!;
+    expect(style.fontSize, AppTypography.cardTitle.fontSize);
+    expect(style.color, AppColors.textPrimary);
+
+    final blocks = tester
+        .widgetList<Container>(find.byType(Container))
+        .map((c) => c.decoration)
+        .whereType<BoxDecoration>()
+        .where((d) => d.shape == BoxShape.rectangle && d.border != null)
+        .toList();
+    expect(blocks, isNotEmpty);
+    for (final block in blocks) {
+      expect(block.color, AppColors.skeletonFill);
+      expect((block.border! as Border).top.color, AppColors.glassDivider);
+    }
+  });
+
+  testWidgets('RemoteEmptyView usa emptyStateTitle, body y skeletonFill', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(const RemoteEmptyView(title: 'Vacío', message: 'Nada aún')),
+    );
+
+    expect(
+      tester.widget<Text>(find.text('Vacío')).style,
+      AppTypography.emptyStateTitle,
+    );
+    final body = tester.widget<Text>(find.text('Nada aún')).style!;
+    expect(body.fontSize, AppTypography.body.fontSize);
+    expect(body.color, AppColors.textSecondary);
+
+    final well = tester
+        .widgetList<Container>(find.byType(Container))
+        .map((c) => c.decoration)
+        .whereType<BoxDecoration>()
+        .singleWhere((d) => d.shape == BoxShape.circle);
+    expect(well.color, AppColors.skeletonFill);
   });
 }

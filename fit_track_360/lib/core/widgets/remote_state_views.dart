@@ -1,12 +1,12 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../../design_system/components/glass_surface.dart';
 import '../../design_system/components/primary_button.dart';
+import '../../design_system/components/status_banner.dart';
 import '../../design_system/tokens/app_colors.dart';
 import '../../design_system/tokens/app_radii.dart';
 import '../../design_system/tokens/app_spacing.dart';
+import '../../design_system/tokens/app_typography.dart';
 import '../async_state.dart';
 
 /// Vista visual de carga remota con indicador monocromo y bloques skeleton
@@ -48,9 +48,7 @@ class RemoteLoadingView extends StatelessWidget {
                 Expanded(
                   child: Text(
                     message,
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 15,
+                    style: AppTypography.cardTitle.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -68,10 +66,8 @@ class RemoteLoadingView extends StatelessWidget {
                     height: i == 0 ? 18 : 14,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(AppRadii.badge),
-                      color: Colors.white.withValues(alpha: 0.06),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.08),
-                      ),
+                      color: AppColors.skeletonFill,
+                      border: Border.all(color: AppColors.glassDivider),
                     ),
                   ),
                 ),
@@ -114,7 +110,7 @@ class RemoteEmptyView extends StatelessWidget {
             height: 48,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Colors.white.withValues(alpha: 0.06),
+              color: AppColors.skeletonFill,
               border: Border.all(color: AppColors.glassBorder),
             ),
             child: Icon(icon, color: AppColors.zinc200, size: 22),
@@ -123,21 +119,15 @@ class RemoteEmptyView extends StatelessWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-            ),
+            style: AppTypography.emptyStateTitle,
           ),
           if (message != null && message!.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
               message!,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: AppTypography.body.copyWith(
                 color: AppColors.textSecondary,
-                fontSize: 14,
-                height: 1.5,
               ),
             ),
           ],
@@ -171,67 +161,14 @@ class RemoteErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadii.banner),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: AppColors.dangerFill,
-              borderRadius: BorderRadius.circular(AppRadii.banner),
-              border: Border.all(color: AppColors.dangerBorder),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(icon, color: AppColors.dangerText, size: 22),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              title,
-                              style: const TextStyle(
-                                color: AppColors.dangerText,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              message,
-                              style: const TextStyle(
-                                color: AppColors.dangerText,
-                                fontSize: 13,
-                                height: 1.45,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (onRetry != null) ...[
-                    const SizedBox(height: 16),
-                    PrimaryButton(label: retryLabel, onPressed: onRetry),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+    return StatusBanner(
+      variant: StatusBannerVariant.danger,
+      icon: icon,
+      title: title,
+      message: message,
+      action: onRetry != null
+          ? PrimaryButton(label: retryLabel, onPressed: onRetry)
+          : null,
     );
   }
 }

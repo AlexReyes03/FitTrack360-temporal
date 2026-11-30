@@ -52,6 +52,8 @@ class NotificationsViewModel extends ChangeNotifier {
   bool _loading = false;
   bool _disposed = false;
   int _sessionEpoch = 0;
+  bool _refreshing = false;
+  Object? _refreshError;
 
   /// Estado remoto de la lista (cargando, datos, error o vacío).
   AsyncState<List<AppNotification>> state =
@@ -71,6 +73,13 @@ class NotificationsViewModel extends ChangeNotifier {
 
   /// true cuando ya se intentó cargar en esta sesión (éxito o error).
   bool get hasLoaded => _hasLoaded;
+
+  /// true mientras [refresh] recarga sin ocultar la lista visible.
+  bool get isRefreshing => _refreshing;
+
+  /// Error de la última recarga que falló con datos ya en pantalla. La lista
+  /// se conserva y la UI lo muestra inline; se limpia al recargar con éxito.
+  Object? get refreshError => _refreshError;
 
   /// Avisos visibles con los filtros activos.
   List<AppNotification> get filteredNotifications {
@@ -139,6 +148,7 @@ class NotificationsViewModel extends ChangeNotifier {
       _notifications = _sorted(fetched);
       _remoteUnreadCount = _countUnread(_notifications);
       _hasLoaded = true;
+      _refreshError = null;
       sessionExpired = false;
       state = _stateFor(_notifications);
     } on SessionExpiredException {
@@ -153,6 +163,41 @@ class NotificationsViewModel extends ChangeNotifier {
       state = AsyncError<List<AppNotification>>(error, stackTrace);
     } finally {
       if (epoch == _sessionEpoch) _loading = false;
+      _notify();
+    }
+  }
+
+  /// Recarga para pull-to-refresh y reintentos (UX-03).
+  ///
+  /// Si ya hay una lista cargada (con o sin avisos) no pasa por
+  /// [AsyncLoading]: la conserva y, si la petición falla, expone
+  /// [refreshError] en lugar de vaciarla. Sin nada cargado equivale a [load].
+  Future<void> refresh() async {
+    final hasContent =
+        state is AsyncData<List<AppNotification>> ||
+        state is AsyncEmpty<List<AppNotification>>;
+    if (!_hasLoaded || !hasContent) return load();
+    if (_loading || _refreshing) return;
+    _refreshing = true;
+    final epoch = _sessionEpoch;
+    _notify();
+
+    try {
+      final fetched = await _repository.fetchNotifications();
+      if (_disposed || epoch != _sessionEpoch) return;
+      _notifications = _sorted(fetched);
+      _remoteUnreadCount = _countUnread(_notifications);
+      _refreshError = null;
+      sessionExpired = false;
+      state = _stateFor(_notifications);
+    } on SessionExpiredException {
+      if (_disposed || epoch != _sessionEpoch) return;
+      _expireSession();
+    } catch (error) {
+      if (_disposed || epoch != _sessionEpoch) return;
+      _refreshError = error;
+    } finally {
+      if (epoch == _sessionEpoch) _refreshing = false;
       _notify();
     }
   }
@@ -279,6 +324,8 @@ class NotificationsViewModel extends ChangeNotifier {
   void clearOnLogout() {
     _sessionEpoch++;
     _loading = false;
+    _refreshing = false;
+    _refreshError = null;
     _hasLoaded = false;
     _notifications = const <AppNotification>[];
     _remoteUnreadCount = 0;
@@ -355,6 +402,8 @@ class NotificationsViewModel extends ChangeNotifier {
   void _expireSession() {
     _sessionEpoch++;
     _loading = false;
+    _refreshing = false;
+    _refreshError = null;
     _notifications = const <AppNotification>[];
     _remoteUnreadCount = 0;
     _hasLoaded = false;

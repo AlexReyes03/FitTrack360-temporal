@@ -7,6 +7,7 @@ import '../../../core/network/api_client.dart';
 import '../data/in_memory_notifications_repository.dart';
 import '../domain/app_notification.dart';
 import '../domain/notifications_repository.dart';
+import 'push_notification_coordinator.dart';
 
 /// Mensaje neutro para fallos de mutación (se conserva la lista anterior).
 const notificationMutationErrorMessage =
@@ -27,7 +28,7 @@ enum NotificationsReadFilter { all, unread, read }
 /// La lista se mantiene ordenada de la más reciente a la más antigua. Cada
 /// mutación es optimista: primero se actualiza la lista local y, si el API
 /// falla, se restaura la instantánea previa y se expone [mutationError].
-class NotificationsViewModel extends ChangeNotifier {
+class NotificationsViewModel extends ChangeNotifier implements PushInboxSync {
   NotificationsViewModel({
     NotificationsRepository? repository,
     List<AppNotification>? initialNotifications,
@@ -193,6 +194,59 @@ class NotificationsViewModel extends ChangeNotifier {
   }
 
   Future<void> markAsRead(String id) => _updateRead(id, isRead: true);
+
+  /// NOTIF-FE-03.1: llegó un push. Actualiza el badge y, si la lista ya se
+  /// cargó, la recarga en silencio (sin pasar por [AsyncLoading] ni mostrar
+  /// errores) para que la vista abierta refleje el aviso nuevo.
+  @override
+  Future<void> refreshFromPush() async {
+    if (!_hasLoaded || _loading) {
+      await refreshUnreadCount();
+      return;
+    }
+    final epoch = _sessionEpoch;
+    try {
+      final fetched = await _repository.fetchNotifications();
+      if (_disposed || epoch != _sessionEpoch || _loading) return;
+      _notifications = _sorted(
+        fetched.where((n) => !_pendingRemovals.containsKey(n.id)).toList(),
+      );
+      _remoteUnreadCount = _countUnread(_notifications);
+      sessionExpired = false;
+      state = _stateFor(_notifications);
+      _notify();
+    } on SessionExpiredException {
+      if (_disposed || epoch != _sessionEpoch) return;
+      _expireSession();
+      _notify();
+    } catch (_) {
+      // Silencioso: se conserva la lista actual.
+    }
+  }
+
+  /// NOTIF-FE-03 (4): el usuario abrió el push de [id]. Si el aviso está en la
+  /// lista se marca como cualquier otro; si no, se marca en el API y se
+  /// refresca el badge sin mostrar errores (el push no viene de esta vista).
+  @override
+  Future<void> markReadFromPush(String id) async {
+    if (_notificationById(id) != null) {
+      await _updateRead(id, isRead: true);
+      return;
+    }
+    final epoch = _sessionEpoch;
+    try {
+      await _repository.updateRead(id, isRead: true);
+    } on SessionExpiredException {
+      if (_disposed || epoch != _sessionEpoch) return;
+      _expireSession();
+      _notify();
+      return;
+    } catch (_) {
+      return;
+    }
+    if (_disposed || epoch != _sessionEpoch) return;
+    await refreshUnreadCount();
+  }
 
   /// Abre una notificación: la marca como leída (nunca la regresa a no leída)
   /// y devuelve su ruta interna, o null si no tiene destino.

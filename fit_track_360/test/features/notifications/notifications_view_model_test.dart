@@ -798,6 +798,87 @@ void main() {
       expect(viewModel.notifications, isEmpty);
     });
   });
+
+  group('push (NOTIF-FE-03)', () {
+    test('refreshFromPush sin lista cargada solo actualiza el badge', () async {
+      final repository = _FakeNotificationsRepository(seed: _seed())
+        ..unread = 4;
+      final viewModel = NotificationsViewModel(repository: repository);
+      addTearDown(viewModel.dispose);
+
+      await viewModel.refreshFromPush();
+
+      expect(repository.fetchCalls, 0);
+      expect(viewModel.unreadCount, 4);
+    });
+
+    test('refreshFromPush con lista cargada la recarga', () async {
+      final repository = _FakeNotificationsRepository(seed: _seed());
+      final viewModel = NotificationsViewModel(repository: repository);
+      addTearDown(viewModel.dispose);
+      await viewModel.load();
+      expect(viewModel.notifications, hasLength(3));
+
+      repository.add(
+        AppNotification(
+          id: 'push',
+          title: 'Nuevo',
+          message: 'Llegó por push',
+          type: AppNotificationType.reminder,
+          createdAt: DateTime(2026, 11, 23),
+        ),
+      );
+      await viewModel.refreshFromPush();
+
+      expect(repository.fetchCalls, 2);
+      expect(viewModel.notifications.first.id, 'push');
+      expect(viewModel.unreadCount, 3);
+    });
+
+    test('markReadFromPush con el aviso en la lista lo marca leído', () async {
+      final repository = _FakeNotificationsRepository(seed: _seed());
+      final viewModel = NotificationsViewModel(repository: repository);
+      addTearDown(viewModel.dispose);
+      await viewModel.load();
+
+      await viewModel.markReadFromPush('login');
+
+      expect(repository.updateCalls, ['login']);
+      expect(
+        viewModel.notifications.firstWhere((n) => n.id == 'login').isRead,
+        isTrue,
+      );
+      expect(viewModel.unreadCount, 1);
+    });
+
+    test('markReadFromPush sin lista cargada llama al API y refresca el '
+        'badge', () async {
+      final repository = _FakeNotificationsRepository(seed: _seed())
+        ..unread = 1;
+      final viewModel = NotificationsViewModel(repository: repository);
+      addTearDown(viewModel.dispose);
+
+      await viewModel.markReadFromPush('password');
+
+      expect(repository.updateCalls, ['password']);
+      expect(viewModel.unreadCount, 1);
+      expect(viewModel.mutationError, isNull);
+    });
+
+    test(
+      'markReadFromPush fuera de la lista no muestra error si falla',
+      () async {
+        final repository = _FakeNotificationsRepository(seed: _seed())
+          ..updateError = Exception('sin red');
+        final viewModel = NotificationsViewModel(repository: repository);
+        addTearDown(viewModel.dispose);
+
+        await viewModel.markReadFromPush('password');
+
+        expect(viewModel.mutationError, isNull);
+      },
+    );
+  });
 }
 
 class _FakeNotificationsRepository implements NotificationsRepository {
@@ -816,6 +897,9 @@ class _FakeNotificationsRepository implements NotificationsRepository {
   int unread = 0;
   int fetchCalls = 0;
   final List<String> deleteCalls = [];
+  final List<String> updateCalls = [];
+
+  void add(AppNotification notification) => _items.add(notification);
 
   @override
   Future<List<AppNotification>> fetchNotifications({
@@ -846,6 +930,7 @@ class _FakeNotificationsRepository implements NotificationsRepository {
 
   @override
   Future<AppNotification?> updateRead(String id, {required bool isRead}) {
+    updateCalls.add(id);
     if (updateError != null) return Future.error(updateError!);
     AppNotification? updated;
     for (var i = 0; i < _items.length; i++) {

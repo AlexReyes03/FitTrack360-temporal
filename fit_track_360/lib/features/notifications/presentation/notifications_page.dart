@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/async_state.dart';
+import '../../../core/network/connectivity_service.dart';
+import '../../../core/widgets/app_refresh_indicator.dart';
+import '../../../core/widgets/offline_banner.dart';
+import '../../../core/widgets/remote_state_views.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
@@ -20,10 +24,17 @@ import 'notifications_view_model.dart';
 /// Usa [NotificationsScope] por defecto y permite inyectar [viewModel] en
 /// pruebas sin tocar el contrato de estado ni el router.
 class NotificationsPage extends StatefulWidget {
-  const NotificationsPage({super.key, this.viewModel});
+  const NotificationsPage({
+    super.key,
+    this.viewModel,
+    this.connectivityService,
+  });
 
   /// Inyectable en pruebas; por defecto se toma del scope global.
   final NotificationsViewModel? viewModel;
+
+  /// Fuente de conectividad del banner offline; inyectable en pruebas.
+  final ConnectivityService? connectivityService;
 
   @override
   State<NotificationsPage> createState() => _NotificationsPageState();
@@ -260,16 +271,25 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _Header(onBack: _goBack),
+                  OfflineBanner(
+                    service: widget.connectivityService,
+                    onRetry: () => unawaited(viewModel.refresh()),
+                  ),
                   _FilterControls(
                     viewModel: viewModel,
                     onDeleteAll: _confirmDeleteAll,
                   ),
+                  if (viewModel.refreshError != null)
+                    _RefreshErrorNotice(onRetry: viewModel.refresh),
                   Expanded(
-                    child: _NotificationList(
-                      viewModel: viewModel,
-                      pendingDismissIds: _pendingDismissIds,
-                      onDismissNotification: _onDismissNotification,
-                      onOpenNotification: _openNotification,
+                    child: AppRefreshIndicator(
+                      onRefresh: viewModel.refresh,
+                      child: _NotificationList(
+                        viewModel: viewModel,
+                        pendingDismissIds: _pendingDismissIds,
+                        onDismissNotification: _onDismissNotification,
+                        onOpenNotification: _openNotification,
+                      ),
                     ),
                   ),
                 ],
@@ -572,34 +592,44 @@ class _NotificationList extends StatelessWidget {
   final ValueChanged<String> onDismissNotification;
   final ValueChanged<String> onOpenNotification;
 
+  static const _statePadding = EdgeInsets.all(AppSpacing.md);
+
+  /// Los estados sin lista también aceptan pull-to-refresh.
+  static Widget _refreshable(Widget state) =>
+      PullToRefreshFill(padding: _statePadding, child: state);
+
   @override
   Widget build(BuildContext context) {
     if (viewModel.notifications.isEmpty &&
         (viewModel.state is AsyncLoading<List<AppNotification>> ||
             !viewModel.hasLoaded)) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.accentWhite),
+      return const PullToRefreshFill(
+        padding: _statePadding,
+        child: RemoteLoadingView(message: 'Cargando notificaciones…'),
       );
     }
 
     if (viewModel.state is AsyncError<List<AppNotification>> &&
         viewModel.notifications.isEmpty) {
-      return _EmptyState(
-        icon: Icons.cloud_off_rounded,
-        title: 'No pudimos cargar tus notificaciones',
-        message: 'Verifica tu conexión e intenta nuevamente.',
-        actionLabel: 'Reintentar',
-        onAction: viewModel.load,
+      return _refreshable(
+        RemoteErrorView(
+          icon: Icons.cloud_off_rounded,
+          title: 'No pudimos cargar tus notificaciones',
+          message: 'Verifica tu conexión e intenta nuevamente.',
+          onRetry: viewModel.load,
+        ),
       );
     }
 
     if (viewModel.isEmpty) {
-      return const _EmptyState(
-        icon: Icons.notifications_off_outlined,
-        title: 'Sin notificaciones',
-        message:
-            'Aquí aparecerán tus avisos de inicio de sesión, cambios de '
-            'contraseña y recordatorios.',
+      return _refreshable(
+        const RemoteEmptyView(
+          icon: Icons.notifications_off_outlined,
+          title: 'Sin notificaciones',
+          message:
+              'Aquí aparecerán tus avisos de inicio de sesión, cambios de '
+              'contraseña y recordatorios.',
+        ),
       );
     }
 
@@ -609,17 +639,18 @@ class _NotificationList extends StatelessWidget {
       // el copy habla de ese estado y la acción regresa a «Todas».
       final unreadFilter =
           viewModel.readFilter == NotificationsReadFilter.unread;
-      return _EmptyState(
-        icon: unreadFilter
-            ? Icons.done_all_rounded
-            : Icons.mark_email_read_outlined,
-        title: unreadFilter ? 'Estás al día' : 'Sin notificaciones leídas',
-        message: unreadFilter
-            ? 'No tienes notificaciones sin leer.'
-            : 'Las notificaciones que abras aparecerán aquí.',
-        actionLabel: 'Ver todas',
-        actionIcon: Icons.list_rounded,
-        onAction: viewModel.clearFilters,
+      return _refreshable(
+        RemoteEmptyView(
+          icon: unreadFilter
+              ? Icons.done_all_rounded
+              : Icons.mark_email_read_outlined,
+          title: unreadFilter ? 'Estás al día' : 'Sin notificaciones leídas',
+          message: unreadFilter
+              ? 'No tienes notificaciones sin leer.'
+              : 'Las notificaciones que abras aparecerán aquí.',
+          actionLabel: 'Ver todas',
+          onAction: viewModel.clearFilters,
+        ),
       );
     }
 
@@ -632,6 +663,7 @@ class _NotificationList extends StatelessWidget {
               .toList(growable: false);
 
     return ListView.separated(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
         AppSpacing.xs,
@@ -905,73 +937,27 @@ class _MetaPill extends StatelessWidget {
   }
 }
 
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({
-    required this.icon,
-    required this.title,
-    required this.message,
-    this.actionLabel,
-    this.actionIcon = Icons.refresh_rounded,
-    this.onAction,
-  });
+/// Error inline cuando falla una recarga y la lista ya está en pantalla.
+class _RefreshErrorNotice extends StatelessWidget {
+  const _RefreshErrorNotice({required this.onRetry});
 
-  final IconData icon;
-  final String title;
-  final String message;
-  final String? actionLabel;
-  final IconData actionIcon;
-  final VoidCallback? onAction;
+  final Future<void> Function() onRetry;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: GlassSurface(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.glassFillSoft,
-                  border: Border.all(color: AppColors.glassBorder),
-                ),
-                child: Icon(icon, color: AppColors.textSecondary, size: 26),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 13.5,
-                  height: 1.45,
-                ),
-              ),
-              if (actionLabel != null && onAction != null) ...[
-                const SizedBox(height: 16),
-                _ActionPillButton(
-                  icon: actionIcon,
-                  label: actionLabel!,
-                  onPressed: onAction,
-                ),
-              ],
-            ],
-          ),
-        ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.xs,
+      ),
+      child: RemoteErrorView(
+        compact: true,
+        icon: Icons.cloud_off_rounded,
+        title: 'No se pudo actualizar',
+        message: 'Mostramos la última lista cargada.',
+        onRetry: () => unawaited(onRetry()),
       ),
     );
   }

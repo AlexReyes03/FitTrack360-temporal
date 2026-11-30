@@ -1,3 +1,8 @@
+import '../../../core/units/measurement_units.dart';
+
+export '../../../core/units/measurement_units.dart'
+    show DistanceUnit, WeightUnit;
+
 /// Metas diarias: calorías (kcal) y macros (gramos).
 class NutritionGoals {
   const NutritionGoals({
@@ -39,9 +44,7 @@ class NutritionGoals {
       Object.hash(dailyCalorieGoal, proteinGoalG, carbsGoalG, fatGoalG);
 }
 
-enum WeightUnit { kg, lb }
-
-enum DistanceUnit { km, mi }
+// WeightUnit y DistanceUnit viven en `core/units` (reexportados arriba).
 
 /// Nombre legible de la unidad de peso para la UI.
 extension WeightUnitLabel on WeightUnit {
@@ -74,6 +77,10 @@ class UserPreferences {
   final int restSeconds;
   final bool notificationsEnabled;
   final bool biometricEnabled;
+
+  /// Unidades para convertir pesos y distancias en el resto de la app.
+  MeasurementUnits get units =>
+      MeasurementUnits(weight: weightUnit, distance: distanceUnit);
 
   factory UserPreferences.fromJson(Map<String, dynamic> json) =>
       UserPreferences(

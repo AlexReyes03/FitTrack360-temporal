@@ -154,6 +154,11 @@ void main() {
       expect(AppColors.glassSurfaceBottom, const Color(0x0DFFFFFF));
     });
 
+    test('ctaShadow es el halo blanco al 18 % de PrimaryButton', () {
+      expect(AppColors.ctaShadow, const Color(0x2EFFFFFF));
+      expect(AppColors.ctaShadow.a, closeTo(0.18, 0.003));
+    });
+
     test('tokens de gráfica', () {
       expect(AppColors.chartLine, AppColors.accentWhite);
       expect(AppColors.chartGrid.a, closeTo(0.08, 0.003));
@@ -259,6 +264,12 @@ void main() {
         color: AppColors.textPrimary,
       );
       expectStyle(
+        AppTypography.emptyStateTitle,
+        size: 17,
+        weight: FontWeight.w700,
+        color: AppColors.textPrimary,
+      );
+      expectStyle(
         AppTypography.sectionTitle,
         size: 16,
         weight: FontWeight.w700,
@@ -327,6 +338,7 @@ void main() {
         AppTypography.authTitle.fontSize!,
         AppTypography.headline.fontSize!,
         AppTypography.dialogTitle.fontSize!,
+        AppTypography.emptyStateTitle.fontSize!,
         AppTypography.sectionTitle.fontSize!,
         AppTypography.cardTitle.fontSize!,
         AppTypography.label.fontSize!,

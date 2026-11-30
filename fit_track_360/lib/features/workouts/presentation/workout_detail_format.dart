@@ -1,6 +1,9 @@
 /// Textos de presentación del detalle de sesión (sin lógica de negocio).
 library;
 
+import '../../../core/units/measurement_units.dart';
+import '../../../core/units/units_preference.dart';
+
 String formatDuration(Duration? duration) {
   if (duration == null) return 'Sin registrar';
   final minutes = duration.inMinutes;
@@ -8,12 +11,10 @@ String formatDuration(Duration? duration) {
   return '${minutes ~/ 60} h ${minutes % 60} min';
 }
 
-String formatKg(double kg) {
-  final text = kg == kg.roundToDouble()
-      ? kg.toStringAsFixed(0)
-      : kg.toStringAsFixed(1);
-  return '$text kg';
-}
+/// Peso que el API manda en [kg], en la unidad elegida en Perfil (UX-14):
+/// 1 decimal y sin «.0» en enteros (`60 kg`, `62.5 kg`, `132.3 lb`).
+String formatKg(double kg, {MeasurementUnits? units}) =>
+    (units ?? appUnitsPreference.value).formatWeight(kg, trimZero: true);
 
 String formatDateTime(DateTime value) {
   final local = value.toLocal();

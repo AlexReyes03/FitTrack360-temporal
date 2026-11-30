@@ -78,6 +78,7 @@ Units in **dp** (base 16: 1 rem in the web reference ≈ 16 dp). Colors in hex.
 | `glass.fillSelected` | white 16 % | Selected / pressed chip or tile fill |
 | `glass.specular` | white 55 % | Center stop of the specular streak |
 | `cta.border` | white 85 % | PrimaryButton border, active control border |
+| `cta.shadow` | white 18 % (`0x2EFFFFFF`) | Outer glow of the idle PrimaryButton |
 | `control.borderIdle` | white 32 % | Idle radio/checkbox border |
 | `input.fill` | `rgba(7,8,12,0.72)` (`0xB807080C`) | TextField background |
 | `input.border` / `focused` / `disabled` | white 18 % / 60 % / 10 % | TextField borders |
@@ -99,7 +100,7 @@ Flutter names: `AppColors.<camelCase>` (`AppColors.inputFill`, `AppColors.glassT
 | 0.10 (input) | `inputBorderDisabled` | TextField disabled border |
 | 0.12 | `glassBorder` | Glass border |
 | 0.14–0.16 | `glassFillSelected` | Selected chip/tile |
-| 0.18–0.20 | `inputBorder` | Input and chip borders |
+| 0.18–0.20 | `inputBorder` (borders) / `ctaShadow` (PrimaryButton glow) | Input and chip borders, CTA glow |
 | 0.24 | `glassRim` | Selected tile border |
 | 0.32 | `controlBorderIdle` | Idle checkbox |
 | 0.55 | `glassSpecular` | Specular streak |
@@ -146,6 +147,7 @@ Family: system sans (SF Pro / Inter / Segoe / Roboto). Body line-height ≈ 1.55
 | `metricValue` | 800 | 28 | `text.primary` | Hero number in a metric card | 28 (dashboard) |
 | `headline` | 800 | 22 | `text.primary` | Greeting, profile name, exercise name, EndState | 22, 18 (profile/placeholder) |
 | `dialogTitle` | 800 | 20 | `text.primary` | GlassDialog title | 20 (dialog) |
+| `emptyStateTitle` | 700 | 17 | `text.primary` | Empty-state title (`RemoteEmptyView`) | 17 |
 | `sectionTitle` | 700 | 16 | `text.primary` | Card / section header | 16, 18 (`_sectionTitle` in profile) |
 | `cta` | 800 | 16 | `text.onAccent` | Primary button | — |
 | `secondaryCta` | 700 | 15.5 | `text.primary` | Glass secondary button | 15.5 |
@@ -211,6 +213,7 @@ Primary paragraph under intro badge → secondary paragraph: **8 dp**.
 | `radius.checkbox` | 6.4 | Idle/selected checkbox corner |
 | `radius.pill` | full (999) | BrandPill, PrimaryButton |
 | `radius.banner` | 14 | StatusBanner |
+| `radius.state` | 24 (= `radius.card`) | Remote states: loading, empty and error share it so the block does not change shape when the state changes |
 
 Flutter: `AppRadii.<name>`. Literal mapping for fase B: `BorderRadius.circular(14)` → `AppRadii.input` (text fields) / `AppRadii.option` (tiles) / `AppRadii.banner` (banners); `circular(999)` → `AppRadii.pill`; `circular(6.4)` → `AppRadii.checkbox`.
 
@@ -247,11 +250,25 @@ To lower the baseline: migrate literals to tokens, run `flutter test test/design
 
 ### PageHeader
 
-**Anatomy:** BrandPill → page title → metadata line in `text.secondary`.
+**Survey anatomy:** BrandPill → page title → metadata line in `text.secondary`.
 
 **Metadata line:** plain text segments separated by `|`, plus an inline **16×16 dp** icon (e.g. stopwatch) baseline-aligned with the trailing duration text (e.g. `3 min`).
 
 **Metrics:** block bottom margin ~28 dp; pill → title gap ~14 dp.
+
+**App screens (`lib/design_system/components/page_header.dart`):** every secondary screen uses `PageHeader` in the `header` slot of `AppScaffoldTemplate` or `FormPageTemplate`.
+
+| Part | Spec |
+| --- | --- |
+| Back (`GlassBackButton`) | 48×48 dp, `radius.option`, gradient `glassFillStrong` → `glassFillSoft`, border `glassBorderStrong`; Pressed: `glassFillPressed*` + `glassBorderPressed` + 1 dp lift. Icon `arrow_back_rounded` 22 dp. Tooltip and semantics label **«Volver»** |
+| Title | `AppTypography.pageTitle`, max 2 lines, `Semantics(header: true)` |
+| Subtitle | optional, `AppTypography.body` in `text.secondary` |
+| Trailing | optional widget (e.g. compact `SecondaryButton`) |
+| Gaps | back → title `space.sm`; title → trailing `space.sm` |
+
+**Back behavior:** `onBack` if given → otherwise `Navigator.maybePop` when the route can pop → otherwise `onBackFallback` (e.g. `context.go('/app')`), so the button is never inert after a deep link. `showBack: false` on root tabs.
+
+**Template slot:** `AppScaffoldTemplate(header:)` pins the header under the top safe area, centered in `content.maxWidth`, padding `space.sm` top / `space.md` sides / `space.xs` bottom; the body scrolls underneath and receives the top inset already consumed. `FormPageTemplate(header:)` places it above the fields inside the scroll column.
 
 ### IntroCard
 
@@ -386,27 +403,111 @@ Scale labels under the grid (“not at all likely” / “very likely”) in `te
 
 **Top light:** 1 dp highlight near the top edge (paint or nested gradient), not an inset `BoxShadow`.
 
+**Variants:** `primary` (white/silver) and `destructive` (red gradient, white label).
+
 **States:**
 
 | State | Visual |
 | --- | --- |
 | Default | Metrics above |
 | Pressed | **1 dp lift** while down; slightly lighter gradient; on release return to Y 0 |
-| Disabled | Opacity 0.55 |
+| Disabled (`onPressed: null`) | Opacity 0.55 |
+| Loading (`isLoading: true`) | 18 dp spinner (stroke 2) left of the label in the label color (`text.onAccent`; white on destructive); optional `loadingLabel` (e.g. «Creando cuenta…»); taps ignored (no double submit); **opacity stays 1**: the action is in progress, not forbidden |
+
+**Accessibility:** `Semantics(container: true, button: true, enabled:, label:, excludeSemantics: true)`; while loading `enabled` is false and the label is the loading label.
 
 No separate hover state required on touch devices.
 
+### SecondaryButton
+
+Glass pill for every non-primary action (`lib/design_system/components/secondary_button.dart`).
+
+| Size | Visual height | Tap target | Padding | Label | Icon |
+| --- | --- | --- | --- | --- | --- |
+| `normal` | 48 dp | 48 dp | 12×24 dp | `secondaryCta` (15.5, w700) | 18 dp |
+| `compact` | 40 dp | 48 dp (transparent band) | 8×14 dp | `label` (14) at w700 | 15 dp |
+
+| Variant / state | Fill | Border | Label |
+| --- | --- | --- | --- |
+| Neutral | gradient `glassFillStrong` → `glassFillSoft` | `glassBorderStrong` | `text.primary` |
+| Neutral pressed | gradient `glassFillPressedStrong` → `glassFillPressedSoft`, 1 dp lift | `glassBorderPressed` | `text.primary` |
+| Selected (`selected: true`) | `accent.white` | `accent.silver` | `text.onAccent` |
+| Destructive | `dangerFill` | `dangerBorder` (pressed `dangerSolidRim`) | `dangerText` |
+| Disabled | opacity 0.55 | — | — |
+| Loading | spinner replaces the icon; taps ignored | — | — |
+
+`expand: true` stretches to the available width (stacked under a PrimaryButton or in dialogs). `semanticLabel` overrides the announced label (e.g. «Reintentar conexión»). Same semantics contract as PrimaryButton, plus `selected`.
+
+### TextLink
+
+Tertiary text action with a 48 dp tap target (`TextButton` underneath). Default: `text.primary`, weight 700, underline in `text.secondary`. `subtle: true`: `text.secondary`, weight 600, no underline. Disabled: `text.muted`.
+
 ### StatusBanner
 
-**Anatomy:** message under the CTA or beside submit feedback.
+**Anatomy:** icon (20 dp) → optional title (`bannerTitle`, 15 w700) → message (`bannerBody`, 13, line height 1.4) → optional `action` full width below the text, or optional compact `trailing` to the right (e.g. «Reintentar» in the offline banner). Placed under the CTA or beside submit feedback.
 
-| Variant | Background | Border | Text |
-| --- | --- | --- | --- |
-| Warning | `#f59e0b` @ 14% | `#fbbf24` @ 40% | `#fde68a` |
-| Neutral | white @ 8% | white @ 20% | `#f4f4f5` |
-| Danger | `#ef4444` @ 16% | `#f87171` @ 45% | `#fecaca` |
+| Variant | Background | Border | Text | Default icon |
+| --- | --- | --- | --- | --- |
+| Warning | `#f59e0b` @ 14% (`warningFill`) | `#fbbf24` @ 40% (`warningBorder`) | `#fde68a` (`warningText`) | `info_outline_rounded` |
+| Neutral | white @ 8% (`neutralFill`) | white @ 20% (`neutralBorder`) | `#f4f4f5` (`neutralText`) | `info_outline_rounded` |
+| Success | same as Neutral | same as Neutral | same as Neutral | `check_circle_outline_rounded` |
+| Danger | `#ef4444` @ 16% (`dangerFill`) | `#f87171` @ 45% (`dangerBorder`) | `#fecaca` (`dangerText`) | `error_outline_rounded` |
 
-Radius 14 dp; padding ~15×18 dp; optional light blur (sigma ~8–12).
+**Success is not green:** the accent is monochrome, so confirmations («Cambios guardados») use the Neutral palette with a check mark.
+
+Radius 14 dp (`radius.banner`, overridable with `radius:`; remote error states pass `radius.state`); padding 15×18 dp; light blur sigma 10. `icon` overrides the default glyph (e.g. `wifi_off_rounded`, `location_off_rounded`).
+
+**Accessibility:** `Semantics(container: true, liveRegion: true)` by default so screen readers announce it when it appears or changes; `liveRegion: false` for persistent notices. The icon is excluded from semantics.
+
+### Remote states (`remote_state_views.dart`, UX-03)
+
+Every screen or section that paints API data resolves its `AsyncState` with these views. No loose `CircularProgressIndicator` and no screen-specific `_EmptyState`/`_ErrorView`.
+
+| State | Widget | Notes |
+| --- | --- | --- |
+| loading (nothing on screen yet) | `RemoteLoadingView(message:)` | GlassSurface `radius.state`, `RemoteLoadingIndicator` + skeleton lines. Inside a small element (photo thumbnail) use `RemoteLoadingIndicator` alone |
+| empty | `RemoteEmptyView(title:, message:, icon:, actionLabel:, onAction:)` | CTA only when there is something useful to do (create, clear filters, go back). Never «Reintentar» on an empty state |
+| error, no data | `RemoteErrorView(title:, message:, onRetry:)` | StatusBanner Danger with `radius.state`, full-width «Reintentar» |
+| error while reloading with data on screen | `RemoteErrorView(compact: true, …)` above the data | Data stays visible; compact «Reintentar» on the right. The ViewModel keeps the last good state and exposes the reload error separately |
+| data | the screen content | |
+
+`compact: true` (also on `AsyncStateView`) is the section variant: padding `space.base` instead of `space.md`, 40 dp icon well.
+
+**Offline:** `OfflineBanner` (Warning, «Sin conexión», compact «Reintentar») sits under the header of every screen that loads remote data, inside or outside the shell. Its «Reintentar» re-checks connectivity and calls the screen's reload. It is not a remote state: it coexists with the data or with the error view.
+
+**Pull-to-refresh:** remote lists wrap their scrollable in `AppRefreshIndicator` (`RefreshIndicator` with `accent.white` stroke 2.2 on `bg.mid`, semantics «Actualizar») and use `AlwaysScrollableScrollPhysics`. Non-scrollable states (loading, empty, error) go inside `PullToRefreshFill` so the gesture also works there. `onRefresh` is the ViewModel reload that keeps the visible data.
+
+### GlassDialog
+
+`showGlassDialog(context:, builder:)` opens a `Dialog` whose content is a `GlassSurface` (max width 520 dp, inset `space.md`) over the DS scrim. `GlassDialog(title:, message:, content:, actions:)`: title `dialogTitle` (20 dp w800, `Semantics(header: true)`), message `body` in `text.secondary`, actions stacked full width with `space.xs` gaps, primary first.
+
+`showGlassConfirmDialog(context:, title:, message:, confirmLabel:, cancelLabel: 'Cancelar', destructive:)` returns `Future<bool>`: `true` only on confirm; cancel, scrim tap or system back return `false`. With `destructive: true` the confirm button is `PrimaryButton` destructive (red).
+
+**Scrim:** `AppColors.scrim` (`bgDeep` @ 80%), exposed as `glassBarrierColor`.
+
+### GlassBottomSheet
+
+`showGlassBottomSheet(context:, builder:, title:)`: modal sheet on `bgMid`, top radius `radius.card`, 1 dp `glassBorder` outline, drag handle in `glassBorderStrong`, DS scrim, bottom safe area. Options use `GlassSheetAction(icon:, label:, onTap:, destructive:)`: 56 dp rows, icon 22 dp, label `cardTitle` at w600 (`dangerText` when destructive). Example: the progress «Cámara / Galería» picker.
+
+### AppSnackBar
+
+`showAppSnackBar(context, message:, variant:, actionLabel:, onAction:)` hides the current snackbar and shows a floating one (no queue of stale messages). Surface from `snackBarTheme`: `bgMid`, radius 14 dp, `glassBorderStrong` outline, no elevation, action in `accent.white`. `variant` reuses the StatusBanner palette for the icon and text color (Danger → `dangerText`).
+
+### Material theme (`fitTrackDarkTheme`)
+
+Material widgets that still appear (pickers, raw dialogs, chips, switches) inherit the monochrome palette from `lib/app/app.dart`:
+
+| Theme | Values |
+| --- | --- |
+| `colorScheme` | every role in white/silver/zinc (no Material teal) |
+| `dialogTheme` | `bgMid`, no surface tint, card radius with `glassBorder`, `scrim`, title `dialogTitle`, content `text.secondary` |
+| `snackBarTheme` | floating, `bgMid`, banner radius, `glassBorderStrong`, action `accent.white` |
+| `chipTheme` | selected `accent.white` + `text.onAccent` label + check `text.onAccent`; idle `glassFillSoft` + `zinc200` label + `glassBorderStrong`; labels use `label` (14 w600); stadium shape. Fixes the teal selected meal-type chip («Desayuno») |
+| `bottomSheetTheme` | `bgMid`, drag handle, top card radius, `scrim` |
+| `progressIndicatorTheme` | `accent.white`, linear track `glassFillStrong` |
+| `textButtonTheme` | `accent.white` (disabled `text.muted`), min 48×48 dp, w700 |
+| `switchTheme` | on: track `accent.white`, thumb `text.onAccent`; off: track `controlFillIdle`, thumb `accent.silver`; outline `glassBorderStrong` |
+| `datePickerTheme` / `timePickerTheme` | `bgMid`, selection `accent.white` with `text.onAccent` |
 
 **Auth (#230):** in login, register and password recovery the banner sits **directly below the CTA** (above the Google section), is a `Semantics(liveRegion: true)` so screen readers announce it, and is brought into view with `Scrollable.ensureVisible` when it appears. Backend/Firebase errors are always mapped to Spanish copy (`AuthMessages`); raw `message` text is never shown. Implemented privately as `AuthStatusBanner` (migrate to the DS in #222).
 

@@ -79,7 +79,13 @@ class HomeNavigationShell extends StatelessWidget {
                         context: context,
                         removeTop: true,
                         removeBottom: true,
-                        child: body,
+                        // El navigator anidado de cada pestaña pinta un
+                        // `ModalBarrier`, cuyo `BlockSemantics` borraba del
+                        // árbol de accesibilidad todo lo pintado antes en el
+                        // mismo contenedor: el header con el logo y la campana
+                        // no llegaban a VoiceOver (#256). Un contenedor propio
+                        // limita ese bloqueo al cuerpo.
+                        child: Semantics(container: true, child: body),
                       ),
                     ),
                   ),

@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
 import '../../../core/async_state.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/units/measurement_units.dart';
+import '../../../core/units/units_preference.dart';
 import '../data/progress_photo_session_store.dart';
 import '../domain/body_metric.dart';
 import '../domain/progress_metric_errors.dart';
@@ -26,6 +29,7 @@ const String kMetricsBlockedReason =
 /// biométricas vía [ProgressMetricsRepository].
 class ProgressViewModel extends ChangeNotifier {
   ProgressViewModel({
+    this._unitsPreference,
     required this._photos,
     this._metrics,
     ProgressPhotoSessionStore? photoSession,
@@ -55,6 +59,14 @@ class ProgressViewModel extends ChangeNotifier {
 
   Object? chartError;
   Object? historyError;
+
+  /// Preferencia kg/lb (UX-14). Los datos quedan en kg; la vista convierte
+  /// con [units]. Por defecto la de la app (perfil).
+  final UnitsPreference? _unitsPreference;
+  bool _watchingUnits = false;
+
+  UnitsPreference get _units => _unitsPreference ?? appUnitsPreference;
+  MeasurementUnits get units => _units.value;
 
   ProgressChartData chartData = const ProgressChartData(
     currentWeightKg: 0,
@@ -110,6 +122,7 @@ class ProgressViewModel extends ChangeNotifier {
   /// Recarga gráfica e historial del rango actual (también usado por
   /// «Reintentar»). Sin repositorio de métricas quedan vacíos.
   Future<void> reloadMetrics() async {
+    _watchUnits();
     final metrics = _metrics;
     final request = ++_metricsRequest;
 
@@ -353,11 +366,12 @@ class ProgressViewModel extends ChangeNotifier {
           ..sort((a, b) => a.measuredAt.compareTo(b.measuredAt));
 
     if (weighted.isEmpty) {
-      chartData = const ProgressChartData(
+      chartData = ProgressChartData(
         currentWeightKg: 0,
         periodDeltaKg: 0,
         averageWeightKg: 0,
-        points: [],
+        points: const [],
+        units: units,
       );
       chartStatus = ProgressSectionStatus.empty;
       return;
@@ -378,6 +392,7 @@ class ProgressViewModel extends ChangeNotifier {
             weightKg: point.weightKg!,
           ),
       ],
+      units: units,
     );
     chartStatus = ProgressSectionStatus.data;
   }
@@ -406,6 +421,7 @@ class ProgressViewModel extends ChangeNotifier {
           weightKg: weighted[index].weightKg!,
           weeklyDiffKg: _weeklyDiff(weighted, index),
           note: _noteFor(weighted[index]),
+          units: units,
         ),
     ];
     historyStatus = ProgressSectionStatus.data;
@@ -513,7 +529,7 @@ class ProgressViewModel extends ChangeNotifier {
     return '${local.day} ${progressMonthAbbreviations[local.month - 1]}';
   }
 
-  static String _weightLabel(double value) => '${value.toStringAsFixed(1)} kg';
+  String _weightLabel(double kg) => units.formatWeight(kg);
 
   static String _decimal(double value) {
     if (value == value.roundToDouble()) return value.toStringAsFixed(0);
@@ -550,12 +566,37 @@ class ProgressViewModel extends ChangeNotifier {
           const AsyncEmpty<List<ProgressHistoryEntry>>(),
       };
 
+  /// Escucha la preferencia de unidades una sola vez y la pide al perfil.
+  void _watchUnits() {
+    if (_watchingUnits || _disposed) return;
+    _watchingUnits = true;
+    _units.addListener(_onUnitsChanged);
+    _applyUnits();
+    unawaited(_units.ensureLoaded());
+  }
+
+  /// Cambió kg/lb en Perfil: la vista se actualiza sin pedir datos al API.
+  void _onUnitsChanged() {
+    if (_disposed) return;
+    _applyUnits();
+    _notify();
+  }
+
+  void _applyUnits() {
+    final current = units;
+    chartData = chartData.withUnits(current);
+    historyEntries = [
+      for (final entry in historyEntries) entry.withUnits(current),
+    ];
+  }
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }
 
   @override
   void dispose() {
+    if (_watchingUnits) _units.removeListener(_onUnitsChanged);
     _disposed = true;
     _photoSession.removeListener(_onPhotoSessionChanged);
     super.dispose();

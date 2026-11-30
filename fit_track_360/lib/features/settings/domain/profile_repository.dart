@@ -16,7 +16,8 @@ abstract class ProfileRepository {
 
   Future<UserProfile> updateProfile(ProfileUpdate update);
 
-  /// JSON con los datos del usuario. Lanza [ExportUnavailableException].
+  /// JSON con los datos del usuario. Lanza [ExportUnavailableException] o
+  /// `SessionExpiredException`.
   Future<String> exportData();
 
   /// Elimina la cuenta del usuario autenticado.

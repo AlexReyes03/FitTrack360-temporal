@@ -3,6 +3,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/async_state.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/connectivity_service.dart';
+import '../../../core/widgets/offline_banner.dart';
+import '../../../core/widgets/remote_state_views.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
@@ -20,11 +23,19 @@ import 'widgets/exercise_tag.dart';
 ///
 /// Los campos opcionales se ocultan cuando llegan nulos o vacíos.
 class ExerciseDetailPage extends StatefulWidget {
-  const ExerciseDetailPage({super.key, required this.exerciseId, this.api});
+  const ExerciseDetailPage({
+    super.key,
+    required this.exerciseId,
+    this.api,
+    this.connectivityService,
+  });
 
   final String exerciseId;
 
   final ExercisesApi? api;
+
+  /// Fuente de conectividad del banner offline; inyectable en pruebas.
+  final ConnectivityService? connectivityService;
 
   @override
   State<ExerciseDetailPage> createState() => _ExerciseDetailPageState();
@@ -85,12 +96,14 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _header(),
+                OfflineBanner(
+                  service: widget.connectivityService,
+                  onRetry: _load,
+                ),
                 Expanded(
                   child: _state.when(
-                    loading: () => const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.accentWhite,
-                      ),
+                    loading: () => _centered(
+                      const RemoteLoadingView(message: 'Cargando ejercicio…'),
                     ),
                     data: (exercise) => _detail(exercise),
                     error: (error, _) => _error(error),
@@ -301,56 +314,35 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
     );
   }
 
-  Widget _empty() {
+  Widget _centered(Widget state) {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Este ejercicio no tiene información para mostrar.',
-              textAlign: TextAlign.center,
-              style: AppTypography.body.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            TextButton(
-              onPressed: _goBack,
-              child: const Text(
-                'Volver',
-                style: TextStyle(color: AppColors.textSecondary),
-              ),
-            ),
-          ],
-        ),
+        child: state,
+      ),
+    );
+  }
+
+  Widget _empty() {
+    return _centered(
+      RemoteEmptyView(
+        icon: Icons.fitness_center_rounded,
+        title: 'Sin información',
+        message: 'Este ejercicio no tiene información para mostrar.',
+        actionLabel: 'Volver',
+        onAction: _goBack,
       ),
     );
   }
 
   Widget _error(Object error) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              error is AuthApiException ? error.message : 'No se pudo conectar',
-              textAlign: TextAlign.center,
-              style: AppTypography.body.copyWith(color: AppColors.dangerText),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            TextButton(
-              onPressed: _load,
-              child: const Text(
-                'Reintentar',
-                style: TextStyle(color: AppColors.textSecondary),
-              ),
-            ),
-          ],
-        ),
+    return _centered(
+      RemoteErrorView(
+        title: 'No se pudo cargar el ejercicio',
+        message: error is AuthApiException
+            ? error.message
+            : 'No se pudo conectar',
+        onRetry: _load,
       ),
     );
   }

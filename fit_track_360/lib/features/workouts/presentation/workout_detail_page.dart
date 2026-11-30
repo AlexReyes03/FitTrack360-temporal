@@ -344,7 +344,7 @@ class _DetailContent extends StatelessWidget {
                       ),
                     for (final set in session.sets)
                       Text(
-                        '${set.exerciseName}: ${set.reps} reps, ${set.weightKg ?? 0} kg',
+                        '${set.exerciseName}: ${set.reps} reps, ${formatKg(set.weightKg ?? 0)}',
                         style: AppTypography.body,
                       ),
                   ],

@@ -1,6 +1,8 @@
 // Tipos de estado y valores de la pantalla de Progreso. Viven fuera de
 // `widgets/` para que el ViewModel no dependa de la capa visual.
 
+import '../../../../core/units/measurement_units.dart';
+
 /// Estado visual de cada sección de la pantalla de progreso.
 enum ProgressSectionStatus { loading, data, empty, error }
 
@@ -36,12 +38,24 @@ class ProgressChartData {
     required this.periodDeltaKg,
     required this.averageWeightKg,
     required this.points,
+    this.units = MeasurementUnits.metric,
   });
 
   final double currentWeightKg;
   final double periodDeltaKg;
   final double averageWeightKg;
   final List<ProgressChartPoint> points;
+
+  /// Unidades en que la vista muestra los valores (que siguen en kg).
+  final MeasurementUnits units;
+
+  ProgressChartData withUnits(MeasurementUnits units) => ProgressChartData(
+    currentWeightKg: currentWeightKg,
+    periodDeltaKg: periodDeltaKg,
+    averageWeightKg: averageWeightKg,
+    points: points,
+    units: units,
+  );
 }
 
 /// Registro visual de historial biométrico con variación semanal.
@@ -51,12 +65,25 @@ class ProgressHistoryEntry {
     required this.weightKg,
     this.weeklyDiffKg,
     this.note,
+    this.units = MeasurementUnits.metric,
   });
 
   final String dateLabel;
   final double weightKg;
   final double? weeklyDiffKg;
   final String? note;
+
+  /// Unidades en que la vista muestra el peso (que sigue en kg).
+  final MeasurementUnits units;
+
+  ProgressHistoryEntry withUnits(MeasurementUnits units) =>
+      ProgressHistoryEntry(
+        dateLabel: dateLabel,
+        weightKg: weightKg,
+        weeklyDiffKg: weeklyDiffKg,
+        note: note,
+        units: units,
+      );
 }
 
 /// Datos de presentación para cada panel de comparación de fotos (Inicial / Actual).

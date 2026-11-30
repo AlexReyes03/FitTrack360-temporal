@@ -143,6 +143,8 @@ class _QuickActionTileState extends State<_QuickActionTile> {
     return Semantics(
       button: true,
       label: widget.action.label,
+      // `excludeSemantics` también excluye el gesto del hijo.
+      onTap: widget.action.onTap,
       excludeSemantics: true,
       child: GestureDetector(
         onTapDown: (_) => _setPressed(true),

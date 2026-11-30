@@ -161,14 +161,16 @@ class _SegmentOption extends StatelessWidget {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      Colors.white.withValues(alpha: 0.16),
+                      AppColors.glassFillSelected,
                       AppColors.accentSilver.withValues(alpha: 0.06),
                     ],
                   )
                 : null,
-            color: selected ? null : Colors.white.withValues(alpha: 0.035),
+            color: selected ? null : AppColors.glassTileFill,
             border: Border.all(
-              color: Colors.white.withValues(alpha: selected ? 0.48 : 0.08),
+              color: selected
+                  ? AppColors.glassBorderPressed
+                  : AppColors.glassDivider,
             ),
           ),
           child: Row(
@@ -274,8 +276,8 @@ class ProfileFeedbackBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final (fill, border, text, icon) = switch (feedback.kind) {
       ProfileFeedbackKind.success => (
-        Colors.white.withValues(alpha: 0.08),
-        Colors.white.withValues(alpha: 0.20),
+        AppColors.glassDivider,
+        AppColors.neutralBorder,
         AppColors.zinc100,
         Icons.check_circle_outline_rounded,
       ),

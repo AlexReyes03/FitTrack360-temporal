@@ -745,7 +745,7 @@ class _ExportFallbackDialogState extends State<_ExportFallbackDialog> {
           constraints: const BoxConstraints(maxHeight: 320),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: const Color(0xB807080C),
+              color: AppColors.inputFill,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: AppColors.glassBorder),
             ),

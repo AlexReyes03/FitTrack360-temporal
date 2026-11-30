@@ -31,15 +31,7 @@ Future<bool> showWorkoutConfirmDialog(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              title,
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 20,
-                letterSpacing: -0.3,
-                color: AppColors.textPrimary,
-              ),
-            ),
+            Text(title, style: AppTypography.dialogTitle),
             const SizedBox(height: AppSpacing.xs),
             Text(
               message,

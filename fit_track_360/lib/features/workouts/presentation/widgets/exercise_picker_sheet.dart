@@ -88,15 +88,7 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      widget.title,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 20,
-                        letterSpacing: -0.3,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
+                    child: Text(widget.title, style: AppTypography.dialogTitle),
                   ),
                   TrackerIconControl(
                     icon: Icons.close_rounded,
@@ -242,14 +234,7 @@ class _ExerciseOption extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      name,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                    Text(name, style: AppTypography.cardTitle),
                     const SizedBox(height: 2),
                     Text(
                       tags,

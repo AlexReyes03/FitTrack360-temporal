@@ -64,7 +64,7 @@ class WorkoutStepperField extends StatelessWidget {
     final showError = hasError || errorText != null;
     final borderColor = showError
         ? AppColors.dangerBorder
-        : Colors.white.withValues(alpha: 0.18);
+        : AppColors.inputBorder;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -98,17 +98,14 @@ class WorkoutStepperField extends StatelessWidget {
                   inputFormatters: inputFormatters,
                   textAlign: TextAlign.center,
                   onChanged: onChanged,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: [FontFeature.tabularFigures()],
+                  style: AppTypography.cardTitle.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                   cursorColor: AppColors.accentWhite,
                   decoration: InputDecoration(
                     isDense: true,
                     filled: true,
-                    fillColor: const Color(0xB807080C),
+                    fillColor: AppColors.inputFill,
                     contentPadding: const EdgeInsets.symmetric(
                       vertical: 9,
                       horizontal: 8,
@@ -122,7 +119,7 @@ class WorkoutStepperField extends StatelessWidget {
                       borderSide: BorderSide(
                         color: showError
                             ? AppColors.dangerBorder
-                            : Colors.white.withValues(alpha: 0.6),
+                            : AppColors.inputBorderFocused,
                         width: 1.5,
                       ),
                     ),
@@ -188,16 +185,7 @@ class WorkoutNumberField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // La etiqueta visible se anuncia en el propio campo.
-        ExcludeSemantics(
-          child: Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
+        ExcludeSemantics(child: Text(label, style: AppTypography.label)),
         const SizedBox(height: 8),
         Semantics(
           label: label,
@@ -229,17 +217,14 @@ class WorkoutNumberField extends StatelessWidget {
               suffixText: suffixText,
               suffixStyle: const TextStyle(color: AppColors.textSecondary),
               filled: true,
-              fillColor: const Color(0xB807080C),
+              fillColor: AppColors.inputFill,
               contentPadding: const EdgeInsets.symmetric(
                 vertical: 12,
                 horizontal: 16,
               ),
-              enabledBorder: _border(Colors.white.withValues(alpha: 0.18)),
-              focusedBorder: _border(
-                Colors.white.withValues(alpha: 0.6),
-                width: 1.5,
-              ),
-              disabledBorder: _border(Colors.white.withValues(alpha: 0.10)),
+              enabledBorder: _border(AppColors.inputBorder),
+              focusedBorder: _border(AppColors.inputBorderFocused, width: 1.5),
+              disabledBorder: _border(AppColors.inputBorderDisabled),
               errorBorder: _border(AppColors.dangerBorder),
               focusedErrorBorder: _border(AppColors.dangerBorder, width: 1.5),
             ),

@@ -259,10 +259,34 @@ void main() {
 
     await tester.tap(find.byKey(const Key('notifications-delete-all')));
     await tester.pumpAndSettle();
+    // UX-07: confirma en el diálogo antes de borrar.
+    await tester.tap(find.byKey(const Key('notifications-delete-all-confirm')));
+    await tester.pumpAndSettle();
 
     expect(viewModel.isEmpty, isTrue);
     expect(find.text('Sin notificaciones'), findsOneWidget);
     expect(find.text('Sin resultados con este filtro'), findsNothing);
+  });
+
+  testWidgets('«Eliminar todas» no borra nada sin confirmar (UX-07)', (
+    tester,
+  ) async {
+    final viewModel = await _pumpPage(tester);
+    final before = viewModel.notifications.length;
+    expect(before, greaterThan(0));
+
+    await tester.tap(find.byKey(const Key('notifications-delete-all')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('¿Eliminar todas las notificaciones?'), findsOneWidget);
+    expect(viewModel.notifications, hasLength(before));
+
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('¿Eliminar todas las notificaciones?'), findsNothing);
+    expect(viewModel.notifications, hasLength(before));
+    expect(find.text('Sin notificaciones'), findsNothing);
   });
 
   testWidgets('no desborda en ancho móvil de 360dp', (tester) async {

@@ -153,6 +153,46 @@ class _NotificationsPageState extends State<NotificationsPage> {
     });
   }
 
+  /// UX-07: «Eliminar todas» no se puede deshacer; pide confirmación.
+  Future<void> _confirmDeleteAll() async {
+    final viewModel = _viewModel;
+    if (viewModel == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.bgMid,
+        title: const Text(
+          '¿Eliminar todas las notificaciones?',
+          style: TextStyle(color: AppColors.textPrimary),
+        ),
+        content: const Text(
+          'Se borrarán todas tus notificaciones. Esta acción no se puede '
+          'deshacer.',
+          style: TextStyle(color: AppColors.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text(
+              'Cancelar',
+              style: TextStyle(color: AppColors.textPrimary),
+            ),
+          ),
+          TextButton(
+            key: const Key('notifications-delete-all-confirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text(
+              'Eliminar todas',
+              style: TextStyle(color: AppColors.dangerText),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await viewModel.deleteAll();
+  }
+
   void _goBack() {
     if (context.canPop()) {
       context.pop();
@@ -180,7 +220,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _Header(onBack: _goBack),
-                  _FilterControls(viewModel: viewModel),
+                  _FilterControls(
+                    viewModel: viewModel,
+                    onDeleteAll: _confirmDeleteAll,
+                  ),
                   Expanded(
                     child: _NotificationList(
                       viewModel: viewModel,
@@ -247,9 +290,12 @@ class _Header extends StatelessWidget {
 }
 
 class _FilterControls extends StatelessWidget {
-  const _FilterControls({required this.viewModel});
+  const _FilterControls({required this.viewModel, required this.onDeleteAll});
 
   final NotificationsViewModel viewModel;
+
+  /// Pide confirmación antes de llamar a `deleteAll` (UX-07).
+  final VoidCallback onDeleteAll;
 
   @override
   Widget build(BuildContext context) {
@@ -303,7 +349,7 @@ class _FilterControls extends StatelessWidget {
                   icon: Icons.delete_sweep_outlined,
                   label: 'Eliminar todas',
                   destructive: true,
-                  onPressed: viewModel.isEmpty ? null : viewModel.deleteAll,
+                  onPressed: viewModel.isEmpty ? null : onDeleteAll,
                 ),
               ],
             ),

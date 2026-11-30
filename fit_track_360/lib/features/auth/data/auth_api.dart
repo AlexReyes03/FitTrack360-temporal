@@ -65,16 +65,85 @@ class UserProfile {
   }
 }
 
-String apiErrorMessage(http.Response response) {
+// Mensajes de error de la API para la UI (glosario: docs/copy/glosario.md).
+// Tono tú, oración completa con punto y, cuando aplica, qué hacer después.
+const apiGenericErrorMessage = 'Algo salió mal. Inténtalo de nuevo.';
+const apiNetworkErrorMessage =
+    'No se pudo conectar. Revisa tu conexión e inténtalo de nuevo.';
+const apiUnavailableMessage =
+    'El servicio no está disponible por ahora. Inténtalo más tarde.';
+const apiValidationMessage = 'Revisa los datos e inténtalo de nuevo.';
+const apiSessionExpiredMessage = 'Tu sesión expiró. Vuelve a iniciar sesión.';
+const apiForbiddenMessage = 'No tienes permiso para hacer esto.';
+const apiNotFoundMessage = 'No encontramos lo que buscas.';
+const apiTimeoutMessage = 'La solicitud tardó demasiado. Inténtalo de nuevo.';
+const apiConflictMessage = 'Ya existe un registro con esos datos.';
+const apiFileTooLargeMessage = 'El archivo es demasiado grande.';
+const apiUnsupportedFileMessage = 'El formato del archivo no es compatible.';
+const apiTooManyRequestsMessage =
+    'Hiciste demasiados intentos. Espera un momento e inténtalo de nuevo.';
+
+/// Texto crudo del backend (`message` de Nest). Solo para clasificar errores
+/// o para registros técnicos: nunca se muestra tal cual en la UI.
+String? rawApiMessage(http.Response response) {
   try {
     final body = jsonDecode(utf8.decode(response.bodyBytes));
     final message = body is Map<String, dynamic> ? body['message'] : null;
-    if (message is List) return message.join(' ');
-    if (message is String) return message;
+    if (message is List) return message.map((m) => '$m').join(' ');
+    if (message is String && message.trim().isNotEmpty) return message;
   } catch (_) {
-    // Sin JSON util.
+    // Sin JSON útil.
   }
-  return 'No se pudo conectar';
+  return null;
+}
+
+/// Mensaje en español para mostrar a la persona usuaria ante una respuesta
+/// de error de la API. Decide por status HTTP; solo conserva el texto del
+/// backend cuando ya es una oración en español pensada para la UI (sin
+/// nombres de campo ni textos por defecto de Nest en inglés).
+String apiErrorMessage(http.Response response) =>
+    userFacingApiMessage(response.statusCode, rawApiMessage(response));
+
+/// Igual que [apiErrorMessage], a partir del status y el texto del backend.
+String userFacingApiMessage(int statusCode, String? serverMessage) {
+  if (statusCode >= 500) return apiUnavailableMessage;
+  if (statusCode == 401) return apiSessionExpiredMessage;
+  if (serverMessage != null && _isPresentable(serverMessage)) {
+    return serverMessage;
+  }
+  return switch (statusCode) {
+    400 || 422 => apiValidationMessage,
+    403 => apiForbiddenMessage,
+    404 => apiNotFoundMessage,
+    408 => apiTimeoutMessage,
+    409 => apiConflictMessage,
+    413 => apiFileTooLargeMessage,
+    415 => apiUnsupportedFileMessage,
+    429 => apiTooManyRequestsMessage,
+    _ => apiGenericErrorMessage,
+  };
+}
+
+/// Nombres de campo en camelCase (`measuredAt`, `firebaseUid`).
+final _camelCaseToken = RegExp(r'\b[a-z]+[A-Z][A-Za-z]*\b');
+
+/// Palabras que delatan los mensajes por defecto de Nest/class-validator.
+final _englishMarkers = RegExp(
+  r'\b(the|must|should|cannot|not found|unauthorized|forbidden|bad request|'
+  r'internal|server error|too many|request|exist|resource|property|'
+  r'exception|invalid|required)\b',
+  caseSensitive: false,
+);
+
+bool _isPresentable(String message) {
+  final text = message.trim();
+  if (text.isEmpty) return false;
+  final first = text[0];
+  final startsUpper =
+      first == '¿' || first == '¡' || first != first.toLowerCase();
+  return startsUpper &&
+      !_camelCaseToken.hasMatch(text) &&
+      !_englishMarkers.hasMatch(text);
 }
 
 Map<String, dynamic> _decodeBody(http.Response response) =>
@@ -107,6 +176,7 @@ Future<AuthUser> syncRegister({
     throw AuthApiException(
       apiErrorMessage(response),
       statusCode: response.statusCode,
+      serverMessage: rawApiMessage(response),
     );
   }
   return AuthUser.fromJson(_decodeBody(response));
@@ -122,6 +192,7 @@ Future<AuthUser> syncSession({required String idToken}) async {
     throw AuthApiException(
       apiErrorMessage(response),
       statusCode: response.statusCode,
+      serverMessage: rawApiMessage(response),
     );
   }
   return AuthUser.fromJson(_decodeBody(response));
@@ -149,12 +220,16 @@ Future<UserProfile> fetchMe({required String accessToken}) async {
 }
 
 class AuthApiException implements Exception {
+  /// Texto en español listo para la UI.
   final String message;
 
   /// Status HTTP de Nest cuando el error viene de la API (null si es local).
   final int? statusCode;
 
-  const AuthApiException(this.message, {this.statusCode});
+  /// Texto crudo del backend, solo para clasificar el error (no se muestra).
+  final String? serverMessage;
+
+  const AuthApiException(this.message, {this.statusCode, this.serverMessage});
 
   @override
   String toString() => message;
@@ -166,7 +241,7 @@ enum AuthApiFailure {
   /// 401 de session: el UID de Firebase no tiene User en Postgres.
   notSynced,
 
-  /// 401 por token invalido/expirado u otra causa de sesion.
+  /// 401 por token inválido/expirado u otra causa de sesión.
   invalidSession,
 
   /// 409: el correo pertenece a otra cuenta.
@@ -181,21 +256,25 @@ enum AuthApiFailure {
   other,
 }
 
-/// Unico punto que clasifica errores de la API de auth.
+/// Único punto que clasifica errores de la API de auth.
 ///
 /// Decide por status HTTP (401 / 409). El texto solo desambigua dentro del
 /// mismo status, porque Nest usa 401 tanto para "no sincronizado" como para
-/// token invalido, y 409 para correo, username o UID duplicados
-/// (ver `fit_track_api/src/auth/auth.service.ts`).
+/// token inválido, y 409 para correo, username o UID duplicados
+/// (ver `fit_track_api/src/auth/auth.service.ts`). Usa el texto crudo del
+/// backend ([AuthApiException.serverMessage]) y tolera que traiga o no
+/// acentos.
 AuthApiFailure classifyAuthApiFailure(AuthApiException error) {
-  final message = error.message.toLowerCase();
+  final message = _withoutAccents(
+    (error.serverMessage ?? error.message).toLowerCase(),
+  );
   switch (error.statusCode) {
     case 401:
       return message.contains('no sincronizado')
           ? AuthApiFailure.notSynced
           : AuthApiFailure.invalidSession;
     case 409:
-      if (message.contains('usuario ya esta registrado')) {
+      if (message.contains(_withoutAccents('usuario ya está registrado'))) {
         return AuthApiFailure.usernameTaken;
       }
       if (message.contains('firebase')) {
@@ -206,3 +285,10 @@ AuthApiFailure classifyAuthApiFailure(AuthApiException error) {
       return AuthApiFailure.other;
   }
 }
+
+String _withoutAccents(String text) => text
+    .replaceAll('á', 'a')
+    .replaceAll('é', 'e')
+    .replaceAll('í', 'i')
+    .replaceAll('ó', 'o')
+    .replaceAll('ú', 'u');

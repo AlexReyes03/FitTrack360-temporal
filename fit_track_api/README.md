@@ -46,7 +46,7 @@ Con el compose levantado desde `fit_track_api/`:
 pnpm run db:backup
 
 # Restaurar un dump concreto
-pnpm run db:restore -- backups/fittrack-YYYYMMDD-HHMM.dump
+pnpm run db:restore -- backups/fittrack-YYYYMMDD-HHMMSS.dump
 ```
 
 También hay wrappers `scripts/backup-postgres.sh|.ps1` y `scripts/restore-postgres.sh|.ps1`. Los scripts no imprimen contraseñas; usan el servicio `postgres` del compose.
@@ -165,6 +165,7 @@ Identidad con **Firebase Auth**; dominio en PostgreSQL. Prefijo `api/v1`:
 - `GET /users/me` y storage con el mismo Bearer.
 - Variables: `FIREBASE_AUTH_MODE`, `FIREBASE_PROJECT_ID`, credenciales de service account (ver `.env.example` y `docs/task-planning/firebase-auth-manual-checklist.md`).
 - Tests/CI: `FIREBASE_AUTH_MODE=mock` y tokens `mock:<uid>:<email>`.
+- Push FCM: `FIREBASE_MESSAGING_MODE` (`admin`, `mock` o `disabled`; vacío hereda `FIREBASE_AUTH_MODE`). `NotificationsModule` exporta `NotificationPushService` y `PUSH_MESSAGING_CLIENT`.
 
 Mailpit sigue disponible para SMTP local; el reset de contraseña lo envía Firebase.
 

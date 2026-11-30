@@ -312,7 +312,7 @@ class _DetailContent extends StatelessWidget {
               Expanded(
                 child: TextButton(
                   onPressed: deleting ? null : onDelete,
-                  child: Text(deleting ? 'Eliminando...' : 'Eliminar'),
+                  child: Text(deleting ? 'Eliminando…' : 'Eliminar'),
                 ),
               ),
             ],

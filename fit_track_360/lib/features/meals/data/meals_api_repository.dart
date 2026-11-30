@@ -61,7 +61,7 @@ class MealsApiRepository implements MealsRepository {
   @override
   Future<List<MealEntry>> list() async {
     final body = _decode(await _get(_path), 200);
-    if (body is! List) throw const AuthApiException('No se pudo conectar');
+    if (body is! List) throw const AuthApiException(apiNetworkErrorMessage);
     return body.map((item) => _fromJson(item as Map<String, dynamic>)).toList();
   }
 
@@ -74,7 +74,7 @@ class MealsApiRepository implements MealsRepository {
     });
     final body = _decode(response, 201);
     if (body is! Map<String, dynamic>) {
-      throw const AuthApiException('No se pudo conectar');
+      throw const AuthApiException(apiNetworkErrorMessage);
     }
     return _fromJson(body);
   }
@@ -87,7 +87,7 @@ class MealsApiRepository implements MealsRepository {
     if (response.statusCode == 404) throw const MealNotFoundException();
     final body = _decode(response, 200);
     if (body is! Map<String, dynamic>) {
-      throw const AuthApiException('No se pudo conectar');
+      throw const AuthApiException(apiNetworkErrorMessage);
     }
     return _fromJson(body);
   }
@@ -113,7 +113,7 @@ class MealsApiRepository implements MealsRepository {
     final body = _decode(await _get('$_path/summary?$query'), 200);
     final totals = body is Map<String, dynamic> ? body['totals'] : null;
     if (totals is! Map<String, dynamic>) {
-      throw const AuthApiException('No se pudo conectar');
+      throw const AuthApiException(apiNetworkErrorMessage);
     }
     return _macros(totals);
   }

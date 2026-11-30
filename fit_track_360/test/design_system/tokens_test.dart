@@ -148,6 +148,12 @@ void main() {
       expect(AppColors.neutralBorder.a, closeTo(0.20, 0.003));
     });
 
+    test('degradado de GlassSurface coincide con los literales actuales', () {
+      expect(AppColors.glassSurfaceTop, const Color(0x16FFFFFF));
+      expect(AppColors.glassSurfaceMid, const Color(0x07FFFFFF));
+      expect(AppColors.glassSurfaceBottom, const Color(0x0DFFFFFF));
+    });
+
     test('tokens de gráfica', () {
       expect(AppColors.chartLine, AppColors.accentWhite);
       expect(AppColors.chartGrid.a, closeTo(0.08, 0.003));

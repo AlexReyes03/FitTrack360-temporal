@@ -75,6 +75,13 @@ class AppColors {
   /// la barrera de GlassDialog y GlassBottomSheet.
   static const Color scrim = Color(0xCC07080C);
 
+  // GlassSurface
+  /// Degradado diagonal del relleno de GlassSurface (superior, medio,
+  /// inferior): blanco 8.6 % / 2.7 % / 5.1 %.
+  static const Color glassSurfaceTop = Color(0x16FFFFFF);
+  static const Color glassSurfaceMid = Color(0x07FFFFFF);
+  static const Color glassSurfaceBottom = Color(0x0DFFFFFF);
+
   // Superficies glass derivadas (blanco translúcido). Sustituyen a
   // `Colors.white.withValues(alpha: x)`; ver tabla de mapeo en
   // docs/design-system.md.

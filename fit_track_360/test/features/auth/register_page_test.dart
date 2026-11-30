@@ -178,6 +178,29 @@ void main() {
     },
   );
 
+  testWidgets('usuario inválido y contraseña corta salen en su campo', (
+    tester,
+  ) async {
+    await _pumpRegister(tester, FakeAuthService());
+    await _fillAll(tester, password: 'corta');
+    await tester.enterText(find.byType(TextField).at(1), 'a!');
+    await _acceptConsent(tester);
+    await _tapSubmit(tester);
+    await tester.pumpAndSettle();
+
+    TextField field(int index) =>
+        tester.widget<TextField>(find.byType(TextField).at(index));
+    expect(field(1).decoration!.errorText, AuthMessages.invalidUsername);
+    expect(field(3).decoration!.errorText, AuthMessages.passwordTooShort);
+
+    // Al corregirlos, cada error desaparece de su campo.
+    await tester.enterText(find.byType(TextField).at(1), 'ana_01');
+    await tester.enterText(find.byType(TextField).at(3), 'Password1');
+    await tester.pump();
+    expect(field(1).decoration!.errorText, isNull);
+    expect(field(3).decoration!.errorText, isNull);
+  });
+
   testWidgets('«Internal server error» nunca llega a la UI', (tester) async {
     final auth = FakeAuthService()
       ..registerError = const AuthApiException(

@@ -122,6 +122,9 @@ class _RegisterPageState extends State<RegisterPage> {
     if (_viewModel.missingFields.contains(field)) {
       return AuthMessages.requiredField;
     }
+    // Usuario inválido o contraseña corta: el mismo motivo del mensaje
+    // general, también en su campo.
+    if (_viewModel.fieldErrors[field] case final error?) return error;
     switch (field) {
       case RegisterField.email:
         if (!_emailTouched) return null;

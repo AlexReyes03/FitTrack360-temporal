@@ -147,6 +147,12 @@ class RegisterViewModel extends AuthFormViewModel<AuthUser> {
   /// Campos obligatorios vacíos del último intento de envío.
   Set<RegisterField> get missingFields => _missingFields;
 
+  Map<RegisterField, String> _fieldErrors = const {};
+
+  /// Errores de formato del último envío que se muestran en su campo
+  /// (usuario inválido, contraseña corta). Se borran al editar ese campo.
+  Map<RegisterField, String> get fieldErrors => _fieldErrors;
+
   /// Si el último intento falló por falta de consentimiento.
   bool get consentMissing => _submitAttempted && !_privacyConsent;
 
@@ -163,6 +169,7 @@ class RegisterViewModel extends AuthFormViewModel<AuthUser> {
   Future<bool> submit(RegisterForm form) {
     _submitAttempted = true;
     _missingFields = form.missingFields;
+    _fieldErrors = AuthValidators.registrationFieldErrors(form);
     final issue = AuthValidators.validateRegistration(
       form,
       privacyConsent: _privacyConsent,
@@ -185,6 +192,10 @@ class RegisterViewModel extends AuthFormViewModel<AuthUser> {
 
   /// Limpia el error inline de un campo cuando el usuario lo completa.
   void fieldChanged(RegisterField field, String value) {
+    if (_fieldErrors.containsKey(field)) {
+      _fieldErrors = {..._fieldErrors}..remove(field);
+      setState(state);
+    }
     if (!_missingFields.contains(field)) return;
     final empty =
         field == RegisterField.password ||

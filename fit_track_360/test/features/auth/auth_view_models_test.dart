@@ -80,6 +80,49 @@ void main() {
     expect(vm.errorMessage, AuthMessages.consentRequiredGoogle);
   });
 
+  test(
+    'registro: usuario inválido y contraseña corta marcan su campo',
+    () async {
+      final vm = RegisterViewModel(auth: FakeAuthService());
+      addTearDown(vm.dispose);
+
+      final ok = await vm.submit(
+        const RegisterForm(
+          displayName: 'Ana',
+          username: 'a!',
+          email: 'ana@test.com',
+          password: 'corta',
+          confirmPassword: 'corta',
+        ),
+      );
+
+      expect(ok, isFalse);
+      expect(vm.errorMessage, AuthMessages.invalidUsername);
+      expect(vm.fieldErrors, {
+        RegisterField.username: AuthMessages.invalidUsername,
+        RegisterField.password: AuthMessages.passwordTooShort,
+      });
+
+      vm.fieldChanged(RegisterField.username, 'ana_01');
+      expect(vm.fieldErrors.containsKey(RegisterField.username), isFalse);
+      expect(
+        vm.fieldErrors[RegisterField.password],
+        AuthMessages.passwordTooShort,
+      );
+      vm.fieldChanged(RegisterField.password, 'Password1');
+      expect(vm.fieldErrors, isEmpty);
+    },
+  );
+
+  test('registro: un formulario válido no deja errores de campo', () async {
+    final vm = RegisterViewModel(auth: FakeAuthService());
+    addTearDown(vm.dispose);
+    vm.setPrivacyConsent(true);
+
+    expect(await vm.submit(_validForm), isTrue);
+    expect(vm.fieldErrors, isEmpty);
+  });
+
   test('registro: completar un campo quita su error inline', () async {
     final vm = RegisterViewModel(auth: FakeAuthService());
     addTearDown(vm.dispose);

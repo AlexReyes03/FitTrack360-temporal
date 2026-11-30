@@ -31,6 +31,20 @@ class AuthValidators {
     return null;
   }
 
+  /// Errores de formato que se muestran en su propio campo, además del
+  /// mensaje general (usuario y contraseña; correo y confirmación se validan
+  /// en la pantalla al salir del campo). Los campos vacíos no cuentan: ya se
+  /// marcan como obligatorios.
+  static Map<RegisterField, String> registrationFieldErrors(RegisterForm form) {
+    final username = form.username.trim();
+    return {
+      if (username.isNotEmpty && !usernamePattern.hasMatch(username))
+        RegisterField.username: AuthMessages.invalidUsername,
+      if (form.password.isNotEmpty && form.password.length < minPasswordLength)
+        RegisterField.password: AuthMessages.passwordTooShort,
+    };
+  }
+
   /// Valida el formulario de registro, incluido el consentimiento del aviso
   /// de privacidad. Devuelve el motivo o `null` si es válido.
   static String? validateRegistration(

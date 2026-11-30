@@ -261,7 +261,7 @@ export function createInMemoryW12Store() {
         const rows = ids
           ? exercises.filter((ex) => ids.includes(ex.id))
           : exercises;
-        return Promise.resolve(rows.map((ex) => ({ id: ex.id, ...ex })));
+        return Promise.resolve(rows.map((ex) => ({ ...ex })));
       },
       findUnique: ({ where }: { where: { id: string } }) => {
         const found = exercises.find((ex) => ex.id === where.id) ?? null;
@@ -652,11 +652,13 @@ export function createInMemoryW12Store() {
       findMany: () => Promise.resolve([]),
       findFirst: () => Promise.resolve(null),
     },
+  };
+
+  return {
+    ...store,
     $transaction: async <T>(fn: (tx: typeof store) => Promise<T>): Promise<T> =>
       fn(store),
   };
-
-  return store;
 }
 
 export interface W12IntegrationContext {

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../../design_system/templates/app_scaffold_template.dart';
@@ -5,6 +7,7 @@ import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_spacing.dart';
 import '../../../design_system/tokens/app_typography.dart';
 import '../../home/presentation/widgets/home_navigation_shell.dart';
+import '../data/progress_photos_api.dart';
 import 'state/progress_view_state.dart';
 import 'widgets/progress_checkin_card.dart';
 import 'widgets/progress_history_card.dart';
@@ -30,20 +33,23 @@ class ProgressPage extends StatefulWidget {
     this.currentPhotoSlot,
     this.usePreviewData = false,
     this.selectedCheckInPhotoLabel,
+    this.selectedCheckInPhotoFile,
     this.isSubmittingCheckIn = false,
     this.checkInFeedback,
+    this.checkInFeedbackTone = ProgressFeedbackTone.success,
     this.checkInSavedCount = 0,
     this.onBack,
     this.onRangeChanged,
     this.onSelectCheckInPhoto,
+    this.onRemoveCheckInPhoto,
     this.onSubmitCheckIn,
-    this.onHistoryEntryTap,
+    this.onCheckInEdited,
     this.onComparePhotos,
     this.onAddPhoto,
     this.onRetryChart,
-    this.onRetryCheckIn,
     this.onRetryHistory,
     this.onRetryComparison,
+    this.photoLoader,
   });
 
   final ProgressRange initialRange;
@@ -60,22 +66,29 @@ class ProgressPage extends StatefulWidget {
   /// pasan. Producción lo deja en `false`.
   final bool usePreviewData;
   final String? selectedCheckInPhotoLabel;
+  final File? selectedCheckInPhotoFile;
   final bool isSubmittingCheckIn;
   final String? checkInFeedback;
+  final ProgressFeedbackTone checkInFeedbackTone;
 
   /// Métricas guardadas en esta sesión; limpia el formulario al cambiar.
   final int checkInSavedCount;
   final VoidCallback? onBack;
   final ValueChanged<ProgressRange>? onRangeChanged;
   final VoidCallback? onSelectCheckInPhoto;
+  final VoidCallback? onRemoveCheckInPhoto;
   final ValueChanged<ProgressCheckInDraft>? onSubmitCheckIn;
-  final ValueChanged<ProgressHistoryEntry>? onHistoryEntryTap;
+
+  /// El formulario cambió o falló su validación: se borra el aviso anterior.
+  final VoidCallback? onCheckInEdited;
   final VoidCallback? onComparePhotos;
   final VoidCallback? onAddPhoto;
   final VoidCallback? onRetryChart;
-  final VoidCallback? onRetryCheckIn;
   final VoidCallback? onRetryHistory;
   final VoidCallback? onRetryComparison;
+
+  /// Carga las miniaturas de la comparación; sin él se muestra un marcador.
+  final ProgressPhotoLoader? photoLoader;
 
   @override
   State<ProgressPage> createState() => _ProgressPageState();
@@ -248,18 +261,20 @@ class _ProgressPageState extends State<ProgressPage> {
             ProgressCheckInCard(
               status: widget.checkInStatus,
               selectedPhotoLabel: widget.selectedCheckInPhotoLabel,
+              selectedPhotoFile: widget.selectedCheckInPhotoFile,
               isSubmitting: widget.isSubmittingCheckIn,
               feedbackMessage: widget.checkInFeedback,
+              feedbackTone: widget.checkInFeedbackTone,
               savedCount: widget.checkInSavedCount,
               onSelectPhoto: widget.onSelectCheckInPhoto,
+              onRemovePhoto: widget.onRemoveCheckInPhoto,
               onSubmit: widget.onSubmitCheckIn,
-              onRetry: widget.onRetryCheckIn,
+              onEdited: widget.onCheckInEdited,
             ),
             const SizedBox(height: 16),
             ProgressHistoryCard(
               status: widget.historyStatus,
               entries: historyEntries,
-              onEntryTap: widget.onHistoryEntryTap,
               onRetry: widget.onRetryHistory,
             ),
             const SizedBox(height: 16),
@@ -270,6 +285,7 @@ class _ProgressPageState extends State<ProgressPage> {
               onCompareFullScreen: widget.onComparePhotos,
               onAddPhoto: widget.onAddPhoto,
               onRetry: widget.onRetryComparison,
+              photoLoader: widget.photoLoader,
             ),
             const SizedBox(height: AppSpacing.md),
             Padding(

@@ -78,6 +78,7 @@ Units in **dp** (base 16: 1 rem in the web reference ≈ 16 dp). Colors in hex.
 | `glass.fillSelected` | white 16 % | Selected / pressed chip or tile fill |
 | `glass.specular` | white 55 % | Center stop of the specular streak |
 | `cta.border` | white 85 % | PrimaryButton border, active control border |
+| `cta.shadow` | white 18 % (`0x2EFFFFFF`) | Outer glow of the idle PrimaryButton |
 | `control.borderIdle` | white 32 % | Idle radio/checkbox border |
 | `input.fill` | `rgba(7,8,12,0.72)` (`0xB807080C`) | TextField background |
 | `input.border` / `focused` / `disabled` | white 18 % / 60 % / 10 % | TextField borders |
@@ -99,7 +100,7 @@ Flutter names: `AppColors.<camelCase>` (`AppColors.inputFill`, `AppColors.glassT
 | 0.10 (input) | `inputBorderDisabled` | TextField disabled border |
 | 0.12 | `glassBorder` | Glass border |
 | 0.14–0.16 | `glassFillSelected` | Selected chip/tile |
-| 0.18–0.20 | `inputBorder` | Input and chip borders |
+| 0.18–0.20 | `inputBorder` (borders) / `ctaShadow` (PrimaryButton glow) | Input and chip borders, CTA glow |
 | 0.24 | `glassRim` | Selected tile border |
 | 0.32 | `controlBorderIdle` | Idle checkbox |
 | 0.55 | `glassSpecular` | Specular streak |
@@ -146,6 +147,7 @@ Family: system sans (SF Pro / Inter / Segoe / Roboto). Body line-height ≈ 1.55
 | `metricValue` | 800 | 28 | `text.primary` | Hero number in a metric card | 28 (dashboard) |
 | `headline` | 800 | 22 | `text.primary` | Greeting, profile name, exercise name, EndState | 22, 18 (profile/placeholder) |
 | `dialogTitle` | 800 | 20 | `text.primary` | GlassDialog title | 20 (dialog) |
+| `emptyStateTitle` | 700 | 17 | `text.primary` | Empty-state title (`RemoteEmptyView`) | 17 |
 | `sectionTitle` | 700 | 16 | `text.primary` | Card / section header | 16, 18 (`_sectionTitle` in profile) |
 | `cta` | 800 | 16 | `text.onAccent` | Primary button | — |
 | `secondaryCta` | 700 | 15.5 | `text.primary` | Glass secondary button | 15.5 |

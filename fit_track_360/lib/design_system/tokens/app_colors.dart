@@ -103,6 +103,9 @@ class AppColors {
   /// Borde casi blanco de PrimaryButton y controles activos (blanco 85 %).
   static const Color ctaBorder = Color(0xD9FFFFFF);
 
+  /// Halo exterior de PrimaryButton en reposo (blanco 18 %).
+  static const Color ctaShadow = Color(0x2EFFFFFF);
+
   /// Borde de radio/checkbox inactivo (blanco 32 %).
   static const Color controlBorderIdle = Color(0x52FFFFFF);
 

@@ -81,6 +81,7 @@ class StatusBanner extends StatelessWidget {
     this.action,
     this.trailing,
     this.liveRegion = true,
+    this.radius = AppRadii.banner,
   });
 
   final StatusBannerVariant variant;
@@ -97,6 +98,10 @@ class StatusBanner extends StatelessWidget {
   final Widget? trailing;
 
   final bool liveRegion;
+
+  /// Radio de las esquinas. Por defecto [AppRadii.banner]; los estados
+  /// remotos usan [AppRadii.state] para igualar la tarjeta de carga y vacío.
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
@@ -125,14 +130,14 @@ class StatusBanner extends StatelessWidget {
       container: true,
       liveRegion: liveRegion,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadii.banner),
+        borderRadius: BorderRadius.circular(radius),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
           child: DecoratedBox(
             key: ValueKey('status-banner-${variant.name}'),
             decoration: BoxDecoration(
               color: palette.fill,
-              borderRadius: BorderRadius.circular(AppRadii.banner),
+              borderRadius: BorderRadius.circular(radius),
               border: Border.all(color: palette.border),
             ),
             child: Padding(

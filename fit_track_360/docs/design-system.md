@@ -213,6 +213,7 @@ Primary paragraph under intro badge → secondary paragraph: **8 dp**.
 | `radius.checkbox` | 6.4 | Idle/selected checkbox corner |
 | `radius.pill` | full (999) | BrandPill, PrimaryButton |
 | `radius.banner` | 14 | StatusBanner |
+| `radius.state` | 24 (= `radius.card`) | Remote states: loading, empty and error share it so the block does not change shape when the state changes |
 
 Flutter: `AppRadii.<name>`. Literal mapping for fase B: `BorderRadius.circular(14)` → `AppRadii.input` (text fields) / `AppRadii.option` (tiles) / `AppRadii.banner` (banners); `circular(999)` → `AppRadii.pill`; `circular(6.4)` → `AppRadii.checkbox`.
 
@@ -454,9 +455,27 @@ Tertiary text action with a 48 dp tap target (`TextButton` underneath). Default:
 
 **Success is not green:** the accent is monochrome, so confirmations («Cambios guardados») use the Neutral palette with a check mark.
 
-Radius 14 dp (`radius.banner`); padding 15×18 dp; light blur sigma 10. `icon` overrides the default glyph (e.g. `wifi_off_rounded`, `location_off_rounded`).
+Radius 14 dp (`radius.banner`, overridable with `radius:`; remote error states pass `radius.state`); padding 15×18 dp; light blur sigma 10. `icon` overrides the default glyph (e.g. `wifi_off_rounded`, `location_off_rounded`).
 
 **Accessibility:** `Semantics(container: true, liveRegion: true)` by default so screen readers announce it when it appears or changes; `liveRegion: false` for persistent notices. The icon is excluded from semantics.
+
+### Remote states (`remote_state_views.dart`, UX-03)
+
+Every screen or section that paints API data resolves its `AsyncState` with these views. No loose `CircularProgressIndicator` and no screen-specific `_EmptyState`/`_ErrorView`.
+
+| State | Widget | Notes |
+| --- | --- | --- |
+| loading (nothing on screen yet) | `RemoteLoadingView(message:)` | GlassSurface `radius.state`, `RemoteLoadingIndicator` + skeleton lines. Inside a small element (photo thumbnail) use `RemoteLoadingIndicator` alone |
+| empty | `RemoteEmptyView(title:, message:, icon:, actionLabel:, onAction:)` | CTA only when there is something useful to do (create, clear filters, go back). Never «Reintentar» on an empty state |
+| error, no data | `RemoteErrorView(title:, message:, onRetry:)` | StatusBanner Danger with `radius.state`, full-width «Reintentar» |
+| error while reloading with data on screen | `RemoteErrorView(compact: true, …)` above the data | Data stays visible; compact «Reintentar» on the right. The ViewModel keeps the last good state and exposes the reload error separately |
+| data | the screen content | |
+
+`compact: true` (also on `AsyncStateView`) is the section variant: padding `space.base` instead of `space.md`, 40 dp icon well.
+
+**Offline:** `OfflineBanner` (Warning, «Sin conexión», compact «Reintentar») sits under the header of every screen that loads remote data, inside or outside the shell. Its «Reintentar» re-checks connectivity and calls the screen's reload. It is not a remote state: it coexists with the data or with the error view.
+
+**Pull-to-refresh:** remote lists wrap their scrollable in `AppRefreshIndicator` (`RefreshIndicator` with `accent.white` stroke 2.2 on `bg.mid`, semantics «Actualizar») and use `AlwaysScrollableScrollPhysics`. Non-scrollable states (loading, empty, error) go inside `PullToRefreshFill` so the gesture also works there. `onRefresh` is the ViewModel reload that keeps the visible data.
 
 ### GlassDialog
 

@@ -11,14 +11,26 @@ Widget _host(Widget child) {
 }
 
 void main() {
-  testWidgets('renderiza titulo, mensaje e icono por defecto sin CTAs', (
+  testWidgets('renderiza titulo, mensaje obligatorio e icono neutro sin CTAs', (
     tester,
   ) async {
-    await tester.pumpWidget(_host(const PermissionDeniedNotice()));
+    await tester.pumpWidget(
+      _host(
+        const PermissionDeniedNotice(
+          message: 'Habilita la cámara desde los ajustes del dispositivo.',
+        ),
+      ),
+    );
 
     expect(find.text('Permiso denegado'), findsOneWidget);
-    expect(find.textContaining('selección manual de zona'), findsOneWidget);
-    expect(find.byIcon(Icons.location_off_rounded), findsOneWidget);
+    expect(
+      find.text('Habilita la cámara desde los ajustes del dispositivo.'),
+      findsOneWidget,
+    );
+    // El aviso es genérico: ya no asume que el permiso es de ubicación.
+    expect(find.textContaining('zona'), findsNothing);
+    expect(find.byIcon(Icons.location_off_rounded), findsNothing);
+    expect(find.byIcon(Icons.block_rounded), findsOneWidget);
   });
 
   testWidgets('ejecuta callbacks inyectados al tocar acciones', (tester) async {
@@ -55,6 +67,7 @@ void main() {
     await tester.pumpWidget(
       _host(
         const PermissionDeniedNotice(
+          message: 'Elige una zona manualmente para continuar.',
           actionLabel: 'Usar zona manual',
           secondaryActionLabel: 'Abrir ajustes',
         ),

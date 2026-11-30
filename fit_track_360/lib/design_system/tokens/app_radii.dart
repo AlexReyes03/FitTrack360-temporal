@@ -10,4 +10,8 @@ class AppRadii {
   static const double checkbox = 6.4;
   static const double pill = 999;
   static const double banner = 14;
+
+  /// Radio común de los estados remotos (carga, vacío y error): los tres
+  /// comparten la geometría de la tarjeta para que no «salten» al cambiar.
+  static const double state = card;
 }

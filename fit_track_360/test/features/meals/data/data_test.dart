@@ -18,6 +18,8 @@ import 'package:http/testing.dart';
 
 import '../fakes.dart';
 
+import 'package:fit_track_360/features/auth/data/auth_api.dart';
+
 http.Response _json(Object body, int status) =>
     http.Response.bytes(utf8.encode(jsonEncode(body)), status);
 
@@ -367,7 +369,7 @@ void main() {
       expect(item.containsKey('fdcId'), isFalse);
     });
 
-    test('un 400 del API se reporta con su mensaje', () async {
+    test('un 400 del API se reporta sin nombres de campo', () async {
       final repo = _repo(
         MockClient(
           (_) async => _json({
@@ -389,7 +391,7 @@ void main() {
           isA<Exception>().having(
             (e) => e.toString(),
             'mensaje',
-            contains('kcal'),
+            apiValidationMessage,
           ),
         ),
       );
@@ -541,7 +543,7 @@ void main() {
       );
     });
 
-    test('DELETE fallido reporta el mensaje del API', () async {
+    test('DELETE fallido con 500 reporta el mensaje genérico', () async {
       final repo = _repo(
         MockClient((_) async => _json({'message': 'No se pudo eliminar'}, 500)),
       );
@@ -552,7 +554,7 @@ void main() {
           isA<Exception>().having(
             (e) => e.toString(),
             'mensaje',
-            contains('No se pudo eliminar'),
+            apiUnavailableMessage,
           ),
         ),
       );

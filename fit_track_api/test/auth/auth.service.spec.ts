@@ -13,6 +13,7 @@ import {
   MockFirebaseTokenVerifier,
   type FirebaseTokenVerifier,
 } from '../../src/auth/firebase-token.verifier';
+import { NotificationEventsService } from '../../src/notifications/notification-events.service';
 
 const anaRegistration: RegisterDto = {
   username: 'ana',
@@ -221,6 +222,100 @@ describe('AuthService (Firebase Auth)', () => {
       await expect(auth.session(ANA_TOKEN)).rejects.toBeInstanceOf(
         ServiceUnavailableException,
       );
+    });
+  });
+
+  describe('notificaciones de seguridad (NOTIF-BE-02)', () => {
+    it('dispara NEW_LOGIN en session y PASSWORD_CHANGED en confirmPasswordChanged', async () => {
+      const loginCalls: Array<{
+        userId: string;
+        deviceLabel?: string;
+      }> = [];
+      const passwordCalls: string[] = [];
+
+      const notificationEventsStub = {
+        recordNewLoginIfNeeded: (
+          userId: string,
+          context?: { deviceLabel?: string },
+        ) => {
+          loginCalls.push({ userId, deviceLabel: context?.deviceLabel });
+          return Promise.resolve(null);
+        },
+        recordPasswordChanged: (userId: string) => {
+          passwordCalls.push(userId);
+          return Promise.resolve(null);
+        },
+      };
+
+      const moduleRef = await Test.createTestingModule({
+        providers: [
+          AuthService,
+          { provide: PrismaService, useValue: store },
+          {
+            provide: FIREBASE_TOKEN_VERIFIER,
+            useValue: new MockFirebaseTokenVerifier(),
+          },
+          {
+            provide: NotificationEventsService,
+            useValue: notificationEventsStub,
+          },
+        ],
+      }).compile();
+
+      const auth = moduleRef.get(AuthService);
+      const registered = await auth.register(ANA_TOKEN, anaRegistration);
+
+      const sessionUser = await auth.session(ANA_TOKEN, {
+        deviceLabel: 'Pixel 8',
+      });
+      expect(sessionUser.id).toBe(registered.id);
+      expect(loginCalls).toEqual([
+        { userId: registered.id, deviceLabel: 'Pixel 8' },
+      ]);
+
+      await auth.confirmPasswordChanged(ANA_TOKEN);
+      expect(passwordCalls).toEqual([registered.id]);
+    });
+
+    it('tolerancia a fallos: session responde con éxito aunque NotificationEventsService lance excepción', async () => {
+      const failingNotifications = {
+        recordNewLoginIfNeeded: () =>
+          Promise.reject(new Error('Notification service down')),
+        recordPasswordChanged: () =>
+          Promise.reject(new Error('Notification service down')),
+      };
+
+      const moduleRef = await Test.createTestingModule({
+        providers: [
+          AuthService,
+          { provide: PrismaService, useValue: store },
+          {
+            provide: FIREBASE_TOKEN_VERIFIER,
+            useValue: new MockFirebaseTokenVerifier(),
+          },
+          {
+            provide: NotificationEventsService,
+            useValue: failingNotifications,
+          },
+        ],
+      }).compile();
+
+      const auth = moduleRef.get(AuthService);
+      await auth.register(ANA_TOKEN, anaRegistration);
+
+      const profile = await auth.session(ANA_TOKEN);
+      expect(profile.username).toBe('ana');
+      expect(profile.firebaseUid).toBe('firebase-ana');
+
+      await expect(
+        auth.confirmPasswordChanged(ANA_TOKEN),
+      ).resolves.toBeUndefined();
+    });
+
+    it('confirmPasswordChanged rechaza con 401 si el usuario no está sincronizado', async () => {
+      await expect(
+        service.confirmPasswordChanged(BETO_TOKEN),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
     });
   });
 });

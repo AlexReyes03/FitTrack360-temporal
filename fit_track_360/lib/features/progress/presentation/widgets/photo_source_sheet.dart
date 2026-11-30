@@ -5,9 +5,15 @@ import '../../../../design_system/tokens/app_colors.dart';
 
 /// Hoja «Cámara / Galería» para elegir el origen de una foto de progreso.
 /// Devuelve `null` si se cierra sin elegir.
+///
+/// Se abre en el navigator raíz para que la hoja y su scrim cubran la barra
+/// inferior del shell y no se pueda cambiar de pestaña con la hoja abierta
+/// (#255). Cuando entre `showGlassBottomSheet` (#243) esta hoja se migra a ese
+/// helper, que ya abre en el navigator raíz por defecto.
 Future<ImageSource?> showPhotoSourceSheet(BuildContext context) {
   return showModalBottomSheet<ImageSource>(
     context: context,
+    useRootNavigator: true,
     backgroundColor: AppColors.bgMid,
     builder: (context) {
       return SafeArea(

@@ -4,21 +4,18 @@ import '../../../../design_system/components/glass_surface.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
+import '../../../../design_system/tokens/app_typography.dart';
 import '../profile_view_model.dart';
 
 // Controles glass de Perfil (UX-11). Son locales a la feature mientras el DS
 // no tenga fila, interruptor, selector segmentado ni diálogo propios:
 // migrar a `lib/design_system/` en #222.
 
-const TextStyle _rowTitle = TextStyle(
-  color: AppColors.textPrimary,
-  fontSize: 15,
+final TextStyle _rowTitle = AppTypography.cardTitle.copyWith(
   fontWeight: FontWeight.w600,
 );
-const TextStyle _rowSubtitle = TextStyle(
+final TextStyle _rowSubtitle = AppTypography.bannerBody.copyWith(
   color: AppColors.textSecondary,
-  fontSize: 13,
-  height: 1.4,
 );
 
 /// Fila con título, descripción e interruptor monocromo. Toda la fila es
@@ -188,9 +185,8 @@ class _SegmentOption extends StatelessWidget {
                 child: Text(
                   label,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: AppTypography.label.copyWith(
                     color: selected ? AppColors.accentWhite : AppColors.zinc200,
-                    fontSize: 14,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                   ),
                 ),
@@ -316,7 +312,10 @@ class ProfileFeedbackBanner extends StatelessWidget {
                 Expanded(
                   child: Text(
                     feedback.text,
-                    style: TextStyle(color: text, fontSize: 14, height: 1.4),
+                    style: AppTypography.body.copyWith(
+                      color: text,
+                      height: 1.4,
+                    ),
                   ),
                 ),
               ],
@@ -361,16 +360,7 @@ class ProfileGlassButton extends StatelessWidget {
             ),
             border: Border.all(color: AppColors.glassBorderStrong),
           ),
-          child: Center(
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
+          child: Center(child: Text(label, style: AppTypography.cardTitle)),
         ),
       ),
     );

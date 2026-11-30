@@ -753,9 +753,8 @@ class _ExportFallbackDialogState extends State<_ExportFallbackDialog> {
               padding: const EdgeInsets.all(12),
               child: SelectableText(
                 widget.json,
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 12,
+                style: AppTypography.meta.copyWith(
+                  fontWeight: FontWeight.w400,
                   height: 1.4,
                 ),
               ),
@@ -805,9 +804,8 @@ class _ConfirmDialog extends StatelessWidget {
         const SizedBox(height: 8),
         Text(
           message,
-          style: const TextStyle(
+          style: AppTypography.body.copyWith(
             color: AppColors.textSecondary,
-            fontSize: 14,
             height: 1.45,
           ),
         ),

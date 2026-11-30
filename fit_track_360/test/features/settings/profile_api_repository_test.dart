@@ -182,6 +182,28 @@ void main() {
     });
   });
 
+  group('ProfileApiRepository sesión y eliminación (UX-11)', () {
+    ProfileApiRepository repoWith(MockClient client) => ProfileApiRepository(
+      ApiClient(storage: FakeSessionStorage(), httpClient: client),
+    );
+
+    test('exportData con 401 persistente lanza SessionExpired', () async {
+      final repo = repoWith(MockClient((_) async => http.Response('', 401)));
+      await expectLater(
+        repo.exportData(),
+        throwsA(isA<SessionExpiredException>()),
+      );
+    });
+
+    test('fetchProfile con 401 persistente lanza SessionExpired', () async {
+      final repo = repoWith(MockClient((_) async => http.Response('', 401)));
+      await expectLater(
+        repo.fetchProfile(),
+        throwsA(isA<SessionExpiredException>()),
+      );
+    });
+  });
+
   group('LogoutService', () {
     test('revoca el ID token y limpia la sesión', () async {
       final storage = FakeSessionStorage();

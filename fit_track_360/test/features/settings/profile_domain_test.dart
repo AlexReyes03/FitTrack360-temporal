@@ -105,4 +105,38 @@ void main() {
       });
     });
   });
+
+  group('etiquetas de unidades (UX-11)', () {
+    test('las unidades de peso se leen completas en español', () {
+      expect(WeightUnit.kg.label, 'Kilogramos');
+      expect(WeightUnit.lb.label, 'Libras');
+    });
+
+    test('las unidades de distancia no usan la abreviatura ambigua «mi»', () {
+      expect(DistanceUnit.km.label, 'Kilómetros');
+      expect(DistanceUnit.mi.label, 'Millas');
+    });
+  });
+
+  group('ProfileForm.hasChangesFrom (UX-07)', () {
+    test('sin cambios respecto al perfil guardado', () {
+      expect(_form().hasChangesFrom(sampleProfile), isFalse);
+    });
+
+    test('espacios alrededor no cuentan como cambio', () {
+      expect(
+        _form(name: '  Ana ', calories: ' 2000 ').hasChangesFrom(sampleProfile),
+        isFalse,
+      );
+    });
+
+    test('detecta cambios en nombre, metas o descanso', () {
+      expect(_form(name: 'Bea').hasChangesFrom(sampleProfile), isTrue);
+      expect(_form(calories: '1800').hasChangesFrom(sampleProfile), isTrue);
+      expect(_form(protein: '140').hasChangesFrom(sampleProfile), isTrue);
+      expect(_form(carbs: '').hasChangesFrom(sampleProfile), isTrue);
+      expect(_form(fat: '60').hasChangesFrom(sampleProfile), isTrue);
+      expect(_form(rest: '60').hasChangesFrom(sampleProfile), isTrue);
+    });
+  });
 }

@@ -37,43 +37,54 @@ class AppShellHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        IconButton(
-          tooltip: 'Notificaciones',
-          onPressed: onNotificationsTap,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 42, height: 42),
-          style: IconButton.styleFrom(
-            backgroundColor: hasUnread
-                ? AppColors.glassFillStrong
-                : AppColors.glassFillSoft,
-            side: BorderSide(
-              color: hasUnread
-                  ? AppColors.glassBorderStrong
-                  : AppColors.glassBorder,
+        // El `tooltip` del IconButton solo llega como «tooltip» al árbol de
+        // accesibilidad y la campana no se anunciaba en iOS (#256): se
+        // declara la etiqueta y el conteo de no leídas de forma explícita.
+        Semantics(
+          button: true,
+          enabled: true,
+          label: 'Notificaciones',
+          value: hasUnread ? '$unreadCount sin leer' : null,
+          onTap: onNotificationsTap,
+          excludeSemantics: true,
+          child: IconButton(
+            tooltip: 'Notificaciones',
+            onPressed: onNotificationsTap,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+            style: IconButton.styleFrom(
+              backgroundColor: hasUnread
+                  ? AppColors.glassFillStrong
+                  : AppColors.glassFillSoft,
+              side: BorderSide(
+                color: hasUnread
+                    ? AppColors.glassBorderStrong
+                    : AppColors.glassBorder,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadii.option),
+              ),
             ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadii.option),
-            ),
-          ),
-          icon: Badge.count(
-            count: unreadCount,
-            maxCount: 99,
-            isLabelVisible: hasUnread,
-            backgroundColor: AppColors.accentWhite,
-            textColor: AppColors.textOnAccent,
-            textStyle: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-            ),
-            offset: const Offset(5, -5),
-            child: Icon(
-              hasUnread
-                  ? Icons.notifications_rounded
-                  : Icons.notifications_none_rounded,
-              size: 22,
-              color: hasUnread
-                  ? AppColors.accentWhite
-                  : AppColors.textSecondary,
+            icon: Badge.count(
+              count: unreadCount,
+              maxCount: 99,
+              isLabelVisible: hasUnread,
+              backgroundColor: AppColors.accentWhite,
+              textColor: AppColors.textOnAccent,
+              textStyle: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+              ),
+              offset: const Offset(5, -5),
+              child: Icon(
+                hasUnread
+                    ? Icons.notifications_rounded
+                    : Icons.notifications_none_rounded,
+                size: 22,
+                color: hasUnread
+                    ? AppColors.accentWhite
+                    : AppColors.textSecondary,
+              ),
             ),
           ),
         ),

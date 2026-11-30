@@ -43,7 +43,7 @@ export class UsersService {
       select: PROFILE_SELECT,
     });
     if (!user) {
-      throw new UnauthorizedException('Token invalido');
+      throw new UnauthorizedException('Token inválido');
     }
     const [settings, workoutCount] = await Promise.all([
       this.prisma.userSettings.findUnique({ where: { userId } }),
@@ -72,7 +72,7 @@ export class UsersService {
         select: PROFILE_SELECT,
       });
       if (!current) {
-        throw new UnauthorizedException('Token invalido');
+        throw new UnauthorizedException('Token inválido');
       }
 
       const user =

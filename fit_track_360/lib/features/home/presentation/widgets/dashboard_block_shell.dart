@@ -24,6 +24,8 @@ class DashboardBlockShell extends StatelessWidget {
     this.emptyMessage = 'Aún no hay datos registrados.',
     this.errorMessage = 'No pudimos cargar este bloque.',
     this.onRetry,
+    this.emptyActionLabel,
+    this.onEmptyAction,
     this.skeletonLines = 3,
   });
 
@@ -35,6 +37,11 @@ class DashboardBlockShell extends StatelessWidget {
   final String emptyMessage;
   final String errorMessage;
   final VoidCallback? onRetry;
+
+  /// Acción del estado vacío; como en `RemoteEmptyView`, el botón solo se
+  /// muestra si hay etiqueta y callback.
+  final String? emptyActionLabel;
+  final VoidCallback? onEmptyAction;
   final int skeletonLines;
 
   @override
@@ -75,7 +82,11 @@ class DashboardBlockShell extends StatelessWidget {
           const SizedBox(height: 16),
           switch (status) {
             DashboardBlockStatus.loading => _SkeletonBody(lines: skeletonLines),
-            DashboardBlockStatus.empty => _EmptyBody(message: emptyMessage),
+            DashboardBlockStatus.empty => _EmptyBody(
+              message: emptyMessage,
+              actionLabel: emptyActionLabel,
+              onAction: onEmptyAction,
+            ),
             DashboardBlockStatus.error => _ErrorBody(
               message: errorMessage,
               onRetry: onRetry,
@@ -119,9 +130,11 @@ class _SkeletonBody extends StatelessWidget {
 }
 
 class _EmptyBody extends StatelessWidget {
-  const _EmptyBody({required this.message});
+  const _EmptyBody({required this.message, this.actionLabel, this.onAction});
 
   final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -132,9 +145,22 @@ class _EmptyBody extends StatelessWidget {
         color: Colors.white.withValues(alpha: 0.03),
         border: Border.all(color: AppColors.glassBorder),
       ),
-      child: Text(
-        message,
-        style: AppTypography.body.copyWith(color: AppColors.textSecondary),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            message,
+            style: AppTypography.body.copyWith(color: AppColors.textSecondary),
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 12),
+            DashboardGlassPillButton(
+              label: actionLabel!,
+              icon: Icons.add_rounded,
+              onTap: onAction,
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -207,50 +233,69 @@ class _DashboardGlassPillButtonState extends State<DashboardGlassPillButton> {
 
   @override
   Widget build(BuildContext context) {
+    // Una sola etiqueta para lectores de pantalla: sin excluir la semántica
+    // del hijo, el `Text` se sumaba y VoiceOver leía «Ver diario\nVer diario»
+    // (#256). Con `excludeSemantics` el gesto del hijo también se excluye, así
+    // que la acción de toque se declara aquí.
     return Semantics(
       button: true,
+      enabled: widget.onTap != null,
       label: widget.label,
+      onTap: widget.onTap,
+      excludeSemantics: true,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTapDown: (_) => _setPressed(true),
         onTapUp: (_) => _setPressed(false),
         onTapCancel: () => _setPressed(false),
         onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          curve: Curves.easeOut,
-          transform: Matrix4.translationValues(0, _pressed ? 1 : 0, 0),
-          constraints: const BoxConstraints(minHeight: 38),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadii.pill),
-            color: _pressed
-                ? Colors.white.withValues(alpha: 0.16)
-                : Colors.white.withValues(alpha: 0.08),
-            border: Border.all(
-              color: _pressed
-                  ? AppColors.glassBorderStrong
-                  : AppColors.glassBorder,
-            ),
+        // Visual de 38 dp centrado en un área táctil mínima de 48 dp.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: _minTapTarget,
+            minWidth: _minTapTarget,
           ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (widget.icon != null) ...[
-                  Icon(widget.icon, size: 15, color: AppColors.textPrimary),
-                  const SizedBox(width: 6),
-                ],
-                Text(
-                  widget.label,
-                  maxLines: 1,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
+          child: Align(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 140),
+              curve: Curves.easeOut,
+              transform: Matrix4.translationValues(0, _pressed ? 1 : 0, 0),
+              constraints: const BoxConstraints(minHeight: 38),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+                color: _pressed
+                    ? Colors.white.withValues(alpha: 0.16)
+                    : Colors.white.withValues(alpha: 0.08),
+                border: Border.all(
+                  color: _pressed
+                      ? AppColors.glassBorderStrong
+                      : AppColors.glassBorder,
                 ),
-              ],
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (widget.icon != null) ...[
+                      Icon(widget.icon, size: 15, color: AppColors.textPrimary),
+                      const SizedBox(width: 6),
+                    ],
+                    Text(
+                      widget.label,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -258,3 +303,6 @@ class _DashboardGlassPillButtonState extends State<DashboardGlassPillButton> {
     );
   }
 }
+
+/// Área táctil mínima recomendada (Material y Apple HIG).
+const double _minTapTarget = 48;

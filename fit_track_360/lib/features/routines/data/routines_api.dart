@@ -37,7 +37,7 @@ class RoutinesApi implements RoutinesReader {
     }
     final body = jsonDecode(utf8.decode(response.bodyBytes));
     if (body is! Map<String, dynamic>) {
-      throw const AuthApiException('No se pudo conectar');
+      throw const AuthApiException(apiNetworkErrorMessage);
     }
     final detail = RoutineDetail.fromJson(body);
     return detail.withExerciseNames(await _exerciseNames(detail.exercises));
@@ -90,7 +90,7 @@ class RoutinesApi implements RoutinesReader {
         growable: false,
       );
     }
-    throw const AuthApiException('No se pudo conectar');
+    throw const AuthApiException(apiNetworkErrorMessage);
   }
 }
 

@@ -43,24 +43,29 @@ void main() {
     );
   });
 
-  test('getById conserva el error del API para otros estados', () async {
-    final client = MockClient(
-      (_) async => http.Response.bytes(
-        utf8.encode(jsonEncode({'message': 'Fallo interno'})),
-        500,
-      ),
-    );
-    final api = WorkoutsApi(ApiClient(storage: _Storage(), httpClient: client));
-
-    expect(
-      () => api.getById('actual'),
-      throwsA(
-        isA<AuthApiException>().having(
-          (error) => error.message,
-          'message',
-          'Fallo interno',
+  test(
+    'getById traduce a español los errores del API de otros estados',
+    () async {
+      final client = MockClient(
+        (_) async => http.Response.bytes(
+          utf8.encode(jsonEncode({'message': 'Fallo interno'})),
+          500,
         ),
-      ),
-    );
-  });
+      );
+      final api = WorkoutsApi(
+        ApiClient(storage: _Storage(), httpClient: client),
+      );
+
+      expect(
+        () => api.getById('actual'),
+        throwsA(
+          isA<AuthApiException>().having(
+            (error) => error.message,
+            'message',
+            apiUnavailableMessage,
+          ),
+        ),
+      );
+    },
+  );
 }

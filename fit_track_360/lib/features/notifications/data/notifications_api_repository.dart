@@ -61,7 +61,7 @@ class NotificationsApiRepository implements NotificationsRepository {
     };
     if (raw is! List) {
       throw NotificationsApiException(
-        'No se pudo conectar',
+        apiNetworkErrorMessage,
         statusCode: response.statusCode,
       );
     }

@@ -49,6 +49,23 @@ class Exercise {
     this.mediaId,
   });
 
+  /// Texto de «Instrucciones» que vale la pena mostrar junto a «Pasos».
+  ///
+  /// En el seed `instructionsEs` es la unión literal de `instructionStepsEs`,
+  /// así que mostrar ambos repetía el mismo texto. Devuelve `null` cuando
+  /// solo repite los pasos (ignorando espacios y puntuación).
+  String? get instructionsSummaryEs {
+    final instructions = instructionsEs;
+    if (instructions == null || instructionStepsEs.isEmpty) {
+      return instructions;
+    }
+    final joinedSteps = _comparable(instructionStepsEs.join(' '));
+    return _comparable(instructions) == joinedSteps ? null : instructions;
+  }
+
+  static String _comparable(String text) =>
+      text.toLowerCase().replaceAll(RegExp(r'[\s\p{P}]+', unicode: true), '');
+
   factory Exercise.fromJson(Map<String, dynamic> json) {
     return Exercise(
       id: _requiredString(json['id'], 'id'),

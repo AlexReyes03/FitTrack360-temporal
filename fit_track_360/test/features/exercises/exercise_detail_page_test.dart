@@ -118,6 +118,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('no duplica el texto entre «Instrucciones» y «Pasos»', (
+    tester,
+  ) async {
+    const steps = [
+      'Túmbate sobre tu espalda con las rodillas flexionadas.',
+      'Levanta el torso hasta formar 45 grados.',
+    ];
+    await pumpDetail(
+      tester,
+      client: MockClient(
+        (request) async => jsonResponse(
+          exerciseJson(
+            instructionsEs: steps.join(' '),
+            instructionStepsEs: steps,
+          ),
+        ),
+      ),
+    );
+    await flush(tester);
+
+    expect(find.text('Instrucciones'), findsNothing);
+    expect(find.text(steps.join(' ')), findsNothing);
+    expect(find.text('Pasos'), findsOneWidget);
+    expect(find.text(steps.first), findsOneWidget);
+    expect(find.text(steps.last), findsOneWidget);
+  });
+
   testWidgets('oculta los campos opcionales ausentes', (tester) async {
     await pumpDetail(
       tester,

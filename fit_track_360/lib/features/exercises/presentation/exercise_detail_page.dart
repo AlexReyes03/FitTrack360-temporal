@@ -170,8 +170,8 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
           ],
         ),
         _section('Ficha', _facts(exercise)),
-        if (exercise.instructionsEs != null)
-          _section('Instrucciones', Text(exercise.instructionsEs!)),
+        if (exercise.instructionsSummaryEs case final instructions?)
+          _section('Instrucciones', Text(instructions)),
         if (exercise.instructionStepsEs.isNotEmpty)
           _section('Pasos', _steps(exercise.instructionStepsEs)),
         if (_secondaryMuscles(exercise).isNotEmpty)

@@ -82,6 +82,13 @@ class AppTypography {
     color: AppColors.textPrimary,
   );
 
+  /// Título de estado vacío (RemoteEmptyView): sin datos todavía.
+  static const TextStyle emptyStateTitle = TextStyle(
+    fontWeight: FontWeight.w700,
+    fontSize: 17,
+    color: AppColors.textPrimary,
+  );
+
   /// Título de sección/tarjeta principal de una pantalla.
   static const TextStyle sectionTitle = TextStyle(
     fontWeight: FontWeight.w700,

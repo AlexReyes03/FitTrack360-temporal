@@ -345,7 +345,7 @@ class TrackerViewModel extends ChangeNotifier {
   }
 
   Future<void> requestGpsLocation() async {
-    gpsStatusLabel = 'Obteniendo ubicacion aproximada...';
+    gpsStatusLabel = 'Obteniendo ubicacion aproximada…';
     _notify();
     final fix = await _locationProvider.getApproximateLocation();
     if (fix == null) {

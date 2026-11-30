@@ -33,6 +33,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   bool _ownsViewModel = false;
   bool _didTriggerInitialLoad = false;
   bool _showingMutationError = false;
+  bool _showingConfirmation = false;
   final Set<String> _pendingDismissIds = <String>{};
 
   @override
@@ -90,42 +91,144 @@ class _NotificationsPageState extends State<NotificationsPage> {
     final viewModel = _viewModel;
     if (viewModel == null || !mounted) return;
     final error = viewModel.mutationError;
-    if (error == null || _showingMutationError) return;
-    _showingMutationError = true;
-    scheduleMicrotask(() {
-      if (!mounted) return;
-      viewModel.clearMutationError();
-      _showingMutationError = false;
-      final messenger = ScaffoldMessenger.maybeOf(context);
-      if (messenger == null) return;
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              error,
-              style: const TextStyle(color: AppColors.textPrimary),
-            ),
-            backgroundColor: AppColors.bgMid,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-    });
+    if (error != null && !_showingMutationError) {
+      _showingMutationError = true;
+      scheduleMicrotask(() {
+        if (!mounted) return;
+        viewModel.clearMutationError();
+        _showingMutationError = false;
+        _showSnackBar(error);
+      });
+    }
+    final confirmation = viewModel.confirmationMessage;
+    if (confirmation != null && !_showingConfirmation) {
+      _showingConfirmation = true;
+      scheduleMicrotask(() {
+        if (!mounted) return;
+        viewModel.clearConfirmationMessage();
+        _showingConfirmation = false;
+        _showSnackBar(confirmation);
+      });
+    }
   }
 
-  /// Permite desmontar el [Dismissible] en el frame actual aunque el API falle
-  /// de inmediato y restaure la notificación en el mismo microtask.
+  void _showSnackBar(String message) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            message,
+            style: const TextStyle(color: AppColors.textPrimary),
+          ),
+          backgroundColor: AppColors.bgMid,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  void _showUndoSnackBar(NotificationsViewModel viewModel, String id) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) {
+      unawaited(viewModel.confirmRemove(id));
+      return;
+    }
+    messenger.hideCurrentSnackBar();
+    final controller = messenger.showSnackBar(
+      SnackBar(
+        content: const Text(
+          notificationDeletedMessage,
+          style: TextStyle(color: AppColors.textPrimary),
+        ),
+        backgroundColor: AppColors.bgMid,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 4),
+        persist: false,
+        action: SnackBarAction(
+          label: 'Deshacer',
+          textColor: AppColors.textPrimary,
+          onPressed: () => viewModel.undoRemove(id),
+        ),
+      ),
+    );
+    // Se usa el ViewModel capturado: si la pantalla ya se cerró, el aviso
+    // sigue en el ScaffoldMessenger raíz y el borrado debe completarse.
+    unawaited(
+      controller.closed.then((reason) {
+        if (reason != SnackBarClosedReason.action) {
+          unawaited(viewModel.confirmRemove(id));
+        }
+      }),
+    );
+  }
+
+  /// Tocar la tarjeta solo marca como leída y abre su destino, si lo tiene.
+  Future<void> _openNotification(String id) async {
+    final viewModel = _viewModel;
+    if (viewModel == null) return;
+    final route = await viewModel.openNotification(id);
+    if (!mounted || route == null || !route.startsWith('/')) return;
+    context.push(route);
+  }
+
+  /// UX-07: deslizar oculta la notificación y ofrece «Deshacer». El borrado
+  /// remoto solo ocurre cuando el aviso se cierra sin deshacer (expira, se
+  /// descarta o lo reemplaza otro). [_pendingDismissIds] permite desmontar el
+  /// [Dismissible] en el frame actual aunque la notificación regrese a la
+  /// lista en el mismo microtask.
   void _onDismissNotification(String id) {
     final viewModel = _viewModel;
     if (viewModel == null) return;
     setState(() => _pendingDismissIds.add(id));
-    unawaited(viewModel.deleteNotification(id));
+    if (viewModel.removeWithUndo(id)) _showUndoSnackBar(viewModel, id);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (_pendingDismissIds.remove(id)) {
         setState(() {});
       }
     });
+  }
+
+  /// UX-07: «Eliminar todas» no se puede deshacer; pide confirmación.
+  Future<void> _confirmDeleteAll() async {
+    final viewModel = _viewModel;
+    if (viewModel == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.bgMid,
+        title: const Text(
+          '¿Eliminar todas las notificaciones?',
+          style: TextStyle(color: AppColors.textPrimary),
+        ),
+        content: const Text(
+          'Se borrarán todas tus notificaciones. Esta acción no se puede '
+          'deshacer.',
+          style: TextStyle(color: AppColors.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text(
+              'Cancelar',
+              style: TextStyle(color: AppColors.textPrimary),
+            ),
+          ),
+          TextButton(
+            key: const Key('notifications-delete-all-confirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text(
+              'Eliminar todas',
+              style: TextStyle(color: AppColors.dangerText),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await viewModel.deleteAll();
   }
 
   void _goBack() {
@@ -155,12 +258,16 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _Header(onBack: _goBack),
-                  _FilterControls(viewModel: viewModel),
+                  _FilterControls(
+                    viewModel: viewModel,
+                    onDeleteAll: _confirmDeleteAll,
+                  ),
                   Expanded(
                     child: _NotificationList(
                       viewModel: viewModel,
                       pendingDismissIds: _pendingDismissIds,
                       onDismissNotification: _onDismissNotification,
+                      onOpenNotification: _openNotification,
                     ),
                   ),
                 ],
@@ -221,9 +328,12 @@ class _Header extends StatelessWidget {
 }
 
 class _FilterControls extends StatelessWidget {
-  const _FilterControls({required this.viewModel});
+  const _FilterControls({required this.viewModel, required this.onDeleteAll});
 
   final NotificationsViewModel viewModel;
+
+  /// Pide confirmación antes de llamar a `deleteAll` (UX-07).
+  final VoidCallback onDeleteAll;
 
   @override
   Widget build(BuildContext context) {
@@ -277,7 +387,7 @@ class _FilterControls extends StatelessWidget {
                   icon: Icons.delete_sweep_outlined,
                   label: 'Eliminar todas',
                   destructive: true,
-                  onPressed: viewModel.isEmpty ? null : viewModel.deleteAll,
+                  onPressed: viewModel.isEmpty ? null : onDeleteAll,
                 ),
               ],
             ),
@@ -452,11 +562,13 @@ class _NotificationList extends StatelessWidget {
     required this.viewModel,
     required this.pendingDismissIds,
     required this.onDismissNotification,
+    required this.onOpenNotification,
   });
 
   final NotificationsViewModel viewModel;
   final Set<String> pendingDismissIds;
   final ValueChanged<String> onDismissNotification;
+  final ValueChanged<String> onOpenNotification;
 
   @override
   Widget build(BuildContext context) {
@@ -491,11 +603,20 @@ class _NotificationList extends StatelessWidget {
 
     final notifications = viewModel.filteredNotifications;
     if (notifications.isEmpty) {
+      // Solo el filtro por estado de lectura está expuesto en la UI, así que
+      // el copy habla de ese estado y la acción regresa a «Todas».
+      final unreadFilter =
+          viewModel.readFilter == NotificationsReadFilter.unread;
       return _EmptyState(
-        icon: Icons.filter_list_off_rounded,
-        title: 'Sin resultados con este filtro',
-        message: 'Prueba con otro estado de lectura o limpia los filtros.',
-        actionLabel: 'Limpiar filtros',
+        icon: unreadFilter
+            ? Icons.done_all_rounded
+            : Icons.mark_email_read_outlined,
+        title: unreadFilter ? 'Estás al día' : 'Sin notificaciones leídas',
+        message: unreadFilter
+            ? 'No tienes notificaciones sin leer.'
+            : 'Las notificaciones que abras aparecerán aquí.',
+        actionLabel: 'Ver todas',
+        actionIcon: Icons.list_rounded,
         onAction: viewModel.clearFilters,
       );
     }
@@ -557,6 +678,7 @@ class _NotificationList extends StatelessWidget {
           onDismissed: (_) => onDismissNotification(notification.id),
           child: _NotificationCard(
             notification: notification,
+            onOpen: () => onOpenNotification(notification.id),
             onToggleRead: () => viewModel.toggleRead(notification.id),
           ),
         );
@@ -568,10 +690,16 @@ class _NotificationList extends StatelessWidget {
 class _NotificationCard extends StatelessWidget {
   const _NotificationCard({
     required this.notification,
+    required this.onOpen,
     required this.onToggleRead,
   });
 
   final AppNotification notification;
+
+  /// Tocar la tarjeta: marca como leída y navega si hay destino.
+  final VoidCallback onOpen;
+
+  /// Botón de icono: único control que alterna leída/no leída.
   final VoidCallback onToggleRead;
 
   @override
@@ -608,7 +736,7 @@ class _NotificationCard extends StatelessWidget {
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(
-              onTap: onToggleRead,
+              onTap: onOpen,
               borderRadius: BorderRadius.circular(AppRadii.card),
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -781,6 +909,7 @@ class _EmptyState extends StatelessWidget {
     required this.title,
     required this.message,
     this.actionLabel,
+    this.actionIcon = Icons.refresh_rounded,
     this.onAction,
   });
 
@@ -788,6 +917,7 @@ class _EmptyState extends StatelessWidget {
   final String title;
   final String message;
   final String? actionLabel;
+  final IconData actionIcon;
   final VoidCallback? onAction;
 
   @override
@@ -832,7 +962,7 @@ class _EmptyState extends StatelessWidget {
               if (actionLabel != null && onAction != null) ...[
                 const SizedBox(height: 16),
                 _ActionPillButton(
-                  icon: Icons.refresh_rounded,
+                  icon: actionIcon,
                   label: actionLabel!,
                   onPressed: onAction,
                 ),

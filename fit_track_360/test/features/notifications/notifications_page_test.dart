@@ -6,6 +6,7 @@ import 'package:fit_track_360/features/notifications/presentation/notifications_
 import 'package:fit_track_360/features/notifications/presentation/notifications_view_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 List<AppNotification> _seed() {
   final now = DateTime.now();
@@ -83,7 +84,7 @@ void main() {
     },
   );
 
-  testWidgets('alterna isRead al tocar la notificación y marca todas leídas', (
+  testWidgets('tocar marca como leída; el icono alterna; marca todas leídas', (
     tester,
   ) async {
     final viewModel = await _pumpPage(tester);
@@ -123,6 +124,93 @@ void main() {
     );
   });
 
+  testWidgets('tocar una notificación leída no la marca como no leída', (
+    tester,
+  ) async {
+    final viewModel = await _pumpPage(tester);
+    expect(viewModel.unreadCount, 2);
+
+    await tester.tap(find.text('Recordatorio de entrenamiento'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const Key('notification-unread-dot-n-reminder')),
+      findsNothing,
+    );
+    expect(
+      viewModel.notifications.firstWhere((n) => n.id == 'n-reminder').isRead,
+      isTrue,
+    );
+    expect(viewModel.unreadCount, 2);
+  });
+
+  testWidgets('tocar una notificación con destino navega a su ruta', (
+    tester,
+  ) async {
+    final viewModel = NotificationsViewModel(
+      initialNotifications: [
+        AppNotification(
+          id: 'n-route',
+          title: 'Revisa tu progreso',
+          message: 'Ya tienes métricas de la semana.',
+          type: AppNotificationType.reminder,
+          createdAt: DateTime.now(),
+          targetRoute: '/destino',
+        ),
+      ],
+    );
+    addTearDown(viewModel.dispose);
+    final router = GoRouter(
+      initialLocation: '/notificaciones',
+      routes: [
+        GoRoute(
+          path: '/notificaciones',
+          builder: (_, _) => NotificationsPage(viewModel: viewModel),
+        ),
+        GoRoute(
+          path: '/destino',
+          builder: (_, _) => const Scaffold(body: Text('Pantalla destino')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Revisa tu progreso'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pantalla destino'), findsOneWidget);
+    expect(viewModel.unreadCount, 0);
+  });
+
+  testWidgets('muestra confirmación al marcar todas como leídas', (
+    tester,
+  ) async {
+    await _pumpPage(tester);
+
+    await tester.tap(find.text('Marcar todas como leídas'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.text(notificationsMarkedAllReadMessage), findsOneWidget);
+  });
+
+  testWidgets('el estado vacío de Leídas usa copy coherente con el filtro', (
+    tester,
+  ) async {
+    final seed = _seed().where((n) => !n.isRead).toList();
+    await _pumpPage(tester, seed: seed);
+
+    await tester.tap(find.text('Leídas'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sin notificaciones leídas'), findsOneWidget);
+    expect(find.textContaining('filtros'), findsNothing);
+    expect(find.text('Ver todas'), findsOneWidget);
+  });
+
   testWidgets('elimina una notificación con gesto Dismissible', (tester) async {
     final viewModel = await _pumpPage(tester);
 
@@ -151,10 +239,13 @@ void main() {
     await tester.tap(find.text('No leídas'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sin resultados con este filtro'), findsOneWidget);
+    expect(find.text('Estás al día'), findsOneWidget);
+    expect(find.text('No tienes notificaciones sin leer.'), findsOneWidget);
     expect(find.text('Sin notificaciones'), findsNothing);
+    // La UI solo expone el filtro por estado: el copy no menciona otros.
+    expect(find.textContaining('filtros'), findsNothing);
 
-    await tester.tap(find.text('Limpiar filtros'));
+    await tester.tap(find.text('Ver todas'));
     await tester.pumpAndSettle();
 
     expect(find.text('Nuevo inicio de sesión'), findsOneWidget);
@@ -168,10 +259,34 @@ void main() {
 
     await tester.tap(find.byKey(const Key('notifications-delete-all')));
     await tester.pumpAndSettle();
+    // UX-07: confirma en el diálogo antes de borrar.
+    await tester.tap(find.byKey(const Key('notifications-delete-all-confirm')));
+    await tester.pumpAndSettle();
 
     expect(viewModel.isEmpty, isTrue);
     expect(find.text('Sin notificaciones'), findsOneWidget);
     expect(find.text('Sin resultados con este filtro'), findsNothing);
+  });
+
+  testWidgets('«Eliminar todas» no borra nada sin confirmar (UX-07)', (
+    tester,
+  ) async {
+    final viewModel = await _pumpPage(tester);
+    final before = viewModel.notifications.length;
+    expect(before, greaterThan(0));
+
+    await tester.tap(find.byKey(const Key('notifications-delete-all')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('¿Eliminar todas las notificaciones?'), findsOneWidget);
+    expect(viewModel.notifications, hasLength(before));
+
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('¿Eliminar todas las notificaciones?'), findsNothing);
+    expect(viewModel.notifications, hasLength(before));
+    expect(find.text('Sin notificaciones'), findsNothing);
   });
 
   testWidgets('no desborda en ancho móvil de 360dp', (tester) async {
@@ -247,7 +362,7 @@ void main() {
     );
 
     testWidgets(
-      'fallo en toggleRead revierte el estado de la tarjeta y muestra SnackBar',
+      'fallo al marcar como leída revierte el estado de la tarjeta y muestra SnackBar',
       (tester) async {
         final repository = _FakeNotificationsRepository(seed: _seed())
           ..updateError = Exception('sin red');
@@ -297,6 +412,9 @@ void main() {
           const Offset(-500, 0),
         );
         await tester.pumpAndSettle();
+        // El borrado remoto se ejecuta al cerrarse el aviso de «Deshacer».
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
         expect(find.text('Nuevo inicio de sesión'), findsOneWidget);
@@ -310,6 +428,92 @@ void main() {
         expect(viewModel.mutationError, isNull);
       },
     );
+
+    testWidgets(
+      'deslizar muestra «Deshacer» y lo restaura sin borrar en el API',
+      (tester) async {
+        final repository = _FakeNotificationsRepository(seed: _seed());
+        final viewModel = NotificationsViewModel(repository: repository);
+        addTearDown(viewModel.dispose);
+        await tester.pumpWidget(
+          MaterialApp(home: NotificationsPage(viewModel: viewModel)),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.drag(
+          find.byKey(const ValueKey('n-login')),
+          const Offset(-500, 0),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Nuevo inicio de sesión'), findsNothing);
+        expect(find.text(notificationDeletedMessage), findsOneWidget);
+        expect(find.widgetWithText(SnackBarAction, 'Deshacer'), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(SnackBarAction, 'Deshacer'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Nuevo inicio de sesión'), findsOneWidget);
+        expect(viewModel.notifications.map((n) => n.id), [
+          'n-login',
+          'n-password',
+          'n-reminder',
+        ]);
+        expect(repository.deleteCalls, isEmpty);
+      },
+    );
+
+    testWidgets('si no se deshace, borra en el API al cerrarse el aviso', (
+      tester,
+    ) async {
+      final repository = _FakeNotificationsRepository(seed: _seed());
+      final viewModel = NotificationsViewModel(repository: repository);
+      addTearDown(viewModel.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: NotificationsPage(viewModel: viewModel)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.drag(
+        find.byKey(const ValueKey('n-login')),
+        const Offset(-500, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(repository.deleteCalls, isEmpty);
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      expect(find.text(notificationDeletedMessage), findsNothing);
+      expect(repository.deleteCalls, ['n-login']);
+      expect(find.text('Nuevo inicio de sesión'), findsNothing);
+    });
+
+    testWidgets('borrar otra notificación confirma el borrado anterior', (
+      tester,
+    ) async {
+      final repository = _FakeNotificationsRepository(seed: _seed());
+      final viewModel = NotificationsViewModel(repository: repository);
+      addTearDown(viewModel.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: NotificationsPage(viewModel: viewModel)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.drag(
+        find.byKey(const ValueKey('n-login')),
+        const Offset(-500, 0),
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(
+        find.byKey(const ValueKey('n-password')),
+        const Offset(-500, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(repository.deleteCalls, ['n-login']);
+      expect(find.text(notificationDeletedMessage), findsOneWidget);
+    });
   });
 }
 
@@ -323,6 +527,7 @@ class _FakeNotificationsRepository implements NotificationsRepository {
   Object? updateError;
   Object? deleteError;
   int fetchCalls = 0;
+  final List<String> deleteCalls = [];
 
   @override
   Future<List<AppNotification>> fetchNotifications({
@@ -361,6 +566,7 @@ class _FakeNotificationsRepository implements NotificationsRepository {
 
   @override
   Future<void> deleteNotification(String id) {
+    deleteCalls.add(id);
     if (deleteError != null) return Future.error(deleteError!);
     _items.removeWhere((item) => item.id == id);
     return Future<void>.value();

@@ -94,7 +94,7 @@ void main() {
       expect(authorization, 'Bearer access');
     });
 
-    test('propaga el mensaje del backend en un 500', () async {
+    test('un 500 se muestra con el mensaje genérico en español', () async {
       final api = apiFor(
         MockClient(
           (request) async =>
@@ -108,7 +108,7 @@ void main() {
           isA<AuthApiException>().having(
             (error) => error.message,
             'message',
-            'Catálogo caído',
+            apiUnavailableMessage,
           ),
         ),
       );

@@ -7,6 +7,7 @@ import 'package:fit_track_360/features/notifications/domain/app_notification.dar
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:fit_track_360/features/auth/data/auth_api.dart';
 
 class _FakeSessionStorage implements SessionStorage {
   _FakeSessionStorage({this.refreshToken});
@@ -266,7 +267,7 @@ void main() {
       throwsA(
         isA<NotificationsApiException>()
             .having((error) => error.statusCode, 'statusCode', 500)
-            .having((error) => error.message, 'message', 'fallo interno'),
+            .having((error) => error.message, 'message', apiUnavailableMessage),
       ),
     );
   });

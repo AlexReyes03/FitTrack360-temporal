@@ -36,9 +36,7 @@ class ProgressMetricsApi implements ProgressMetricsRepository {
     if (response.statusCode != 200) throw _error(response);
     final body = jsonDecode(utf8.decode(response.bodyBytes));
     if (body is! List) {
-      throw const ProgressMetricRequestException(
-        'Respuesta inválida del servidor',
-      );
+      throw const ProgressMetricRequestException(apiGenericErrorMessage);
     }
     return body
         .whereType<Map<String, dynamic>>()
@@ -83,9 +81,7 @@ class ProgressMetricsApi implements ProgressMetricsRepository {
   static Map<String, dynamic> _decodeMap(http.Response response) {
     final body = jsonDecode(utf8.decode(response.bodyBytes));
     if (body is! Map<String, dynamic>) {
-      throw const ProgressMetricRequestException(
-        'Respuesta inválida del servidor',
-      );
+      throw const ProgressMetricRequestException(apiGenericErrorMessage);
     }
     return body;
   }

@@ -27,7 +27,7 @@ List<AppNotification> demoNotifications({DateTime? now}) {
     AppNotification(
       id: 'demo-reminder-1',
       title: 'Recordatorio de entrenamiento',
-      message: 'No olvides registrar tu sesión de hoy para mantener la racha.',
+      message: 'No olvides registrar tu entrenamiento de hoy para mantener la racha.',
       type: AppNotificationType.reminder,
       createdAt: base.subtract(const Duration(hours: 8)),
       isRead: true,

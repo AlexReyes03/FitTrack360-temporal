@@ -4,6 +4,10 @@
 /// Estado visual de cada sección de la pantalla de progreso.
 enum ProgressSectionStatus { loading, data, empty, error }
 
+/// Tono del aviso del check-in: éxito, aviso parcial (p. ej. peso guardado
+/// pero foto fallida) o error. La vista lo pinta distinto.
+enum ProgressFeedbackTone { success, warning, error }
+
 /// Rangos de tiempo disponibles para la vista de progreso biométrico.
 enum ProgressRange {
   d7('7d', 'Últimos 7 días'),
@@ -62,8 +66,12 @@ class ProgressPhotoPreviewSlot {
     required this.dateLabel,
     required this.weightLabel,
     this.caption,
+    this.photoId,
   });
 
+  /// Id de la foto en `/photos` para cargar la miniatura real (si hay
+  /// cargador). Sin él la tarjeta muestra un marcador.
+  final String? photoId;
   final String label;
   final String dateLabel;
   final String weightLabel;

@@ -13,7 +13,6 @@ import 'package:fit_track_360/features/notifications/domain/app_notification.dar
 import 'package:fit_track_360/features/notifications/presentation/notifications_scope.dart';
 import 'package:fit_track_360/features/notifications/presentation/notifications_view_model.dart';
 import 'package:fit_track_360/features/notifications/presentation/push_device_scope.dart';
-import 'package:fit_track_360/features/settings/domain/profile_repository.dart';
 import 'package:fit_track_360/features/settings/domain/user_profile.dart';
 import 'package:fit_track_360/features/settings/presentation/privacy_notice_page.dart';
 import 'package:fit_track_360/features/settings/presentation/profile_page.dart';
@@ -31,11 +30,13 @@ class _Deps {
     FakeReminderService? reminders,
     FakeBiometricService? biometrics,
     FakeExportSharer? sharer,
+    FakePrivacyRepository? privacy,
     FakePushDeviceLifecycle? push,
     bool online = true,
     this.revokeFails = false,
   }) : repository = repository ?? FakeProfileRepository(),
        sharer = sharer ?? FakeExportSharer(),
+       privacy = privacy ?? FakePrivacyRepository(),
        reminders = reminders ?? FakeReminderService(),
        biometrics = biometrics ?? FakeBiometricService(),
        push = push ?? FakePushDeviceLifecycle(),
@@ -45,9 +46,11 @@ class _Deps {
   final FakeReminderService reminders;
   final FakeBiometricService biometrics;
   final FakeExportSharer sharer;
+  final FakePrivacyRepository privacy;
   final FakePushDeviceLifecycle push;
   final FakeConnectivityService connectivity;
   final storage = FakeSessionStorage();
+  final revokedTokens = <String>[];
   final bool revokeFails;
 }
 
@@ -65,12 +68,14 @@ Future<void> _pump(WidgetTester tester, _Deps deps) async {
           reminderService: deps.reminders,
           biometricService: deps.biometrics,
           exportSharer: deps.sharer,
+          privacyRepository: deps.privacy,
           connectivityService: deps.connectivity,
           pushDeviceService: deps.push,
           logoutService: LogoutService(
             storage: deps.storage,
             pushDeviceService: deps.push,
             revoke: ({required idToken}) async {
+              deps.revokedTokens.add(idToken);
               if (deps.revokeFails) throw Exception('sin red');
             },
           ),
@@ -387,12 +392,195 @@ void main() {
       expect(find.text(exportShareFailedMessage), findsOneWidget);
     });
 
-    testWidgets('aviso de privacidad abre el texto del aviso', (tester) async {
-      await _pump(tester, _Deps());
+    testWidgets('exportación con sesión expirada pide iniciar sesión', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      deps.repository.exportError = const SessionExpiredException();
+      await _pump(tester, deps);
+      await tester.tap(find.text('Exportar mis datos'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sesión expirada'), findsOneWidget);
+      expect(find.text(exportUnavailableMessage), findsNothing);
+      expect(deps.sharer.shared, isEmpty);
+
+      await tester.tap(find.text('Iniciar sesión'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('login'), findsOneWidget);
+    });
+
+    testWidgets('aviso de privacidad abre la versión vigente del API', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      await _pump(tester, deps);
       await tester.tap(find.text('Aviso de privacidad'));
       await tester.pumpAndSettle();
-      expect(find.text('Datos de la cuenta'), findsOneWidget);
+      expect(find.text('Versión 2 · 16 de noviembre de 2026'), findsOneWidget);
+      expect(find.text('Cuenta'), findsOneWidget);
       expect(find.textContaining('[NOMBRE'), findsNothing);
+      expect(deps.privacy.noticeCalls, 1);
+    });
+
+    testWidgets('eliminar cuenta: cancelar no llama al API', (tester) async {
+      final deps = _Deps();
+      await _pump(tester, deps);
+      await tester.tap(find.text('Eliminar mi cuenta'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Esta acción no se puede deshacer'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+
+      expect(deps.repository.deleteCalls, 0);
+      expect(deps.storage.accessToken, 'access');
+      expect(find.byKey(const Key('profile-name')), findsOneWidget);
+      expect(find.text('Cuenta eliminada'), findsNothing);
+    });
+
+    testWidgets(
+      'eliminar cuenta confirmada: limpia la sesión antes del diálogo',
+      (tester) async {
+        final deps = _Deps();
+        await _pump(tester, deps);
+        await tester.tap(find.text('Eliminar mi cuenta'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Eliminar'));
+        await tester.pumpAndSettle();
+
+        expect(deps.repository.deleteCalls, 1);
+        expect(find.text('Cuenta eliminada'), findsOneWidget);
+        expect(
+          find.textContaining('El servidor confirmó la eliminación'),
+          findsOneWidget,
+        );
+
+        // El 204 ya limpió los tokens aunque el diálogo siga abierto, sin
+        // intentar revocar una sesión que el servidor ya eliminó.
+        expect(deps.storage.accessToken, isNull);
+        expect(deps.storage.refreshToken, isNull);
+        expect(deps.revokedTokens, isEmpty);
+        expect(deps.push.revokeCalls, 0);
+
+        await tester.tap(find.text('Entendido'));
+        await tester.pumpAndSettle();
+
+        expect(deps.storage.accessToken, isNull);
+        expect(find.text('login'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'eliminar cuenta: la limpieza no depende de cerrar el diálogo',
+      (tester) async {
+        final deps = _Deps();
+        await _pump(tester, deps);
+        await tester.tap(find.text('Eliminar mi cuenta'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Eliminar'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Cuenta eliminada'), findsOneWidget);
+        expect(deps.storage.accessToken, isNull);
+
+        // Desmontar la vista con el diálogo abierto no restaura la sesión.
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+
+        expect(deps.storage.accessToken, isNull);
+        expect(deps.storage.refreshToken, isNull);
+      },
+    );
+
+    testWidgets('eliminar cuenta: la limpieza sigue si la vista se desmonta', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      final gate = Completer<void>();
+      deps.repository.deleteGate = gate.future;
+      await _pump(tester, deps);
+      await tester.tap(find.text('Eliminar mi cuenta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Eliminar'));
+      await tester.pump();
+
+      // La vista desaparece mientras el DELETE sigue en curso.
+      await tester.pumpWidget(const SizedBox());
+      expect(deps.storage.accessToken, 'access');
+
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(deps.storage.accessToken, isNull);
+      expect(deps.storage.refreshToken, isNull);
+    });
+
+    testWidgets('eliminar cuenta con error HTTP no informa éxito', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      deps.repository.deleteError = Exception('500');
+      await _pump(tester, deps);
+      await tester.tap(find.text('Eliminar mi cuenta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Eliminar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(deleteAccountFailedMessage), findsOneWidget);
+      expect(find.text('Cuenta eliminada'), findsNothing);
+      expect(deps.storage.accessToken, 'access');
+      expect(find.byKey(const Key('profile-name')), findsOneWidget);
+      expect(find.text('login'), findsNothing);
+    });
+
+    testWidgets('eliminar cuenta con sesión expirada ofrece iniciar sesión', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      deps.repository.deleteError = const SessionExpiredException();
+      await _pump(tester, deps);
+      await tester.tap(find.text('Eliminar mi cuenta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Eliminar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cuenta eliminada'), findsNothing);
+      expect(find.text('Sesión expirada'), findsOneWidget);
+      expect(deps.storage.accessToken, 'access');
+      expect(find.text('login'), findsNothing);
+
+      await tester.tap(find.text('Iniciar sesión'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('login'), findsOneWidget);
+    });
+
+    testWidgets('eliminar cuenta muestra progreso y evita duplicados', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      final gate = Completer<void>();
+      deps.repository.deleteGate = gate.future;
+      await _pump(tester, deps);
+      await tester.tap(find.text('Eliminar mi cuenta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Eliminar'));
+      await tester.pump();
+
+      expect(find.text('Eliminando cuenta...'), findsOneWidget);
+      await tester.tap(find.text('Eliminando cuenta...'));
+      await tester.pump();
+      expect(deps.repository.deleteCalls, 1);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(deps.repository.deleteCalls, 1);
+      expect(find.text('Cuenta eliminada'), findsOneWidget);
     });
 
     testWidgets('cerrar sesión limpia la sesión aunque el API falle', (
@@ -809,19 +997,6 @@ void main() {
       expect(find.text('login'), findsOneWidget);
       expect(find.text('No pudimos cargar tu perfil.'), findsNothing);
     });
-
-    testWidgets('al exportar con sesión expirada lleva a login', (
-      tester,
-    ) async {
-      final deps = _Deps();
-      deps.repository.exportError = const SessionExpiredException();
-      await _pump(tester, deps);
-
-      await tester.tap(find.text('Exportar mis datos'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('login'), findsOneWidget);
-    });
   });
 
   group('UX-11 estados de carga con el DS', () {
@@ -1001,77 +1176,10 @@ void main() {
     });
   });
 
-  group('UX-11 eliminar cuenta', () {
-    testWidgets('cancelar la confirmación no elimina nada', (tester) async {
-      final deps = _Deps();
-      await _pump(tester, deps);
-
-      await tester.tap(find.text('Eliminar mi cuenta'));
-      await tester.pumpAndSettle();
-      expect(find.text('¿Eliminar tu cuenta?'), findsOneWidget);
-
-      await tester.tap(find.text('Cancelar'));
-      await tester.pumpAndSettle();
-
-      expect(deps.repository.deleteCalls, 0);
-      expect(find.byKey(const Key('profile-name')), findsOneWidget);
-    });
-
-    testWidgets('confirmar elimina la cuenta, limpia la sesión y va a login', (
-      tester,
-    ) async {
-      final deps = _Deps();
-      await _pump(tester, deps);
-
-      await tester.tap(find.text('Eliminar mi cuenta'));
-      await tester.pumpAndSettle();
-      final confirm = find.byKey(const Key('delete-account-confirm'));
-      expect(
-        tester.widget<PrimaryButton>(confirm).variant,
-        PrimaryButtonVariant.destructive,
-      );
-      await tester.tap(confirm);
-      await tester.pumpAndSettle();
-
-      expect(deps.repository.deleteCalls, 1);
-      expect(deps.storage.accessToken, isNull);
-      expect(find.text('login'), findsOneWidget);
-    });
-
-    testWidgets('si falla, muestra el error junto a la acción', (tester) async {
-      final deps = _Deps();
-      deps.repository.deleteError = const AccountDeletionException();
-      await _pump(tester, deps);
-
-      await tester.tap(find.text('Eliminar mi cuenta'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('delete-account-confirm')));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('profile-data-feedback')),
-          matching: find.text(accountDeletionFailedMessage),
-        ),
-        findsOneWidget,
-      );
-      expect(deps.storage.accessToken, 'access');
-    });
-  });
-
   group('UX-11 aviso de privacidad', () {
-    testWidgets('sin jerga técnica y explica cómo eliminar la cuenta', (
+    testWidgets('usa el encabezado de Perfil con «Volver» y sin AppBar', (
       tester,
     ) async {
-      final allText = privacyNoticeSections
-          .map((section) => '${section.$1} ${section.$2}')
-          .join(' ');
-      for (final term in ['API', 'Firebase', 'EXIF', 'metadatos técnicos']) {
-        expect(allText, isNot(contains(term)), reason: term);
-      }
-      expect(allText, contains('Eliminar mi cuenta'));
-      expect(allText, contains('Exportar mis datos'));
-
       await _pump(tester, _Deps());
       await tester.tap(find.text('Aviso de privacidad'));
       await tester.pumpAndSettle();

@@ -35,8 +35,9 @@ const formSavedMessage = 'Cambios guardados.';
 const preferenceSavedMessage = 'Preferencia guardada.';
 const preferenceFailedMessage =
     'No se pudo guardar la preferencia. Intenta de nuevo.';
-const accountDeletionFailedMessage =
-    'No pudimos eliminar tu cuenta. Revisa tu conexión e intenta de nuevo.';
+const deleteAccountFailedMessage =
+    'No se pudo eliminar la cuenta. Intenta de nuevo.';
+const sessionExpiredMessage = 'Tu sesión expiró. Inicia sesión de nuevo.';
 
 /// Tono del aviso: éxito (neutro con palomita), aviso (ámbar) o error (rojo).
 enum ProfileFeedbackKind { success, warning, error }
@@ -95,7 +96,7 @@ class ProfileViewModel extends ChangeNotifier {
   bool savingForm = false;
   bool updatingPreferences = false;
   bool exporting = false;
-  bool deletingAccount = false;
+  bool deleting = false;
 
   /// El API rechazó la sesión: la vista debe volver a `/login`.
   bool sessionExpired = false;
@@ -118,6 +119,7 @@ class ProfileViewModel extends ChangeNotifier {
 
   Future<void> load() async {
     state = const AsyncLoading();
+    sessionExpired = false;
     _notify();
     try {
       final result = await _repository.fetchProfile();
@@ -340,6 +342,7 @@ class ProfileViewModel extends ChangeNotifier {
   Future<String?> exportData({Rect? origin}) async {
     if (exporting) return null;
     exporting = true;
+    sessionExpired = false;
     _setFeedback(data: null);
     _notify();
     try {
@@ -348,6 +351,7 @@ class ProfileViewModel extends ChangeNotifier {
         json = await _repository.exportData();
       } on SessionExpiredException {
         sessionExpired = true;
+        _setFeedback(data: const ProfileFeedback.error(sessionExpiredMessage));
         return null;
       } catch (_) {
         _setFeedback(
@@ -374,41 +378,32 @@ class ProfileViewModel extends ChangeNotifier {
     }
   }
 
-  /// Elimina la cuenta en el API y, si lo logra, limpia lo local (recordatorio,
-  /// token FCM y sesión). Devuelve true si la vista debe ir a `/login`.
+  Future<void> logout({bool revokeRemote = true}) =>
+      _logout.logout(revokeRemote: revokeRemote);
+
+  /// Solo devuelve true cuando el servidor confirma la eliminación.
   Future<bool> deleteAccount() async {
-    if (deletingAccount) return false;
-    deletingAccount = true;
+    if (deleting) return false;
+    sessionExpired = false;
     _setFeedback(data: null);
+    deleting = true;
     _notify();
     try {
       await _repository.deleteAccount();
+      return true;
     } on SessionExpiredException {
       sessionExpired = true;
-      deletingAccount = false;
-      _notify();
+      _setFeedback(data: const ProfileFeedback.error(sessionExpiredMessage));
       return false;
     } catch (_) {
       _setFeedback(
-        data: const ProfileFeedback.error(accountDeletionFailedMessage),
+        data: const ProfileFeedback.error(deleteAccountFailedMessage),
       );
-      deletingAccount = false;
-      _notify();
       return false;
+    } finally {
+      deleting = false;
+      _notify();
     }
-    try {
-      await _reminders.cancel();
-    } catch (_) {
-      // Sin recordatorio programado no hay nada que cancelar.
-    }
-    try {
-      await _logout.logout();
-    } catch (_) {
-      // La cuenta ya no existe: la sesión local se descarta de todos modos.
-    }
-    deletingAccount = false;
-    _notify();
-    return true;
   }
 
   /// Sincroniza el token FCM sin romper la carga del perfil si falla.
@@ -438,8 +433,6 @@ class ProfileViewModel extends ChangeNotifier {
       // El ciclo FCM es best-effort.
     }
   }
-
-  Future<void> logout() => _logout.logout();
 
   static const Object _keep = Object();
 

@@ -26,6 +26,7 @@ import '../../notifications/presentation/push_device_scope.dart';
 import '../data/profile_api_repository.dart';
 import '../data/share_plus_export_sharer.dart';
 import '../domain/export_sharer.dart';
+import '../domain/privacy_repository.dart';
 import '../domain/profile_repository.dart';
 import '../domain/profile_validation.dart';
 import '../domain/user_profile.dart';
@@ -59,6 +60,7 @@ class ProfilePage extends StatefulWidget {
     this.logoutService,
     this.connectivityService,
     this.exportSharer,
+    this.privacyRepository,
     this.pushDeviceService,
   });
 
@@ -68,6 +70,7 @@ class ProfilePage extends StatefulWidget {
   final LogoutService? logoutService;
   final ConnectivityService? connectivityService;
   final ExportSharer? exportSharer;
+  final PrivacyRepository? privacyRepository;
   final PushDeviceLifecycle? pushDeviceService;
 
   @override
@@ -94,6 +97,10 @@ class _ProfilePageState extends State<ProfilePage> {
   UserProfile? _filledFrom;
   bool _loggingOut = false;
   bool _redirectingToLogin = false;
+
+  /// Exportar y eliminar muestran su propio aviso de sesión expirada, así que
+  /// mientras corren no se redirige a /login desde el listener.
+  bool _promptingLogin = false;
 
   /// Ya se confirmó descartar los cambios: el siguiente pop no pregunta.
   bool _leaving = false;
@@ -125,7 +132,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   void _onChange() {
-    if (_vm.sessionExpired) {
+    if (_vm.sessionExpired && !_promptingLogin) {
       _goToLogin();
       return;
     }
@@ -233,33 +240,19 @@ class _ProfilePageState extends State<ProfilePage> {
 
   /// Comparte el archivo; si el plugin falla, muestra el JSON para copiarlo.
   Future<void> _export() async {
+    _promptingLogin = true;
     final json = await _vm.exportData(origin: _exportOrigin());
-    if (json == null || !mounted) return;
+    _promptingLogin = false;
+    if (!mounted) return;
+    if (_vm.sessionExpired) {
+      await _promptLogin();
+      return;
+    }
+    if (json == null) return;
     await showProfileGlassDialog<void>(
       context: context,
       builder: (context) => _ExportFallbackDialog(json: json),
     );
-  }
-
-  /// Confirmación destructiva antes de eliminar la cuenta.
-  Future<void> _confirmDeleteAccount() async {
-    final confirmed = await showProfileGlassDialog<bool>(
-      context: context,
-      builder: (context) => const _ConfirmDialog(
-        title: '¿Eliminar tu cuenta?',
-        message:
-            'Borraremos tu perfil, entrenamientos, rutinas, comidas, medidas '
-            'y fotos. No podrás recuperarlos. Si quieres conservar una copia, '
-            'exporta tus datos antes.',
-        confirmLabel: 'Sí, eliminar mi cuenta',
-        confirmKey: Key('delete-account-confirm'),
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    final deleted = await _vm.deleteAccount();
-    if (!deleted || !mounted) return;
-    NotificationsScope.maybeOf(context)?.clearOnLogout();
-    _goToLogin();
   }
 
   /// Rectángulo global de la fila «Exportar mis datos» (ancla en iPad).
@@ -288,10 +281,116 @@ class _ProfilePageState extends State<ProfilePage> {
     context.go('/login');
   }
 
+  Future<void> _deleteAccount() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.bgMid,
+        title: const Text(
+          'Eliminar mi cuenta',
+          style: TextStyle(color: AppColors.textPrimary),
+        ),
+        content: const Text(
+          'Se solicitará la eliminación de tu cuenta y de los datos asociados. '
+          'Esta acción no se puede deshacer.',
+          style: TextStyle(color: AppColors.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text(
+              'Cancelar',
+              style: TextStyle(color: AppColors.textPrimary),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text(
+              'Eliminar',
+              style: TextStyle(color: AppColors.warningText),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    _promptingLogin = true;
+    final deleted = await _vm.deleteAccount();
+    _promptingLogin = false;
+    if (!deleted) {
+      if (!mounted) return;
+      if (_vm.sessionExpired) await _promptLogin();
+      return;
+    }
+
+    // Con el 204 confirmado, la sesión local se limpia de inmediato: no se
+    // espera a cerrar el diálogo, no depende de que la vista siga montada y
+    // no intenta revocar una cuenta que ya no existe.
+    await _vm.logout(revokeRemote: false);
+    if (!mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.bgMid,
+        title: const Text(
+          'Cuenta eliminada',
+          style: TextStyle(color: AppColors.textPrimary),
+        ),
+        content: const Text(
+          'El servidor confirmó la eliminación de tu cuenta. Se cerrará la '
+          'sesión en este dispositivo.',
+          style: TextStyle(color: AppColors.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text(
+              'Entendido',
+              style: TextStyle(color: AppColors.textPrimary),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    context.go('/login');
+  }
+
+  Future<void> _promptLogin() async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.bgMid,
+        title: const Text(
+          'Sesión expirada',
+          style: TextStyle(color: AppColors.textPrimary),
+        ),
+        content: const Text(
+          'Tu sesión ya no es válida. Inicia sesión de nuevo para continuar.',
+          style: TextStyle(color: AppColors.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text(
+              'Iniciar sesión',
+              style: TextStyle(color: AppColors.textPrimary),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    context.go('/login');
+  }
+
   @override
   Widget build(BuildContext context) {
     final embedded = HomeNavigationShell.isEmbedded(context);
-    final showBack = !embedded || context.canPop();
+    final showBack = !embedded || HomeNavigationShell.canGoBack(context);
     final content = Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 760),
@@ -573,19 +672,22 @@ class _ProfilePageState extends State<ProfilePage> {
                 // TODO(#230): usar la ruta `/aviso-privacidad` cuando exista.
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => const PrivacyNoticePage(),
+                    builder: (_) => PrivacyNoticePage(
+                      userId: profile.id,
+                      repository: widget.privacyRepository,
+                    ),
                   ),
                 ),
               ),
               ProfileActionRow(
                 key: const Key('delete-account-row'),
-                label: _vm.deletingAccount
-                    ? 'Eliminando…'
+                label: _vm.deleting
+                    ? 'Eliminando cuenta...'
                     : 'Eliminar mi cuenta',
                 icon: Icons.delete_outline_rounded,
                 destructive: true,
-                busy: _vm.deletingAccount,
-                onTap: _confirmDeleteAccount,
+                busy: _vm.deleting,
+                onTap: _vm.deleting ? null : _deleteAccount,
               ),
               if (dataFeedback != null)
                 ProfileFeedbackBanner(

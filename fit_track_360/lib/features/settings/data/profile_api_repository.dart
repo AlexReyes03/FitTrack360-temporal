@@ -50,15 +50,9 @@ class ProfileApiRepository implements ProfileRepository {
 
   @override
   Future<void> deleteAccount() async {
-    try {
-      final response = await _client.delete(_mePath);
-      if (response.statusCode != 204 && response.statusCode != 200) {
-        throw const AccountDeletionException();
-      }
-    } on SessionExpiredException {
-      rethrow;
-    } catch (_) {
-      throw const AccountDeletionException();
+    final response = await _client.delete(_mePath);
+    if (response.statusCode != 204) {
+      throw AuthApiException(apiErrorMessage(response));
     }
   }
 

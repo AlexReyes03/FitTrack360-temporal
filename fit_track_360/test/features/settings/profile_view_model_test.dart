@@ -5,7 +5,6 @@ import 'package:fit_track_360/core/network/api_client.dart';
 import 'package:fit_track_360/core/notifications/reminder_service.dart';
 import 'package:fit_track_360/features/auth/data/logout_service.dart';
 import 'package:fit_track_360/features/settings/domain/export_sharer.dart';
-import 'package:fit_track_360/features/settings/domain/profile_repository.dart';
 import 'package:fit_track_360/features/settings/domain/profile_validation.dart';
 import 'package:fit_track_360/features/settings/domain/user_profile.dart';
 import 'package:fit_track_360/features/settings/presentation/profile_view_model.dart';
@@ -101,6 +100,66 @@ void main() {
       expect(await vm.exportData(), isNull);
       expect(sharer.shared, isEmpty);
       expect(vm.message, exportUnavailableMessage);
+      expect(vm.sessionExpired, isFalse);
+    });
+
+    test('sesión expirada no se degrada como exportación ausente', () async {
+      final repo = FakeProfileRepository()
+        ..exportError = const SessionExpiredException();
+      final vm = _vm(repo, FakeExportSharer());
+
+      expect(await vm.exportData(), isNull);
+      expect(vm.sessionExpired, isTrue);
+      expect(vm.message, sessionExpiredMessage);
+    });
+  });
+
+  group('eliminación de cuenta', () {
+    test('confirma solo cuando el repositorio responde', () async {
+      final repo = FakeProfileRepository();
+      final vm = _vm(repo, FakeExportSharer());
+
+      expect(await vm.deleteAccount(), isTrue);
+      expect(repo.deleteCalls, 1);
+      expect(vm.message, isNull);
+      expect(vm.deleting, isFalse);
+    });
+
+    test('un error de red no confirma la eliminación', () async {
+      final repo = FakeProfileRepository()..deleteError = Exception('500');
+      final vm = _vm(repo, FakeExportSharer());
+
+      expect(await vm.deleteAccount(), isFalse);
+      expect(vm.message, deleteAccountFailedMessage);
+      expect(vm.sessionExpired, isFalse);
+    });
+
+    test(
+      'la sesión expirada se informa para volver a iniciar sesión',
+      () async {
+        final repo = FakeProfileRepository()
+          ..deleteError = const SessionExpiredException();
+        final vm = _vm(repo, FakeExportSharer());
+
+        expect(await vm.deleteAccount(), isFalse);
+        expect(vm.message, sessionExpiredMessage);
+        expect(vm.sessionExpired, isTrue);
+      },
+    );
+
+    test('ignora una segunda solicitud mientras la primera sigue', () async {
+      final gate = Completer<void>();
+      final repo = FakeProfileRepository()..deleteGate = gate.future;
+      final vm = _vm(repo, FakeExportSharer());
+
+      final first = vm.deleteAccount();
+      expect(vm.deleting, isTrue);
+      expect(await vm.deleteAccount(), isFalse);
+      expect(repo.deleteCalls, 1);
+
+      gate.complete();
+      expect(await first, isTrue);
+      expect(vm.deleting, isFalse);
     });
   });
 
@@ -492,72 +551,6 @@ void main() {
 
       expect(vm.dataFeedback?.text, exportUnavailableMessage);
       expect(vm.dataFeedback?.kind, ProfileFeedbackKind.error);
-    });
-  });
-
-  group('eliminar cuenta (UX-11)', () {
-    test(
-      'elimina en el API, cancela el recordatorio y limpia la sesión',
-      () async {
-        final repo = FakeProfileRepository();
-        final storage = FakeSessionStorage();
-        final reminders = FakeReminderService();
-        final vm = _vm(
-          repo,
-          FakeExportSharer(),
-          storage: storage,
-          reminders: reminders,
-        );
-        await vm.load();
-
-        expect(await vm.deleteAccount(), isTrue);
-
-        expect(repo.deleteCalls, 1);
-        expect(reminders.cancelled, 1);
-        expect(storage.accessToken, isNull);
-        expect(vm.deletingAccount, isFalse);
-      },
-    );
-
-    test('si el API falla conserva la sesión y muestra el error', () async {
-      final repo = FakeProfileRepository()
-        ..deleteError = const AccountDeletionException();
-      final storage = FakeSessionStorage();
-      final vm = _vm(repo, FakeExportSharer(), storage: storage);
-      await vm.load();
-
-      expect(await vm.deleteAccount(), isFalse);
-
-      expect(storage.accessToken, 'access');
-      expect(vm.dataFeedback?.text, accountDeletionFailedMessage);
-      expect(vm.dataFeedback?.kind, ProfileFeedbackKind.error);
-      expect(vm.deletingAccount, isFalse);
-    });
-
-    test('con sesión expirada marca sessionExpired', () async {
-      final repo = FakeProfileRepository()
-        ..deleteError = const SessionExpiredException();
-      final vm = _vm(repo, FakeExportSharer());
-      await vm.load();
-
-      expect(await vm.deleteAccount(), isFalse);
-
-      expect(vm.sessionExpired, isTrue);
-    });
-
-    test('no envía dos eliminaciones a la vez', () async {
-      final repo = FakeProfileRepository()..deleteGate = Completer<void>();
-      final vm = _vm(repo, FakeExportSharer());
-      await vm.load();
-
-      final first = vm.deleteAccount();
-      await pumpEventQueue();
-      expect(vm.deletingAccount, isTrue);
-      expect(await vm.deleteAccount(), isFalse);
-      repo.deleteGate!.complete();
-      await first;
-
-      expect(repo.deleteCalls, 1);
     });
   });
 }

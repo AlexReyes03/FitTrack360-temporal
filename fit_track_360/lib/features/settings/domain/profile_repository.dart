@@ -8,14 +8,6 @@ class ExportUnavailableException implements Exception {
   String toString() => 'Exportación no disponible';
 }
 
-/// La eliminación de la cuenta (`DELETE /api/v1/users/me`) falló.
-class AccountDeletionException implements Exception {
-  const AccountDeletionException();
-
-  @override
-  String toString() => 'No se pudo eliminar la cuenta';
-}
-
 /// Acceso al perfil del usuario autenticado.
 abstract class ProfileRepository {
   /// Devuelve null si el API no tiene perfil que mostrar. El resumen
@@ -28,7 +20,6 @@ abstract class ProfileRepository {
   /// `SessionExpiredException`.
   Future<String> exportData();
 
-  /// Elimina la cuenta y todos sus registros. Lanza
-  /// [AccountDeletionException] o `SessionExpiredException`.
+  /// Elimina la cuenta del usuario autenticado.
   Future<void> deleteAccount();
 }

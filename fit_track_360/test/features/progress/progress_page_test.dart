@@ -2,8 +2,12 @@ import 'dart:io';
 
 import 'package:fit_track_360/features/progress/presentation/progress_page.dart';
 import 'package:fit_track_360/features/progress/presentation/state/progress_view_state.dart';
+import 'package:fit_track_360/features/progress/presentation/widgets/progress_photo_comparison_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_progress_photo_loader.dart';
+import 'support/progress_test_data.dart';
 
 void main() {
   Widget wrap(Widget child) {
@@ -481,6 +485,89 @@ void main() {
       expect(first.left, closeTo(plot.left, 0.5));
       expect(last.right, closeTo(plot.right, 0.5));
       expect(middle.center.dx, closeTo(plot.left + plot.width * 3 / 5, 0.5));
+    });
+  });
+
+  group('comparación de fotos', () {
+    const initial = ProgressPhotoPreviewSlot(
+      photoId: 'ph-1',
+      label: 'Inicial',
+      dateLabel: '15 nov 2026',
+      weightLabel: '75.0 kg',
+      caption: 'Sesión actual',
+    );
+    const current = ProgressPhotoPreviewSlot(
+      photoId: 'ph-2',
+      label: 'Actual',
+      dateLabel: '22 nov 2026',
+      weightLabel: '74.2 kg',
+      caption: 'Sesión actual',
+    );
+
+    Future<void> pumpCard(
+      WidgetTester tester,
+      FakeProgressPhotoLoader loader,
+    ) async {
+      await tester.pumpWidget(
+        wrap(
+          ProgressPage(
+            initialPhotoSlot: initial,
+            currentPhotoSlot: current,
+            photoLoader: loader,
+          ),
+        ),
+      );
+      await tester.scrollUntilVisible(
+        find.byType(ProgressPhotoComparisonCard),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('muestra las miniaturas reales en lugar de un ícono', (
+      tester,
+    ) async {
+      final loader = FakeProgressPhotoLoader(
+        bytes: {'ph-1': transparentImage, 'ph-2': transparentImage},
+      );
+      await pumpCard(tester, loader);
+
+      final card = find.byType(ProgressPhotoComparisonCard);
+      expect(
+        find.descendant(of: card, matching: find.byType(Image)),
+        findsNWidgets(2),
+      );
+      expect(
+        find.descendant(
+          of: card,
+          matching: find.byIcon(Icons.person_outline_rounded),
+        ),
+        findsNothing,
+      );
+      expect(loader.calls, {'ph-1': 1, 'ph-2': 1});
+    });
+
+    testWidgets('si la miniatura no carga muestra un aviso discreto', (
+      tester,
+    ) async {
+      await pumpCard(
+        tester,
+        FakeProgressPhotoLoader(bytes: {'ph-1': transparentImage}),
+      );
+
+      final card = find.byType(ProgressPhotoComparisonCard);
+      expect(
+        find.descendant(of: card, matching: find.byType(Image)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: card,
+          matching: find.byIcon(Icons.broken_image_outlined),
+        ),
+        findsOneWidget,
+      );
     });
   });
 }

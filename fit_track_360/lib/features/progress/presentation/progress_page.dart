@@ -7,6 +7,7 @@ import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_spacing.dart';
 import '../../../design_system/tokens/app_typography.dart';
 import '../../home/presentation/widgets/home_navigation_shell.dart';
+import '../data/progress_photos_api.dart';
 import 'state/progress_view_state.dart';
 import 'widgets/progress_checkin_card.dart';
 import 'widgets/progress_history_card.dart';
@@ -47,6 +48,7 @@ class ProgressPage extends StatefulWidget {
     this.onRetryChart,
     this.onRetryHistory,
     this.onRetryComparison,
+    this.photoLoader,
   });
 
   final ProgressRange initialRange;
@@ -80,6 +82,9 @@ class ProgressPage extends StatefulWidget {
   final VoidCallback? onRetryChart;
   final VoidCallback? onRetryHistory;
   final VoidCallback? onRetryComparison;
+
+  /// Carga las miniaturas de la comparación; sin él se muestra un marcador.
+  final ProgressPhotoLoader? photoLoader;
 
   @override
   State<ProgressPage> createState() => _ProgressPageState();
@@ -275,6 +280,7 @@ class _ProgressPageState extends State<ProgressPage> {
               onCompareFullScreen: widget.onComparePhotos,
               onAddPhoto: widget.onAddPhoto,
               onRetry: widget.onRetryComparison,
+              photoLoader: widget.photoLoader,
             ),
             const SizedBox(height: AppSpacing.md),
             Padding(

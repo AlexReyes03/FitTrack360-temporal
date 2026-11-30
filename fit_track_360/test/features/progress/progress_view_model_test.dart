@@ -638,6 +638,9 @@ void main() {
       store.add(meta('ext-2', 2));
       expect(vm.sessionComparison!.current!.id, 'ext-2');
       expect(vm.currentPhotoSlot, isNotNull);
+      // La tarjeta necesita el id para cargar la miniatura real.
+      expect(vm.initialPhotoSlot!.photoId, 'ext-1');
+      expect(vm.currentPhotoSlot!.photoId, 'ext-2');
 
       vm.dispose();
       // Tras dispose el VM ya no escucha el store.

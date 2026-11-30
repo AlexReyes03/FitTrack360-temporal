@@ -448,6 +448,7 @@ class ProgressViewModel extends ChangeNotifier {
     final first = sorted.first;
     final last = sorted.last;
     initialPhotoSlot = ProgressPhotoPreviewSlot(
+      photoId: first.id,
       label: 'Inicial',
       dateLabel: _formatDay(first.createdAt),
       weightLabel: _photoWeightsById[first.id] ?? 'Sin métrica',
@@ -456,6 +457,7 @@ class ProgressViewModel extends ChangeNotifier {
     currentPhotoSlot = sorted.length == 1
         ? null
         : ProgressPhotoPreviewSlot(
+            photoId: last.id,
             label: 'Actual',
             dateLabel: _formatDay(last.createdAt),
             weightLabel: _photoWeightsById[last.id] ?? 'Sin métrica',

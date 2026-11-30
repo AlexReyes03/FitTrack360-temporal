@@ -33,6 +33,7 @@ class ProgressShellPage extends StatefulWidget {
     this.pickCheckInPhoto,
     this.requestCameraPermission,
     this.photoSession,
+    this.photoLoader,
   });
 
   final ProgressViewModel? viewModel;
@@ -44,6 +45,10 @@ class ProgressShellPage extends StatefulWidget {
   /// global de la app; solo se usa si el shell crea su propio ViewModel.
   final ProgressPhotoSessionStore? photoSession;
 
+  /// Miniaturas de la comparación. Por defecto `ProgressPhotosApi` con el
+  /// cliente del shell.
+  final ProgressPhotoLoader? photoLoader;
+
   @override
   State<ProgressShellPage> createState() => _ProgressShellPageState();
 }
@@ -53,6 +58,7 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
   late final ProgressViewModel _vm;
   late final bool _ownsVm;
   ProgressPhotoSessionStore? _ownedPhotoSession;
+  ProgressPhotoLoader? _photoLoader;
   final ImagePicker _picker = ImagePicker();
 
   // Mismas opciones que ProgressPhotoPage (P1, docs/permisos.md).
@@ -70,13 +76,19 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
       _vm = widget.viewModel!;
       _ownsVm = false;
       _ownedClient = null;
+      final client = widget.apiClient;
+      _photoLoader =
+          widget.photoLoader ??
+          (client == null ? null : ProgressPhotosApi(client));
     } else {
       final client = widget.apiClient ?? ApiClient();
       _ownedClient = widget.apiClient == null ? client : null;
       _ownedPhotoSession =
           widget.photoSession ?? ProgressPhotoSessionStore.instance;
+      final photosApi = ProgressPhotosApi(client);
+      _photoLoader = widget.photoLoader ?? photosApi;
       _vm = ProgressViewModel(
-        photos: ProgressPhotosApi(client),
+        photos: photosApi,
         metrics: ProgressMetricsApi(client),
         photoSession: _ownedPhotoSession,
       );
@@ -143,17 +155,14 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
       return;
     }
     if (picked == null || !mounted) return;
-    _vm.selectPendingPhoto(File(picked.path), label: _photoLabel(picked));
+    _vm.selectPendingPhoto(File(picked.path), label: _photoLabel(source));
   }
 
-  /// En Windows, `XFile.name` a veces trae la ruta completa si el path usa `/`.
-  static String _photoLabel(XFile file) {
-    final raw = file.name.isNotEmpty ? file.name : file.path;
-    final slash = raw.lastIndexOf('/');
-    final back = raw.lastIndexOf(r'\');
-    final cut = slash > back ? slash : back;
-    return cut >= 0 ? raw.substring(cut + 1) : raw;
-  }
+  /// Texto amigable para la foto elegida: el nombre que genera el selector
+  /// (`image_picker_…`) no le dice nada al usuario.
+  static String _photoLabel(ImageSource source) => source == ImageSource.camera
+      ? 'Foto tomada con la cámara'
+      : 'Foto elegida de la galería';
 
   @override
   Widget build(BuildContext context) {
@@ -199,6 +208,7 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
           onRetryChart: _vm.reloadMetrics,
           onRetryHistory: _vm.reloadMetrics,
           onRetryComparison: _vm.refreshComparison,
+          photoLoader: _photoLoader,
         );
       },
     );

@@ -66,8 +66,12 @@ class ProgressPhotoPreviewSlot {
     required this.dateLabel,
     required this.weightLabel,
     this.caption,
+    this.photoId,
   });
 
+  /// Id de la foto en `/photos` para cargar la miniatura real (si hay
+  /// cargador). Sin él la tarjeta muestra un marcador.
+  final String? photoId;
   final String label;
   final String dateLabel;
   final String weightLabel;

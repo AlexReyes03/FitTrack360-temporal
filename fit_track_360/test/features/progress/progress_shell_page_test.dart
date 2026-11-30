@@ -98,9 +98,38 @@ void main() {
     );
     await tapSelectPhoto(tester);
 
-    expect(vm.selectedCheckInPhotoLabel, 'selfie.jpg');
+    expect(vm.selectedCheckInPhotoLabel, 'Foto elegida de la galería');
     expect(find.text('Foto adjunta al check-in'), findsOneWidget);
   });
+
+  testWidgets(
+    'la foto elegida se describe con texto amigable, no con el nombre de archivo',
+    (tester) async {
+      final vm = ProgressViewModel(photos: FakeProgressPhotosRepository());
+      addTearDown(vm.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ProgressShellPage(
+            viewModel: vm,
+            pickCheckInPhoto: (_) async =>
+                XFile('/tmp/image_picker_3F2A9C1E-0B7D.jpg'),
+            requestCameraPermission: () async => PermissionStatus.granted,
+          ),
+        ),
+      );
+
+      await tapSelectPhoto(tester);
+      expect(find.textContaining('image_picker'), findsNothing);
+      expect(find.text('Foto elegida de la galería'), findsOneWidget);
+
+      await openPhotoSheet(tester);
+      await tester.tap(find.text('Cámara'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('image_picker'), findsNothing);
+      expect(find.text('Foto tomada con la cámara'), findsOneWidget);
+    },
+  );
 
   testWidgets('check-in sin foto muestra en el formulario que no se guarda', (
     tester,
@@ -582,7 +611,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(sources, [ImageSource.camera]);
-      expect(vm.selectedCheckInPhotoLabel, 'selfie.jpg');
+      expect(vm.selectedCheckInPhotoLabel, 'Foto tomada con la cámara');
     });
 
     testWidgets('sin permiso de cámara avisa y no abre el selector', (

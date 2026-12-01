@@ -53,6 +53,10 @@ class WorkoutFormViewModel extends ChangeNotifier {
       'El entrenamiento terminaría en el futuro. Reduce la duración o elige '
       'un inicio anterior.';
 
+  /// Un registro pasado necesita al menos un ejercicio con una serie (QA-01).
+  static const String noExercisesMessage =
+      'Agrega al menos un ejercicio con una serie.';
+
   final WorkoutsApi _api;
   final WorkoutSession? editingSession;
   final WorkoutSessionDraft? _draft;
@@ -102,6 +106,13 @@ class WorkoutFormViewModel extends ChangeNotifier {
     return null;
   }
 
+  /// Error del bloque de ejercicios: solo tras intentar guardar un registro
+  /// nuevo sin series. Editar una sesión existente no lo exige.
+  String? get exercisesError {
+    if (!_submitted || isEditing) return null;
+    return editor.sets.isEmpty ? noExercisesMessage : null;
+  }
+
   String? get restError {
     if (!_submitted && !_restTouched) return null;
     final value = int.tryParse(_restText.trim());
@@ -149,7 +160,10 @@ class WorkoutFormViewModel extends ChangeNotifier {
     if (_saving) return WorkoutFormSaveResult.invalid;
     _submitted = true;
     editor.revealErrors();
-    if (durationError != null || restError != null || !editor.isValid) {
+    if (durationError != null ||
+        restError != null ||
+        exercisesError != null ||
+        !editor.isValid) {
       _notify();
       return WorkoutFormSaveResult.invalid;
     }

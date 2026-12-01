@@ -1,6 +1,7 @@
 import 'dart:ui' show Rect;
 
 import 'package:fit_track_360/core/async_state.dart';
+import 'package:fit_track_360/core/network/api_client.dart';
 import 'package:fit_track_360/features/auth/data/auth_api.dart';
 import 'package:fit_track_360/features/workouts/domain/workout_not_found_exception.dart';
 import 'package:fit_track_360/features/workouts/domain/workout_set.dart';
@@ -293,5 +294,92 @@ void main() {
       await viewModel.load();
       expect(repository.calls, 2);
     });
+  });
+
+  group('eliminar la sesión (QA-01)', () {
+    test('borra por id y avisa que ya no existe', () async {
+      final repository = FakeWorkoutsRepository(sessions: [fakeSession()]);
+      final viewModel = WorkoutDetailViewModel(
+        repository: repository,
+        sessionId: 'actual',
+      );
+      await viewModel.load();
+
+      final deleted = await viewModel.deleteSession();
+
+      expect(deleted, isTrue);
+      expect(repository.deletedIds, ['actual']);
+      expect(viewModel.deleting, isFalse);
+      expect(viewModel.actionError, isNull);
+    });
+
+    test('marca el estado de borrado mientras espera', () async {
+      final repository = FakeWorkoutsRepository(sessions: [fakeSession()]);
+      final viewModel = WorkoutDetailViewModel(
+        repository: repository,
+        sessionId: 'actual',
+      );
+      final states = <bool>[];
+      viewModel.addListener(() => states.add(viewModel.deleting));
+
+      await viewModel.deleteSession();
+
+      expect(states, containsAllInOrder([true, false]));
+    });
+
+    test('un error deja la sesión y muestra un mensaje', () async {
+      final repository = FakeWorkoutsRepository(
+        sessions: [fakeSession()],
+        deleteError: StateError('red'),
+      );
+      final viewModel = WorkoutDetailViewModel(
+        repository: repository,
+        sessionId: 'actual',
+      );
+
+      expect(await viewModel.deleteSession(), isFalse);
+      expect(viewModel.actionError, workoutDeleteFailedMessage);
+      expect(workoutDeleteFailedMessage, 'No se pudo eliminar la sesión.');
+    });
+
+    test('si ya no existe cuenta como eliminada', () async {
+      final repository = FakeWorkoutsRepository(
+        sessions: [fakeSession()],
+        deleteError: const WorkoutNotFoundException(),
+      );
+      final viewModel = WorkoutDetailViewModel(
+        repository: repository,
+        sessionId: 'actual',
+      );
+
+      expect(await viewModel.deleteSession(), isTrue);
+      expect(viewModel.actionError, isNull);
+    });
+
+    test('la sesión vencida manda a login', () async {
+      final repository = FakeWorkoutsRepository(
+        sessions: [fakeSession()],
+        deleteError: const SessionExpiredException(),
+      );
+      final viewModel = WorkoutDetailViewModel(
+        repository: repository,
+        sessionId: 'actual',
+      );
+
+      expect(await viewModel.deleteSession(), isFalse);
+      expect(viewModel.sessionExpired, isTrue);
+    });
+  });
+
+  test('el resumen incluye la zona capturada (QA-01)', () async {
+    final viewModel = WorkoutDetailViewModel(
+      repository: FakeWorkoutsRepository(
+        sessions: [fakeSession(location: '  Gimnasio centro  ')],
+      ),
+      sessionId: 'actual',
+    );
+    await viewModel.load();
+
+    expect(viewModel.summary.dataOrNull!.location, 'Gimnasio centro');
   });
 }

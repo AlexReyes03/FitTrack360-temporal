@@ -25,6 +25,8 @@ const config: Config = {
     // firebase-admin arrastra `jose` (ESM puro); ver test/support/firebase-admin/app.ts.
     '^firebase-admin/(app|auth|messaging)$':
       '<rootDir>/test/support/firebase-admin/$1.ts',
+    // @nestjs/throttler es CJS y requiere @nestjs/common (ESM); ver el archivo.
+    '^@nestjs/throttler$': '<rootDir>/test/support/nestjs-throttler.ts',
   },
   collectCoverageFrom: [
     'src/**/*.(t|j)s',

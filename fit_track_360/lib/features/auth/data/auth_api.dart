@@ -241,6 +241,10 @@ enum AuthApiFailure {
   /// 401 de session: el UID de Firebase no tiene User en Postgres.
   notSynced,
 
+  /// 401 de session (QA-06): la cuenta se eliminó y el servidor acaba de
+  /// borrar también su identidad de Firebase; el correo quedó libre.
+  accountDeleted,
+
   /// 401 por token inválido/expirado u otra causa de sesión.
   invalidSession,
 
@@ -270,9 +274,11 @@ AuthApiFailure classifyAuthApiFailure(AuthApiException error) {
   );
   switch (error.statusCode) {
     case 401:
-      return message.contains('no sincronizado')
-          ? AuthApiFailure.notSynced
-          : AuthApiFailure.invalidSession;
+      if (message.contains('no sincronizado')) return AuthApiFailure.notSynced;
+      if (message.contains('cuenta eliminada')) {
+        return AuthApiFailure.accountDeleted;
+      }
+      return AuthApiFailure.invalidSession;
     case 409:
       if (message.contains(_withoutAccents('usuario ya está registrado'))) {
         return AuthApiFailure.usernameTaken;

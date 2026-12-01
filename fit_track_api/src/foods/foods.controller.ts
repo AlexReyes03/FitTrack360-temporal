@@ -7,9 +7,11 @@ import {
   ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
+  ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { FoodsUserRateLimit } from '../common/rate-limit/rate-limit.module';
 import { FoodItemDto, UsdaUnavailableDto } from './dto/food-item.dto';
 import { FoodSearchQueryDto } from './dto/food-search-query.dto';
 import { UsdaFoodService } from './usda-food.service';
@@ -22,6 +24,7 @@ export class FoodsController {
   constructor(private readonly usdaFoodService: UsdaFoodService) {}
 
   @Get('search')
+  @FoodsUserRateLimit()
   @ApiOperation({
     summary: 'Busca alimentos en USDA FDC mediante el proxy',
     description:
@@ -44,6 +47,10 @@ export class FoodsController {
   })
   @ApiUnauthorizedResponse({
     description: 'Token no proporcionado o inválido (401)',
+  })
+  @ApiTooManyRequestsResponse({
+    description:
+      'El usuario superó su cupo de búsquedas (RATE_LIMIT_FOODS_PER_USER por ventana). Código TOO_MANY_REQUESTS.',
   })
   @ApiServiceUnavailableResponse({
     description:

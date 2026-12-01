@@ -8,4 +8,8 @@ abstract interface class WorkoutsRepository {
 
   /// Persiste una sesion con el cuerpo ya armado para `POST /workouts`.
   Future<WorkoutSession> createWithPayload(Map<String, dynamic> payload);
+
+  /// Elimina la sesión (`DELETE /workouts/:id`). Lanza
+  /// `WorkoutNotFoundException` si ya no existe o es de otra persona.
+  Future<void> delete(String id);
 }

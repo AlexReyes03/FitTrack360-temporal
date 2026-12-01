@@ -110,4 +110,19 @@ void main() {
       );
     });
   });
+
+  group('plurales del glosario (QA-01)', () {
+    test('count usa singular solo con 1', () {
+      expect(AppFormat.count(1, 'serie', 'series'), '1 serie');
+      expect(AppFormat.count(2, 'serie', 'series'), '2 series');
+      expect(AppFormat.count(0, 'serie', 'series'), '0 series');
+      expect(AppFormat.count(1200, 'paso', 'pasos'), '1,200 pasos');
+    });
+
+    test('sets: «1 serie», «2 series»', () {
+      expect(AppFormat.sets(1), '1 serie');
+      expect(AppFormat.sets(2), '2 series');
+      expect(AppFormat.sets(0), '0 series');
+    });
+  });
 }

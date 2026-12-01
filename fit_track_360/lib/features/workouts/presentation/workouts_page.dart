@@ -19,6 +19,7 @@ import '../../../design_system/tokens/app_radii.dart';
 import '../../../design_system/tokens/app_spacing.dart';
 import '../../../design_system/tokens/app_typography.dart';
 import '../../auth/data/auth_api.dart';
+import '../../exercises/data/exercises_api.dart';
 import '../../home/presentation/widgets/home_navigation_shell.dart';
 import '../data/workout_session.dart';
 import '../data/workouts_api.dart';
@@ -46,9 +47,13 @@ class WorkoutsPage extends StatefulWidget {
     this.profileClient,
     this.apiClientFactory = ApiClient.new,
     this.connectivityService,
+    this.exercisesApi,
   });
 
   final WorkoutsApi? api;
+
+  /// Catálogo para el selector de ejercicios del registro pasado; opcional.
+  final ExercisesApi? exercisesApi;
   final ApiClient? profileClient;
 
   /// Crea el cliente HTTP propio solo cuando no se inyecta [api].
@@ -156,6 +161,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
         builder: (_) => WorkoutFormPage(
           api: _api,
           profileClient: _ownClient ?? widget.profileClient,
+          exercisesApi: widget.exercisesApi,
         ),
       ),
     );

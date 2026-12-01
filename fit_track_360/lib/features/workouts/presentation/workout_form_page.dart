@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/widgets/guarded_pop_scope.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/components/primary_button.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
@@ -150,11 +151,9 @@ class _WorkoutFormPageState extends State<WorkoutFormPage> {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: _vm,
-      builder: (context, _) => PopScope<Object?>(
+      builder: (context, _) => GuardedPopScope(
         canPop: _leaving || !_vm.dirty,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _confirmLeave();
-        },
+        onBlockedPop: _confirmLeave,
         child: AppScaffoldTemplate(body: SafeArea(child: _form(context))),
       ),
     );
@@ -239,6 +238,14 @@ class _WorkoutFormPageState extends State<WorkoutFormPage> {
         ),
         const SizedBox(height: AppSpacing.xs),
         SessionExerciseEditor(viewModel: _vm.editor, api: widget.exercisesApi),
+        if (_vm.exercisesError case final error?) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            error,
+            key: const Key('workout-exercises-error'),
+            style: AppTypography.body.copyWith(color: AppColors.dangerText),
+          ),
+        ],
         const SizedBox(height: AppSpacing.md),
         WorkoutNumberField(
           label: 'Descanso entre series (segundos)',

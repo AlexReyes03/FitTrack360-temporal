@@ -1,6 +1,7 @@
 /// Textos de presentación del detalle de sesión (sin lógica de negocio).
 library;
 
+import '../../../core/format/app_format.dart';
 import '../../../core/units/measurement_units.dart';
 import '../../../core/units/units_preference.dart';
 
@@ -23,7 +24,8 @@ String formatDateTime(DateTime value) {
       '${two(local.hour)}:${two(local.minute)}';
 }
 
-String formatSetCount(int count) => count == 1 ? '1 serie' : '$count series';
+/// Plural de series según el glosario ([AppFormat.sets]).
+String formatSetCount(int count) => AppFormat.sets(count);
 
 String _sign(num value) => value > 0 ? '+' : (value < 0 ? '−' : '');
 

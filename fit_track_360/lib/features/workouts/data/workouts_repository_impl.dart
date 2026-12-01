@@ -17,4 +17,7 @@ class ApiWorkoutsRepository implements WorkoutsRepository {
   @override
   Future<WorkoutSession> createWithPayload(Map<String, dynamic> payload) =>
       _api.createWithPayload(payload);
+
+  @override
+  Future<void> delete(String id) => _api.delete(id);
 }

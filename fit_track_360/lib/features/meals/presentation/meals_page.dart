@@ -9,6 +9,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/connectivity_service.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/remote_state_views.dart';
+import '../../../design_system/components/glass_bottom_sheet.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/components/primary_button.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
@@ -287,6 +288,44 @@ class _SummaryView extends StatelessWidget {
   final void Function(MealEntry entry, int index) onEdit;
   final void Function(MealEntry entry, int index) onDelete;
 
+  /// Menú «⋮» de un alimento como hoja glass del DS (QA-02).
+  Future<void> _openItemActions(
+    BuildContext context,
+    MealEntry entry,
+    int index,
+    MealItem item,
+  ) async {
+    final action = await showGlassBottomSheet<_ItemAction>(
+      context: context,
+      title: item.name,
+      builder: (sheetContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GlassSheetAction(
+            icon: Icons.edit_outlined,
+            label: 'Editar',
+            onTap: () => Navigator.of(sheetContext).pop(_ItemAction.edit),
+          ),
+          GlassSheetAction(
+            icon: Icons.delete_outline,
+            label: 'Eliminar',
+            destructive: true,
+            onTap: () => Navigator.of(sheetContext).pop(_ItemAction.delete),
+          ),
+        ],
+      ),
+    );
+    switch (action) {
+      case _ItemAction.edit:
+        onEdit(entry, index);
+      case _ItemAction.delete:
+        onDelete(entry, index);
+      case null:
+        break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final secondary = AppTypography.body.copyWith(
@@ -346,43 +385,22 @@ class _SummaryView extends StatelessWidget {
                                 style: secondary,
                               ),
                             ),
-                            PopupMenuButton<_ItemAction>(
+                            IconButton(
                               key: Key('item-menu-${entry.id}-$index'),
-                              enabled: actionsEnabled,
                               tooltip: 'Opciones de ${item.name}',
-                              color: AppColors.bgMid,
                               iconSize: 20,
                               icon: const Icon(
                                 Icons.more_vert,
                                 color: AppColors.textSecondary,
                               ),
-                              onSelected: (action) {
-                                if (action == _ItemAction.edit) {
-                                  onEdit(entry, index);
-                                } else {
-                                  onDelete(entry, index);
-                                }
-                              },
-                              itemBuilder: (_) => const [
-                                PopupMenuItem(
-                                  value: _ItemAction.edit,
-                                  child: Text(
-                                    'Editar',
-                                    style: TextStyle(
-                                      color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                                ),
-                                PopupMenuItem(
-                                  value: _ItemAction.delete,
-                                  child: Text(
-                                    'Eliminar',
-                                    style: TextStyle(
-                                      color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                              onPressed: actionsEnabled
+                                  ? () => _openItemActions(
+                                      context,
+                                      entry,
+                                      index,
+                                      item,
+                                    )
+                                  : null,
                             ),
                           ],
                         ),

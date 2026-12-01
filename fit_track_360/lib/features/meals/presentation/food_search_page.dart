@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../design_system/components/glass_dialog.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/components/primary_button.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
@@ -10,13 +11,17 @@ import '../../../design_system/tokens/app_typography.dart';
 import '../../../design_system/widgets/ds_text_field.dart';
 import '../domain/food_item.dart';
 import '../domain/food_search_repository.dart';
-import '../domain/macros.dart';
+import '../domain/meal_item_input.dart';
 import '../domain/meal_type.dart';
 import 'food_search_view_model.dart';
 import 'meal_format.dart';
 
 /// Vista 8: búsqueda USDA (vía proxy), porción, destino y captura manual.
 /// Devuelve con `Navigator.pop` la NewMealEntry a agregar.
+///
+/// La captura manual valida con [MealItemInput] (errores por campo) y, si
+/// hay datos capturados, pide «¿Descartar cambios?» al salir con el botón
+/// Volver o con el gesto del sistema.
 class FoodSearchPage extends StatefulWidget {
   const FoodSearchPage({super.key, required this.repository, this.now});
 
@@ -41,8 +46,41 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
   final _carbs = TextEditingController();
   final _fat = TextEditingController();
 
+  late final Listenable _manualFields = Listenable.merge([
+    _name,
+    _manualPortion,
+    _kcal,
+    _protein,
+    _carbs,
+    _fat,
+  ]);
+
   bool _manual = false;
-  String? _manualError;
+  Map<MealItemField, String> _manualErrors = const {};
+
+  /// Valores al abrir la captura manual (el nombre puede venir de la
+  /// búsqueda); cambiar algo respecto a esto cuenta como datos sin guardar.
+  MealItemInput _manualSeed = const MealItemInput(portion: '100');
+
+  /// Ya se confirmó la salida: el siguiente pop no vuelve a preguntar.
+  bool _leaving = false;
+
+  MealItemInput get _manualInput => MealItemInput(
+    name: _name.text,
+    portion: _manualPortion.text,
+    kcal: _kcal.text,
+    protein: _protein.text,
+    carbs: _carbs.text,
+    fat: _fat.text,
+  );
+
+  bool get _manualDirty => _manual && _manualInput.differsFrom(_manualSeed);
+
+  void _setManual(bool manual) => setState(() {
+    _manual = manual;
+    _manualErrors = const {};
+    if (manual) _manualSeed = _manualInput;
+  });
 
   DateTime _now() => (widget.now ?? DateTime.now)();
 
@@ -71,6 +109,24 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
   /// La vista se abre con `context.push('/app/comidas/buscar')` desde Comidas:
   /// si hay ruta previa se cierra sin resultado; si se llego sin historial,
   /// vuelve a `/app/comidas`.
+  /// Volver (botón o gesto): con datos capturados pide confirmación.
+  Future<void> _attemptLeave() async {
+    if (_leaving) return;
+    if (_manualDirty) {
+      final discard = await showGlassConfirmDialog(
+        context: context,
+        title: '¿Descartar cambios?',
+        message: 'Si sales ahora, perderás lo que capturaste.',
+        confirmLabel: 'Descartar',
+        cancelLabel: 'Seguir editando',
+        destructive: true,
+      );
+      if (!discard || !mounted) return;
+    }
+    setState(() => _leaving = true);
+    _back();
+  }
+
   void _back() {
     if (context.canPop()) {
       context.pop();
@@ -87,34 +143,27 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
     if (entry != null) context.pop(entry);
   }
 
-  /// Macro opcional: vacío cuenta como 0, pero un texto que no es número es
-  /// inválido (devuelve null) para no guardarlo en silencio como 0.
-  double? _optionalMacro(TextEditingController controller) =>
-      controller.text.trim().isEmpty ? 0 : _parse(controller);
-
   void _addManual() {
-    final kcal = _parse(_kcal);
-    final protein = _optionalMacro(_protein);
-    final carbs = _optionalMacro(_carbs);
-    final fat = _optionalMacro(_fat);
-    final validMacros =
-        kcal != null && protein != null && carbs != null && fat != null;
-    final entry = _viewModel.buildManualEntry(
-      name: _name.text,
-      portionG: _parse(_manualPortion),
-      macros: validMacros
-          ? Macros(kcal: kcal, proteinG: protein, carbsG: carbs, fatG: fat)
-          : null,
-      eatenAt: _now(),
-    );
+    final check = _manualInput.validate();
+    final entry = check.isValid
+        ? _viewModel.buildManualEntry(
+            name: check.name,
+            portionG: check.portionG,
+            macros: check.macros,
+            eatenAt: _now(),
+          )
+        : null;
     if (entry == null) {
-      setState(
-        () => _manualError =
-            'Revisa nombre, porción, calorías y macros (números no negativos)',
-      );
+      setState(() => _manualErrors = check.errors);
       return;
     }
+    _leaving = true;
     context.pop(entry);
+  }
+
+  void _clearManualError(MealItemField field) {
+    if (!_manualErrors.containsKey(field)) return;
+    setState(() => _manualErrors = Map.of(_manualErrors)..remove(field));
   }
 
   @override
@@ -122,67 +171,74 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
     final secondary = AppTypography.body.copyWith(
       color: AppColors.textSecondary,
     );
-    return AppScaffoldTemplate(
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: _viewModel,
-          builder: (context, _) => ListView(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            children: [
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Volver',
-                    onPressed: _back,
-                    icon: const Icon(
-                      Icons.arrow_back,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const Expanded(
-                    child: Text(
-                      'Agregar alimento',
-                      style: AppTypography.pageTitle,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text('Comida de destino', style: AppTypography.body),
-              const SizedBox(height: AppSpacing.xs),
-              Wrap(
-                spacing: AppSpacing.xs,
-                children: [
-                  for (final type in MealType.values)
-                    ChoiceChip(
-                      label: Text(type.label),
-                      selected: _viewModel.destination == type,
-                      onSelected: (_) => _viewModel.setDestination(type),
-                    ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              if (!_manual) ..._searchSection(secondary),
-              if (_manual) ..._manualSection(secondary),
-              const SizedBox(height: AppSpacing.sm),
-              // Con el aviso de error o sin resultados, ese aviso ya ofrece la captura manual.
-              if (_manual || !_viewModel.offersManualCapture)
-                TextButton(
-                  onPressed: () => setState(() {
-                    _manual = !_manual;
-                    _manualError = null;
-                  }),
-                  child: Text(
-                    _manual ? 'Volver a la búsqueda' : 'Captura manual',
-                    style: const TextStyle(color: AppColors.textSecondary),
-                  ),
-                ),
-            ],
+    return ListenableBuilder(
+      listenable: Listenable.merge([_viewModel, _manualFields]),
+      builder: (context, _) => PopScope<Object?>(
+        canPop: _leaving || !_manualDirty,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _attemptLeave();
+        },
+        child: AppScaffoldTemplate(
+          body: SafeArea(
+            // En captura manual el botón queda fijo debajo de la lista: los
+            // errores por campo no lo empujan fuera de la vista.
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _content(secondary)),
+                if (_manual) _manualFooter(),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  Widget _content(TextStyle secondary) => ListView(
+    padding: const EdgeInsets.all(AppSpacing.md),
+    children: [
+      Row(
+        children: [
+          IconButton(
+            tooltip: 'Volver',
+            onPressed: _attemptLeave,
+            icon: const Icon(Icons.arrow_back, color: AppColors.textSecondary),
+          ),
+          const Expanded(
+            child: Text('Agregar alimento', style: AppTypography.pageTitle),
+          ),
+        ],
+      ),
+      const SizedBox(height: AppSpacing.sm),
+      Text('Comida de destino', style: AppTypography.body),
+      const SizedBox(height: AppSpacing.xs),
+      Wrap(
+        spacing: AppSpacing.xs,
+        children: [
+          for (final type in MealType.values)
+            ChoiceChip(
+              label: Text(type.label),
+              selected: _viewModel.destination == type,
+              onSelected: (_) => _viewModel.setDestination(type),
+            ),
+        ],
+      ),
+      const SizedBox(height: AppSpacing.md),
+      if (!_manual) ..._searchSection(secondary),
+      if (_manual) ..._manualSection(secondary),
+      const SizedBox(height: AppSpacing.sm),
+      // Con el aviso de error o sin resultados, ese aviso ya ofrece la captura manual.
+      if (_manual || !_viewModel.offersManualCapture)
+        TextButton(
+          onPressed: () => _setManual(!_manual),
+          child: Text(
+            _manual ? 'Volver a la búsqueda' : 'Captura manual',
+            style: const TextStyle(color: AppColors.textSecondary),
+          ),
+        ),
+    ],
+  );
 
   List<Widget> _searchSection(TextStyle secondary) {
     final selected = _viewModel.selected;
@@ -267,10 +323,10 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
       Text(message, style: AppTypography.body),
       TextButton(
         key: const Key('open-manual'),
-        onPressed: () => setState(() {
-          _manual = true;
+        onPressed: () {
           _name.text = _query.text.trim();
-        }),
+          _setManual(true);
+        },
         child: const Text(
           'Captura manual',
           style: TextStyle(color: AppColors.accentWhite),
@@ -279,65 +335,72 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
     ],
   );
 
-  List<Widget> _manualSection(TextStyle secondary) {
-    const numeric = TextInputType.numberWithOptions(decimal: true);
-    return [
-      Text('Captura manual', style: AppTypography.body),
-      const SizedBox(height: AppSpacing.xs),
-      Text('Captura los valores de la porción que comiste.', style: secondary),
-      const SizedBox(height: AppSpacing.sm),
-      DsTextField(
-        key: const Key('manual-name'),
-        controller: _name,
-        label: 'Nombre',
-      ),
-      const SizedBox(height: AppSpacing.sm),
-      DsTextField(
-        key: const Key('manual-portion'),
-        controller: _manualPortion,
-        label: 'Porción (g)',
-        keyboardType: numeric,
-      ),
-      const SizedBox(height: AppSpacing.sm),
-      DsTextField(
-        key: const Key('manual-kcal'),
-        controller: _kcal,
-        label: 'Calorías (kcal)',
-        keyboardType: numeric,
-      ),
-      const SizedBox(height: AppSpacing.sm),
-      DsTextField(
-        key: const Key('manual-protein'),
-        controller: _protein,
-        label: 'Proteína (g)',
-        keyboardType: numeric,
-      ),
-      const SizedBox(height: AppSpacing.sm),
-      DsTextField(
-        key: const Key('manual-carbs'),
-        controller: _carbs,
-        label: 'Carbohidratos (g)',
-        keyboardType: numeric,
-      ),
-      const SizedBox(height: AppSpacing.sm),
-      DsTextField(
-        key: const Key('manual-fat'),
-        controller: _fat,
-        label: 'Grasa (g)',
-        keyboardType: numeric,
-      ),
-      if (_manualError != null) ...[
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          _manualError!,
-          style: AppTypography.body.copyWith(color: AppColors.dangerText),
-        ),
-      ],
-      const SizedBox(height: AppSpacing.sm),
-      PrimaryButton(
-        label: 'Agregar a ${_viewModel.destination.label}',
-        onPressed: _addManual,
-      ),
-    ];
-  }
+  Widget _manualField(
+    String key,
+    TextEditingController controller,
+    String label,
+    MealItemField field, {
+    bool numeric = true,
+  }) => DsTextField(
+    key: Key(key),
+    controller: controller,
+    label: label,
+    keyboardType: numeric
+        ? const TextInputType.numberWithOptions(decimal: true)
+        : null,
+    errorText: _manualErrors[field],
+    onChanged: (_) => _clearManualError(field),
+  );
+
+  List<Widget> _manualSection(TextStyle secondary) => [
+    Text('Captura manual', style: AppTypography.body),
+    const SizedBox(height: AppSpacing.xs),
+    Text('Captura los valores de la porción que comiste.', style: secondary),
+    const SizedBox(height: AppSpacing.sm),
+    _manualField(
+      'manual-name',
+      _name,
+      'Nombre',
+      MealItemField.name,
+      numeric: false,
+    ),
+    const SizedBox(height: AppSpacing.sm),
+    _manualField(
+      'manual-portion',
+      _manualPortion,
+      'Porción (g)',
+      MealItemField.portion,
+    ),
+    const SizedBox(height: AppSpacing.sm),
+    _manualField('manual-kcal', _kcal, 'Calorías (kcal)', MealItemField.kcal),
+    const SizedBox(height: AppSpacing.sm),
+    _manualField(
+      'manual-protein',
+      _protein,
+      'Proteína (g)',
+      MealItemField.protein,
+    ),
+    const SizedBox(height: AppSpacing.sm),
+    _manualField(
+      'manual-carbs',
+      _carbs,
+      'Carbohidratos (g)',
+      MealItemField.carbs,
+    ),
+    const SizedBox(height: AppSpacing.sm),
+    _manualField('manual-fat', _fat, 'Grasa (g)', MealItemField.fat),
+  ];
+
+  Widget _manualFooter() => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      AppSpacing.md,
+      AppSpacing.xs,
+      AppSpacing.md,
+      AppSpacing.md,
+    ),
+    child: PrimaryButton(
+      label: 'Agregar a ${_viewModel.destination.label}',
+      onPressed: _addManual,
+    ),
+  );
 }

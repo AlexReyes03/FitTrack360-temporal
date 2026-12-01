@@ -136,7 +136,7 @@ class DashboardNutritionCard extends StatelessWidget {
               const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: _MacroMetricTile(
-                  label: 'Carbs',
+                  label: 'Carbohidratos',
                   value: '${data.carbsGrams} / ${data.carbsTargetGrams} g',
                   progress: _ratio(data.carbsGrams, data.carbsTargetGrams),
                 ),
@@ -144,7 +144,7 @@ class DashboardNutritionCard extends StatelessWidget {
               const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: _MacroMetricTile(
-                  label: 'Grasas',
+                  label: 'Grasa',
                   value: '${data.fatGrams} / ${data.fatTargetGrams} g',
                   progress: _ratio(data.fatGrams, data.fatTargetGrams),
                 ),
@@ -180,12 +180,20 @@ class _MacroMetricTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.textMuted,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
+          // Términos del glosario (Proteína, Carbohidratos, Grasa). En un
+          // tercio de la tarjeta «Carbohidratos» puede no caber: se reduce en
+          // vez de partirse en dos renglones.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: const TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           const SizedBox(height: 4),

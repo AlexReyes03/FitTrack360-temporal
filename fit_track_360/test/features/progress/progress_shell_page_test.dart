@@ -295,7 +295,7 @@ void main() {
   );
 
   testWidgets(
-    'cambiar rango (7d, 30d, 90d, 1y) actualiza gráfica e historial',
+    'cambiar rango (7 días, 30 días, 90 días, 1 año) actualiza gráfica e historial',
     (tester) async {
       ProgressSeries buildSeries(
         String id,
@@ -399,25 +399,25 @@ void main() {
 
       for (final step in [
         (
-          label: '7d',
+          label: '7 días',
           subtitle: 'Últimos 7 días',
           weight: '74.1 kg',
           diff: '-0.5 kg vs sem. ant.',
         ),
         (
-          label: '90d',
+          label: '90 días',
           subtitle: 'Últimos 90 días',
           weight: '74.3 kg',
           diff: '-3.7 kg vs sem. ant.',
         ),
         (
-          label: '1y',
+          label: '1 año',
           subtitle: 'Último año',
           weight: '74.4 kg',
           diff: '-7.6 kg vs sem. ant.',
         ),
         (
-          label: '30d',
+          label: '30 días',
           subtitle: 'Últimos 30 días',
           weight: '74.2 kg',
           diff: '-1.3 kg vs sem. ant.',

@@ -11,6 +11,7 @@ class PrivacyApiRepository implements PrivacyRepository {
   final ApiClient _client;
 
   static const _noticePath = '/api/v1/privacy/notice';
+  static const _consentStatusPath = '/api/v1/users/me/privacy-consent';
 
   @override
   Future<PrivacyNotice> fetchNotice() async {
@@ -36,6 +37,23 @@ class PrivacyApiRepository implements PrivacyRepository {
     final confirmed = _decode(response.bodyBytes)['privacyNoticeVersion'];
     if (confirmed != version) throw const ConsentRejectedException();
     return ConsentReceipt(version: version);
+  }
+
+  @override
+  Future<ConsentStatus?> fetchConsentStatus() async {
+    final response = await _client.get(_consentStatusPath);
+    if (response.statusCode == 404) return null;
+    if (response.statusCode != 200) {
+      throw AuthApiException(apiErrorMessage(response));
+    }
+    final json = _decode(response.bodyBytes);
+    final version = json['privacyNoticeVersion'];
+    if (version is! String || version.isEmpty) return null;
+    final rawDate = json['privacyConsentAt'];
+    return ConsentStatus(
+      acceptedVersion: version,
+      acceptedAt: rawDate is String ? DateTime.tryParse(rawDate) : null,
+    );
   }
 
   Map<String, dynamic> _decode(List<int> bytes) =>

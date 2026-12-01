@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/async_state.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/units/measurement_units.dart';
+import '../../../core/units/units_preference.dart';
 import '../../auth/data/auth_api.dart';
 import '../../exercises/data/exercise.dart';
 import '../../exercises/data/exercise_labels.dart';
@@ -38,7 +40,8 @@ class TrackerEditableSet {
   bool hasWeightError;
   bool hasRepsError;
 
-  TrackerSetItem toItem() => TrackerSetItem(
+  /// Fila visible; [units] da el símbolo del límite de peso en el error.
+  TrackerSetItem toItem(MeasurementUnits units) => TrackerSetItem(
     id: id,
     order: order,
     weightText: weightText,
@@ -47,13 +50,13 @@ class TrackerEditableSet {
     previousReference: previousReference,
     hasWeightError: hasWeightError,
     hasRepsError: hasRepsError,
-    errorText: _errorText,
+    errorText: _errorText(units),
   );
 
-  String? get _errorText {
+  String? _errorText(MeasurementUnits units) {
+    final max = units.maxWeightInput(TrackerViewModel.maxWeightKg);
     final messages = [
-      if (hasWeightError)
-        'Peso: de 0 a ${TrackerViewModel.maxWeightKg.toInt()} kg',
+      if (hasWeightError) 'Peso: de 0 a $max ${units.weightSymbol}',
       if (hasRepsError)
         'Repeticiones: entero de 1 a ${TrackerViewModel.maxReps}',
     ];
@@ -62,10 +65,13 @@ class TrackerEditableSet {
 }
 
 /// Serie precargada de un ejercicio del plan (rutina o sesión repetida).
+///
+/// El peso se conserva en kg; el ViewModel lo muestra en la unidad elegida.
 class TrackerPlannedSet {
-  const TrackerPlannedSet({this.weightText = '', this.repsText = ''});
+  const TrackerPlannedSet({this.weightKg, this.repsText = ''});
 
-  final String weightText;
+  /// Peso en kg, o null si la serie no lo registra (campo vacío).
+  final double? weightKg;
   final String repsText;
 }
 
@@ -130,9 +136,7 @@ class TrackerExercisePlan {
       return [
         for (final set in exact)
           TrackerPlannedSet(
-            weightText: set.weightKg <= 0
-                ? ''
-                : TrackerViewModel.formatNumber(set.weightKg),
+            weightKg: set.weightKg <= 0 ? null : set.weightKg,
             repsText: '${set.reps}',
           ),
       ];
@@ -186,6 +190,7 @@ class TrackerViewModel extends ChangeNotifier {
     int initialSetCount = 3,
     List<int> restPresetSeconds = const [60, 90, 120],
     bool autoStartSessionTimer = true,
+    MeasurementUnits? units,
   }) : this.plan(
          repository: repository,
          locationProvider: locationProvider,
@@ -201,6 +206,7 @@ class TrackerViewModel extends ChangeNotifier {
          initialSetCount: initialSetCount,
          restPresetSeconds: restPresetSeconds,
          autoStartSessionTimer: autoStartSessionTimer,
+         units: units,
        );
 
   /// Tracker de varios ejercicios (rutina o sesión repetida).
@@ -213,7 +219,9 @@ class TrackerViewModel extends ChangeNotifier {
     this.initialSetCount = 3,
     this.restPresetSeconds = const [60, 90, 120],
     this.autoStartSessionTimer = true,
+    MeasurementUnits? units,
   }) : assert(exercises.isNotEmpty),
+       units = units ?? appUnitsPreference.value,
        _now = now ?? DateTime.now,
        startedAt = (now ?? DateTime.now)(),
        selectedRestSeconds = 90,
@@ -229,6 +237,10 @@ class TrackerViewModel extends ChangeNotifier {
   /// estos maximos evitan valores absurdos y no finitos antes de enviar.
   static const double maxWeightKg = 1000;
   static const int maxReps = 1000;
+
+  /// Unidades del peso (UX-14), fijadas al iniciar la sesión para no
+  /// reinterpretar lo ya capturado. El API siempre recibe kg.
+  final MeasurementUnits units;
 
   final WorkoutsRepository _repository;
   final TrackerLocationProvider _locationProvider;
@@ -273,7 +285,7 @@ class TrackerViewModel extends ChangeNotifier {
   bool get isSessionTimerRunning => _sessionRunning;
   bool get isRestRunning => _restRunning;
   List<TrackerSetItem> get setItems =>
-      List.unmodifiable(_sets.map((set) => set.toItem()));
+      List.unmodifiable(_sets.map((set) => set.toItem(units)));
   AsyncState<String> get finishState => _finishState;
   bool get sessionExpired => _sessionExpired;
 
@@ -357,7 +369,10 @@ class TrackerViewModel extends ChangeNotifier {
         TrackerEditableSet(
           id: 'set-${plan.exerciseId}-${_nextSetId++}',
           order: i + 1,
-          weightText: planned.isEmpty ? '' : planned[i].weightText,
+          weightText: switch (planned.isEmpty ? null : planned[i].weightKg) {
+            final kg? => units.weightInput(kg),
+            null => '',
+          },
           repsText: planned.isEmpty ? '' : planned[i].repsText,
           previousReference: _referenceFor(plan.exerciseId, i + 1),
         ),
@@ -506,14 +521,18 @@ class TrackerViewModel extends ChangeNotifier {
   void incrementWeight(int index) {
     if (!_validIndex(index)) return;
     final current = _parseWeight(_sets[index].weightText) ?? 0;
-    setWeightText(index, formatNumber(current + 2.5));
+    final next = (current + units.weightStep).clamp(
+      0,
+      units.maxWeightInput(maxWeightKg),
+    );
+    setWeightText(index, MeasurementUnits.inputNumber(next.toDouble()));
   }
 
   void decrementWeight(int index) {
     if (!_validIndex(index)) return;
     final current = _parseWeight(_sets[index].weightText) ?? 0;
-    final next = current - 2.5;
-    setWeightText(index, next <= 0 ? '' : formatNumber(next));
+    final next = current - units.weightStep;
+    setWeightText(index, next <= 0 ? '' : MeasurementUnits.inputNumber(next));
   }
 
   void incrementReps(int index) {
@@ -662,7 +681,7 @@ class TrackerViewModel extends ChangeNotifier {
           TrackerFinishSet(
             exerciseId: slot.plan.exerciseId,
             order: payloadSets.length + 1,
-            weightKg: _parseWeight(set.weightText) ?? 0,
+            weightKg: units.parseWeightToKg(set.weightText) ?? 0,
             reps: int.parse(set.repsText.trim()),
           ),
         );
@@ -735,14 +754,14 @@ class TrackerViewModel extends ChangeNotifier {
 
   bool _validIndex(int index) => index >= 0 && index < _sets.length;
 
-  static bool _isValidWeight(String raw) {
+  /// Vacío = sin peso. Se valida en la unidad elegida y el límite en kg.
+  bool _isValidWeight(String raw) {
     final text = raw.trim();
     if (text.isEmpty) return true;
-    final value = double.tryParse(text.replaceAll(',', '.'));
+    final value = _parseWeight(text);
     return value != null &&
-        value.isFinite &&
         value >= 0 &&
-        value <= maxWeightKg;
+        units.weightToKg(value) <= maxWeightKg;
   }
 
   static bool _isValidReps(String raw) {
@@ -757,11 +776,6 @@ class TrackerViewModel extends ChangeNotifier {
     if (text.isEmpty) return null;
     final value = double.tryParse(text.replaceAll(',', '.'));
     return value != null && value.isFinite ? value : null;
-  }
-
-  static String formatNumber(double value) {
-    if (value == value.roundToDouble()) return '${value.toInt()}';
-    return value.toStringAsFixed(1);
   }
 
   void _notify() {

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/units/measurement_units.dart';
+import '../../../../core/units/units_preference.dart';
 import '../../../../design_system/components/glass_surface.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
@@ -51,9 +53,13 @@ class TrackerSetsSection extends StatelessWidget {
     this.onToggleCompleted,
     this.onRemoveSet,
     this.onAddSet,
+    this.units,
   });
 
   final List<TrackerSetItem> sets;
+
+  /// Unidades del peso (UX-14); por defecto la preferencia de la app.
+  final MeasurementUnits? units;
   final void Function(int index, String value)? onWeightChanged;
   final void Function(int index, String value)? onRepsChanged;
   final ValueChanged<int>? onIncrementWeight;
@@ -67,6 +73,7 @@ class TrackerSetsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final completedCount = sets.where((set) => set.completed).length;
+    final units = this.units ?? appUnitsPreference.value;
 
     return GlassSurface(
       child: Column(
@@ -104,6 +111,7 @@ class TrackerSetsSection extends StatelessWidget {
               _TrackerSetRow(
                 key: ValueKey(sets[index].id),
                 item: sets[index],
+                units: units,
                 onWeightChanged: onWeightChanged == null
                     ? null
                     : (value) => onWeightChanged!(index, value),
@@ -151,6 +159,7 @@ class _TrackerSetRow extends StatefulWidget {
   const _TrackerSetRow({
     super.key,
     required this.item,
+    required this.units,
     this.onWeightChanged,
     this.onRepsChanged,
     this.onIncrementWeight,
@@ -162,6 +171,7 @@ class _TrackerSetRow extends StatefulWidget {
   });
 
   final TrackerSetItem item;
+  final MeasurementUnits units;
   final ValueChanged<String>? onWeightChanged;
   final ValueChanged<String>? onRepsChanged;
   final VoidCallback? onIncrementWeight;
@@ -248,6 +258,7 @@ class _TrackerSetRowState extends State<_TrackerSetRow> {
                   alignment: Alignment.centerLeft,
                   child: PreviousSetReferenceView(
                     reference: item.previousReference,
+                    units: widget.units,
                   ),
                 ),
               ),
@@ -273,12 +284,25 @@ class _TrackerSetRowState extends State<_TrackerSetRow> {
           ),
           const SizedBox(height: AppSpacing.sm),
           // Uno debajo del otro: con botones −/+ de 48 pt el campo sigue
-          // siendo legible en 393 pt.
+          // siendo legible en 393 pt. Mismo orden que el editor manual:
+          // Repeticiones y luego Peso (#281).
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               WorkoutStepperField(
-                label: 'Peso (kg)',
+                label: 'Repeticiones',
+                controller: _repsController,
+                hasError: item.hasRepsError,
+                inputFormatters: WorkoutInputFormatters.integer,
+                decrementTooltip: 'Disminuir repeticiones',
+                incrementTooltip: 'Aumentar repeticiones',
+                onChanged: widget.onRepsChanged,
+                onDecrement: widget.onDecrementReps,
+                onIncrement: widget.onIncrementReps,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              WorkoutStepperField(
+                label: 'Peso (${widget.units.weightSymbol})',
                 controller: _weightController,
                 hasError: item.hasWeightError,
                 keyboardType: const TextInputType.numberWithOptions(
@@ -290,18 +314,6 @@ class _TrackerSetRowState extends State<_TrackerSetRow> {
                 onChanged: widget.onWeightChanged,
                 onDecrement: widget.onDecrementWeight,
                 onIncrement: widget.onIncrementWeight,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              WorkoutStepperField(
-                label: 'Repeticiones',
-                controller: _repsController,
-                hasError: item.hasRepsError,
-                inputFormatters: WorkoutInputFormatters.integer,
-                decrementTooltip: 'Disminuir repeticiones',
-                incrementTooltip: 'Aumentar repeticiones',
-                onChanged: widget.onRepsChanged,
-                onDecrement: widget.onDecrementReps,
-                onIncrement: widget.onIncrementReps,
               ),
             ],
           ),

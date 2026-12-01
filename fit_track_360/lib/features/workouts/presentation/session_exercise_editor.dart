@@ -278,7 +278,7 @@ class _SetRowState extends State<_SetRow> {
               ),
               const SizedBox(height: AppSpacing.xs),
               WorkoutStepperField(
-                label: 'Peso (kg)',
+                label: vm.weightLabel,
                 fieldKey: Key('weight-$b-$s'),
                 controller: _weight,
                 keyboardType: const TextInputType.numberWithOptions(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/units/measurement_units.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/components/primary_button.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
@@ -88,6 +89,7 @@ class TrackerPage extends StatefulWidget {
     this.selectedRestSeconds = 90,
     this.restPresetSeconds = const [60, 90, 120],
     this.sets,
+    this.units,
     this.notesController,
     this.initialNotes = '',
     this.locationMode = TrackerLocationMode.gps,
@@ -129,6 +131,9 @@ class TrackerPage extends StatefulWidget {
   final int selectedRestSeconds;
   final List<int> restPresetSeconds;
   final List<TrackerSetItem>? sets;
+
+  /// Unidades del peso (UX-14); por defecto la preferencia de la app.
+  final MeasurementUnits? units;
   final TextEditingController? notesController;
   final String initialNotes;
   final TrackerLocationMode locationMode;
@@ -282,6 +287,7 @@ class _TrackerPageState extends State<TrackerPage> {
                       const SizedBox(height: AppSpacing.md),
                       TrackerSetsSection(
                         sets: sets,
+                        units: widget.units,
                         onWeightChanged: widget.onSetWeightChanged,
                         onRepsChanged: widget.onSetRepsChanged,
                         onIncrementWeight: widget.onIncrementWeight ?? (_) {},

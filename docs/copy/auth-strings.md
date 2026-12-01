@@ -29,6 +29,9 @@
 | `login.error.invalidEmail` | Ingresa un correo electrónico válido. |
 | `login.error.invalidCredentials` | El correo o la contraseña no son correctos. |
 | `login.error.generic` | No pudimos iniciar sesión. Inténtalo de nuevo. |
+| `login.error.profileMissing` | No encontramos tu perfil de FitTrack360. Toca «Crear perfil» y regístrate con este mismo correo y contraseña para crear uno nuevo. |
+| `login.error.accountDeleted` | Tu cuenta de FitTrack360 ya se eliminó. Toca «Crear perfil» si quieres registrarte de nuevo. |
+| `login.recreateProfileLink` | Crear perfil |
 
 **Notas de integración**
 

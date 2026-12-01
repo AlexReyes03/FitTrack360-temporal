@@ -446,6 +446,32 @@ void main() {
       vm.dispose();
     });
 
+    test('la captura manual rechaza macros incoherentes (QA-02)', () {
+      final vm = FoodSearchViewModel(FakeFoodSearchRepository());
+
+      // 100 g con 3000 g de carbohidratos: los macros superan la porción.
+      expect(
+        vm.buildManualEntry(
+          name: 'Pan',
+          portionG: 100,
+          macros: const Macros(kcal: 89, proteinG: 0, carbsG: 3000, fatG: 0),
+          eatenAt: _today,
+        ),
+        isNull,
+      );
+      // 89 kcal con 20/30/10 g serían ~290 kcal: fuera de la tolerancia.
+      expect(
+        vm.buildManualEntry(
+          name: 'Pan',
+          portionG: 100,
+          macros: const Macros(kcal: 89, proteinG: 20, carbsG: 30, fatG: 10),
+          eatenAt: _today,
+        ),
+        isNull,
+      );
+      vm.dispose();
+    });
+
     test('sin alimento elegido o porción inválida no arma entrada', () {
       final vm = FoodSearchViewModel(FakeFoodSearchRepository());
       expect(vm.buildEntry(_today), isNull);

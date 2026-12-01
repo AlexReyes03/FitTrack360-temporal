@@ -4,7 +4,7 @@ import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../state/progress_view_state.dart';
 
-/// Selector segmentado Liquid Glass para elegir rango temporal (7d a 1y).
+/// Selector segmentado Liquid Glass para elegir rango temporal (7 días a 1 año).
 class ProgressRangeSelector extends StatelessWidget {
   const ProgressRangeSelector({
     super.key,
@@ -38,7 +38,6 @@ class ProgressRangeSelector extends StatelessWidget {
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
                   curve: Curves.easeOut,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(AppRadii.pill),
                     color: isSelected
@@ -54,9 +53,18 @@ class ProgressRangeSelector extends StatelessWidget {
                           ]
                         : null,
                   ),
-                  child: Center(
+                  // Con texto grande en pantallas chicas la etiqueta se reduce
+                  // en vez de cortarse («30 dí…»).
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 10,
+                    horizontal: 4,
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
                     child: Text(
                       range.label,
+                      maxLines: 1,
+                      softWrap: false,
                       style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: isSelected

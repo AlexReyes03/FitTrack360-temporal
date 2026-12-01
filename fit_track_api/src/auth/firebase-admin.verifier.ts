@@ -32,15 +32,27 @@ export class FirebaseAdminTokenVerifier implements FirebaseTokenVerifier {
       if (!email) {
         throw new UnauthorizedException('Token sin correo');
       }
-      return { uid: decoded.uid, email };
+      // AUD-02: la política (401 si no está verificado) vive en AuthService;
+      // aquí solo se expone el claim tal cual lo firmó Firebase.
+      return {
+        uid: decoded.uid,
+        email,
+        emailVerified: decoded.email_verified === true,
+      };
     } catch (error) {
       if (error instanceof UnauthorizedException) throw error;
       throw new UnauthorizedException('Token invalido');
     }
   }
 
+  /** `auth/user-not-found` cuenta como éxito: la identidad ya no existe (QA-06). */
   async deleteUser(uid: string): Promise<void> {
-    await this.getAuthOrThrow().deleteUser(uid);
+    try {
+      await this.getAuthOrThrow().deleteUser(uid);
+    } catch (error) {
+      if ((error as { code?: unknown })?.code === 'auth/user-not-found') return;
+      throw error;
+    }
   }
 
   async revokeRefreshTokens(uid: string): Promise<void> {

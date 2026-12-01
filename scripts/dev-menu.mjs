@@ -8,6 +8,24 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
+import {
+  API_CONTAINER,
+  DEV_NETWORK,
+  PG_CONTAINER,
+  PG_PORT,
+  PG_VOLUME,
+  apiRunArgs,
+  bindingsForHostPort,
+  containerDatabaseUrl,
+  exposedBindings,
+  inspectBindingsExposed,
+  isLoopback,
+  mountsVolume,
+  postgresCredentials,
+  postgresRunArgs,
+  resolveApiBindAddress,
+} from './dev-menu-docker.mjs';
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const API_DIR = path.join(ROOT, 'fit_track_api');
 const API_ENV = path.join(API_DIR, '.env');
@@ -28,10 +46,7 @@ const FOOTER =
   'Flechas ↑↓ (Movimiento). Space (Seleccionar/Apagar). R (Recargar). W (Wi-Fi). P (Prisma Studio). Esc (Salir).';
 const TITLE = 'FitTrack360 - Services';
 const FLUTTER_TITLE = 'FitTrack Flutter';
-const PG_CONTAINER = 'fittrack-postgres';
-const API_CONTAINER = 'fittrack-api';
 const API_IMAGE = 'fittrack-api:dev';
-const API_DATABASE_URL = 'postgresql://fittrack:fittrack@host.docker.internal:5432/fittrack';
 const DEFAULT_API_PORT = 3000;
 // En macOS el primer emulador de Android (emulator-5554) ocupa 5555 para adb y
 // localhost:5555 llega al emulador en vez de a Studio; 5560 queda fuera de 5554-5585.
@@ -291,17 +306,51 @@ function withEnvPrefix(command, variables) {
   return `${entries.map(([name, value]) => `${name}='${value}'`).join(' ')} ${command}`;
 }
 
-function apiDatabaseUrl() {
-  if (!fs.existsSync(API_ENV)) {
-    return API_DATABASE_URL;
+// DATABASE_URL del host: el de fit_track_api/.env o, si está vacío, el de
+// .env.example. De ahí salen también las credenciales del Postgres del panel.
+function hostDatabaseUrl() {
+  return parseEnvFile(API_ENV).get('DATABASE_URL') || parseEnvFile(API_ENV_EXAMPLE).get('DATABASE_URL');
+}
+
+// Interfaz donde se publica la API: API_BIND_ADDRESS del shell o de
+// fit_track_api/.env, 127.0.0.1 por defecto (igual que el compose).
+function apiBindAddress() {
+  return resolveApiBindAddress(process.env.API_BIND_ADDRESS, parseEnvFile(API_ENV).get('API_BIND_ADDRESS'));
+}
+
+// Crea la red propia del panel si no existe.
+async function ensureDevNetwork() {
+  const inspect = await runArgs('docker', ['network', 'inspect', DEV_NETWORK]);
+  if (inspect.code === 0) {
+    return true;
   }
-  const match = fs.readFileSync(API_ENV, 'utf8').match(/^DATABASE_URL=(.+)$/m);
-  if (!match) {
-    return API_DATABASE_URL;
+  const created = await runArgs('docker', ['network', 'create', DEV_NETWORK]);
+  return created.code === 0;
+}
+
+async function inspectContainer(name) {
+  const result = await runArgs('docker', ['inspect', name]);
+  if (result.code !== 0) {
+    return null;
   }
-  return match[1]
-    .trim()
-    .replace(/@(localhost|127\.0\.0\.1)(:|\/)/, '@host.docker.internal$2');
+  try {
+    return JSON.parse(result.stdout)[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// Conecta a la red propia un contenedor del panel creado antes de AUD-14b.
+async function connectToDevNetwork(name) {
+  const info = await inspectContainer(name);
+  if (!info) {
+    return false;
+  }
+  if (info.NetworkSettings?.Networks?.[DEV_NETWORK]) {
+    return true;
+  }
+  const result = await runArgs('docker', ['network', 'connect', DEV_NETWORK, name]);
+  return result.code === 0;
 }
 
 function matchesFlutter(line) {
@@ -440,14 +489,23 @@ async function readPostgres() {
       hasPort: false,
     };
   }
-  const publishing = rows.find((row) => row.state === 'running' && row.ports.includes('5432'));
+  const publishing = rows.find(
+    (row) => row.state === 'running' && bindingsForHostPort(row.ports, PG_PORT).length > 0,
+  );
   if (publishing) {
+    // Contenedor creado antes de AUD-14b con -p 5432:5432: queda abierto a la red.
+    const exposed = exposedBindings(publishing.ports, PG_PORT).length > 0;
     return {
-      level: 'ok',
-      text: 'Iniciado en el puerto 5432',
+      level: exposed ? 'warn' : 'ok',
+      text: !exposed
+        ? `Iniciado en 127.0.0.1:${PG_PORT}`
+        : publishing.name === PG_CONTAINER
+          ? `Abierto a la red en 0.0.0.0:${PG_PORT}. Detén e inicia para recrearlo en 127.0.0.1`
+          : `Abierto a la red en 0.0.0.0:${PG_PORT} (${publishing.name})`,
       exists: true,
       running: true,
       hasPort: true,
+      exposed,
       name: publishing.name,
     };
   }
@@ -546,7 +604,15 @@ async function readApi() {
   }
   const api = await isApiHttp(port);
   if (api) {
-    return { level: 'ok', text: `Iniciado en el puerto ${port}`, port, exists: true, running: true };
+    const exposed = exposedBindings(named.ports, port).length > 0;
+    return {
+      level: 'ok',
+      text: exposed ? `Iniciado en 0.0.0.0:${port} (abierto a la red)` : `Iniciado en 127.0.0.1:${port}`,
+      port,
+      exists: true,
+      running: true,
+      exposed,
+    };
   }
   return { level: 'warn', text: `Puerto ${port} ocupado`, port, exists: true, running: true };
 }
@@ -1114,7 +1180,11 @@ async function prepareFlutterApiUrl(target) {
       return null;
     }
     if (!(await checkPort(port, host))) {
-      setMessage(`El API no responde en ${host}:${port}. Inicia la API y revisa el firewall de macOS.`);
+      setMessage(
+        isLoopback(apiBindAddress().address)
+          ? `La API solo escucha en 127.0.0.1. Para un iPhone físico abre el panel con API_BIND_ADDRESS=0.0.0.0 pnpm dev y reinicia la API.`
+          : `El API no responde en ${host}:${port}. Inicia la API y revisa el firewall de macOS.`,
+      );
       return null;
     }
     return `http://${host}:${port}`;
@@ -1218,35 +1288,50 @@ async function actPostgres() {
     startPoll('postgres', { text: 'Deteniendo...', isDone: (fresh) => fresh.running === false });
     return;
   }
-  const portBusy = await checkPort(5432);
+  const portBusy = await checkPort(PG_PORT);
   if (portBusy) {
-    setMessage('Postgres ya está en el puerto 5432.');
+    setMessage(`Postgres ya está en el puerto ${PG_PORT}.`);
     await refreshRow('postgres');
     return;
   }
-  const result = state.exists
-    ? await runArgs('docker', ['start', PG_CONTAINER], { timeout: 120000 })
-    : await runArgs(
-        'docker',
-        [
-          'run',
-          '-d',
-          '-p',
-          '5432:5432',
-          '--name',
-          PG_CONTAINER,
-          '-e',
-          'POSTGRES_USER=fittrack',
-          '-e',
-          'POSTGRES_PASSWORD=fittrack',
-          '-e',
-          'POSTGRES_DB=fittrack',
-          '-v',
-          'fittrack-pgdata:/var/lib/postgresql/data',
-          'postgres:16',
-        ],
-        { timeout: 120000 },
-      );
+  if (!(await ensureDevNetwork())) {
+    setMessage(`No se pudo crear la red de Docker ${DEV_NETWORK}.`);
+    await refreshRow('postgres');
+    return;
+  }
+  let recreate = !state.exists;
+  if (state.exists) {
+    // Un fittrack-postgres creado antes de AUD-14b publica 0.0.0.0:5432. Se
+    // recrea en 127.0.0.1 conservando el volumen fittrack-pgdata (la contraseña
+    // guardada en el volumen no cambia). Si no usa ese volumen, no se toca.
+    const info = await inspectContainer(PG_CONTAINER);
+    if (info && inspectBindingsExposed(info.HostConfig?.PortBindings, PG_PORT)) {
+      if (!mountsVolume(info.Mounts, PG_VOLUME)) {
+        setMessage(
+          `${PG_CONTAINER} publica 0.0.0.0:${PG_PORT} y no usa el volumen ${PG_VOLUME}. Revisa el README (AUD-14b) antes de recrearlo.`,
+        );
+        await refreshRow('postgres');
+        return;
+      }
+      const removed = await runArgs('docker', ['rm', PG_CONTAINER], { timeout: 60000 });
+      if (removed.code !== 0) {
+        setMessage(firstLine(removed.stderr) || `No se pudo recrear ${PG_CONTAINER}.`);
+        await refreshRow('postgres');
+        return;
+      }
+      setMessage(`${PG_CONTAINER} se recreó en 127.0.0.1:${PG_PORT}; el volumen ${PG_VOLUME} se conservó.`);
+      recreate = true;
+    } else if (!(await connectToDevNetwork(PG_CONTAINER))) {
+      setMessage(`No se pudo conectar ${PG_CONTAINER} a la red ${DEV_NETWORK}.`);
+      await refreshRow('postgres');
+      return;
+    }
+  }
+  const result = recreate
+    ? await runArgs('docker', postgresRunArgs({ credentials: postgresCredentials(hostDatabaseUrl()) }), {
+        timeout: 120000,
+      })
+    : await runArgs('docker', ['start', PG_CONTAINER], { timeout: 120000 });
   if (result.code !== 0) {
     setMessage(firstLine(result.stderr) || firstLine(result.stdout) || 'No se pudo arrancar Postgres.');
     await refreshRow('postgres');
@@ -1327,7 +1412,9 @@ async function actPrismaStudio() {
   openWindow(
     'Prisma Studio',
     withEnvPrefix(
-      `pnpm --dir fit_track_api exec prisma studio --port ${PRISMA_STUDIO_PORT} --browser none`,
+      // --hostname: sin él Studio escucha en todas las interfaces y cualquiera en la
+      // misma red podría editar la base (AUD-14b).
+      `pnpm --dir fit_track_api exec prisma studio --hostname 127.0.0.1 --port ${PRISMA_STUDIO_PORT} --browser none`,
       studioEnv,
     ),
     ROOT,
@@ -1399,31 +1486,38 @@ async function actApi() {
   }
   beginRow('api', 'Iniciando...');
   const port = readApiPort();
-  const defaultArgs = Object.entries(apiEnvDefaults())
-    .filter(([name]) => name !== 'DATABASE_URL' && name !== 'PORT')
-    .flatMap(([name, value]) => ['-e', `${name}=${value}`]);
+  const extraEnv = Object.entries(apiEnvDefaults()).filter(
+    ([name]) => name !== 'DATABASE_URL' && name !== 'PORT',
+  );
+  if (!(await ensureDevNetwork())) {
+    setMessage(`No se pudo crear la red de Docker ${DEV_NETWORK}.`);
+    await refreshRow('api');
+    return;
+  }
+  // Con el Postgres del panel, la API entra por la red propia (fittrack-postgres:5432),
+  // que funciona igual en macOS, Windows y Linux. Con otro Postgres en el 5432
+  // queda el respaldo host.docker.internal (macOS/Windows).
+  const ownPostgres = postgres.name === PG_CONTAINER && (await connectToDevNetwork(PG_CONTAINER));
+  const databaseUrl = containerDatabaseUrl(
+    hostDatabaseUrl(),
+    ownPostgres ? PG_CONTAINER : 'host.docker.internal',
+  );
+  const bind = apiBindAddress();
   const result = await runArgs(
     'docker',
-    [
-      'run',
-      '-d',
-      '--name',
-      API_CONTAINER,
-      '--env-file',
-      API_ENV,
-      ...defaultArgs,
-      '-e',
-      `DATABASE_URL=${apiDatabaseUrl()}`,
-      '-e',
-      `PORT=${port}`,
-      '-p',
-      `${port}:${port}`,
-      '--add-host',
-      'host.docker.internal:host-gateway',
-      API_IMAGE,
-    ],
+    apiRunArgs({
+      envFile: API_ENV,
+      extraEnv,
+      databaseUrl,
+      port,
+      bindAddress: bind.address,
+      image: API_IMAGE,
+    }),
     { timeout: 120000 },
   );
+  if (bind.invalid) {
+    setMessage(`API_BIND_ADDRESS=${bind.invalid} no es una IPv4; la API quedó en 127.0.0.1.`);
+  }
   if (result.code !== 0) {
     setMessage(firstLine(result.stderr) || firstLine(result.stdout) || 'No se pudo arrancar la API.');
     await refreshRow('api');

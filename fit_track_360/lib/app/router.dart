@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import '../core/async_state.dart';
 import '../core/network/api_client.dart';
 import '../core/session_storage.dart';
+import '../features/auth/domain/email_verification.dart';
+import '../features/auth/presentation/email_verification_page.dart';
 import '../features/auth/presentation/forgot_password_page.dart';
 import '../features/auth/presentation/login_page.dart';
 import '../features/auth/presentation/register_page.dart';
@@ -47,12 +49,29 @@ const appNotificationsPath = '/app/notificaciones';
 
 /// Contrato de sesion del shell: sin token no se entra a `/app*`; con token no
 /// se queda en pantallas de auth. Exportado para pruebas de contrato.
+///
+/// AUD-02: con sesión pero el correo sin verificar, `/app*` y las pantallas
+/// de auth llevan a [appVerifyEmailPath]; sin sesión, esa ruta lleva a
+/// `/login`, y con el correo ya verificado, a `/app`.
 Future<String?> resolveAppSessionRedirect(GoRouterState state) async {
-  final accessToken = await appSessionStorage.readAccessToken();
+  final storage = appSessionStorage;
+  final accessToken = await storage.readAccessToken();
   final location = state.matchedLocation;
   final hasSession = accessToken != null;
+  final verificationPending =
+      hasSession &&
+      storage is EmailVerificationStatusProvider &&
+      (storage as EmailVerificationStatusProvider).emailVerificationPending;
 
+  if (location == appVerifyEmailPath) {
+    if (!hasSession) return '/login';
+    return verificationPending ? null : '/app';
+  }
   if (!hasSession && location.startsWith('/app')) return '/login';
+  if (verificationPending &&
+      (location.startsWith('/app') || _authRoutes.contains(location))) {
+    return appVerifyEmailPath;
+  }
   if (hasSession && _authRoutes.contains(location)) return '/app';
   return null;
 }
@@ -76,6 +95,11 @@ List<RouteBase> buildAppRoutes() {
       builder: (context, state) => ForgotPasswordPage(
         initialEmail: state.extra is String ? state.extra as String : null,
       ),
+    ),
+    GoRoute(
+      path: appVerifyEmailPath,
+      builder: (context, state) =>
+          EmailVerificationPage(emailJustSent: state.extra == true),
     ),
     GoRoute(
       path: appPrivacyNoticePath,

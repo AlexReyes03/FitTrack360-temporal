@@ -5,6 +5,7 @@ import 'package:fit_track_360/core/network/api_client.dart';
 import 'package:fit_track_360/core/notifications/reminder_service.dart';
 import 'package:fit_track_360/features/auth/data/logout_service.dart';
 import 'package:fit_track_360/features/settings/domain/export_sharer.dart';
+import 'package:fit_track_360/features/settings/domain/profile_repository.dart';
 import 'package:fit_track_360/features/settings/domain/profile_validation.dart';
 import 'package:fit_track_360/features/settings/domain/user_profile.dart';
 import 'package:fit_track_360/features/settings/presentation/profile_view_model.dart';
@@ -123,7 +124,26 @@ void main() {
       expect(repo.deleteCalls, 1);
       expect(vm.message, isNull);
       expect(vm.deleting, isFalse);
+      expect(vm.deletionResult, AccountDeletionResult.completed);
     });
+
+    test(
+      'QA-06: con la identidad pendiente confirma la eliminación de los datos',
+      () async {
+        final repo = FakeProfileRepository()
+          ..deleteResult = AccountDeletionResult.identityPending;
+        final vm = _vm(repo, FakeExportSharer());
+
+        expect(await vm.deleteAccount(), isTrue);
+        expect(vm.deletionResult, AccountDeletionResult.identityPending);
+        expect(vm.message, isNull);
+        expect(deletedAccountMessage(vm.deletionResult!), contains('datos'));
+        expect(
+          deletedAccountMessage(vm.deletionResult!),
+          isNot(contains('No se pudo')),
+        );
+      },
+    );
 
     test('un error de red no confirma la eliminación', () async {
       final repo = FakeProfileRepository()..deleteError = Exception('500');

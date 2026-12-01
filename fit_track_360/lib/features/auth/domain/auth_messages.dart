@@ -67,6 +67,40 @@ class AuthMessages {
   static const registerGeneric =
       'No pudimos crear tu cuenta. Inténtalo de nuevo.';
 
+  // Verificación de correo (AUD-02)
+  static const verifyEmailTitle = 'Verifica tu correo';
+  static const verifyEmailSubtitle = 'Un paso más para proteger tu cuenta.';
+  static const verifyEmailSpamHint =
+      'Si no lo encuentras, revisa la carpeta de spam o de correo no deseado.';
+  static const verifyEmailConfirm = 'Ya lo verifiqué';
+  static const verifyEmailConfirming = 'Comprobando…';
+  static const verifyEmailResend = 'Reenviar correo';
+  static const verifyEmailResent =
+      'Te enviamos un nuevo correo de verificación.';
+  static const verifyEmailResendGeneric =
+      'No pudimos reenviar el correo. Inténtalo de nuevo.';
+  static const verifyEmailUseAnother = 'Usar otra cuenta';
+  static const emailNotVerifiedYet =
+      'Todavía no vemos tu correo verificado. Abre el enlace que te enviamos '
+      'e inténtalo de nuevo.';
+
+  /// Recién enviado (registro o reenvío).
+  static String verifyEmailSentTo(String? email) => email == null
+      ? 'Te enviamos un enlace a tu correo electrónico. Ábrelo para '
+            'verificarlo y después vuelve aquí.'
+      : 'Te enviamos un enlace a $email. Ábrelo para verificar tu correo y '
+            'después vuelve aquí.';
+
+  /// Inicio de sesión con un correo que aún no se verifica.
+  static String verifyEmailPendingFor(String? email) => email == null
+      ? 'Tu correo electrónico aún no está verificado. Abre el enlace que te '
+            'enviamos o pide uno nuevo.'
+      : 'Tu correo $email aún no está verificado. Abre el enlace que te '
+            'enviamos o pide uno nuevo.';
+
+  /// Etiqueta del reenvío mientras corre la espera.
+  static String verifyEmailResendIn(int seconds) => 'Reenviar en $seconds s';
+
   // Recuperación de contraseña
   static const recoveryTitle = 'Recupera tu contraseña';
   static const recoveryInstructions =
@@ -95,9 +129,19 @@ class AuthMessages {
       'Este método de acceso no está disponible por ahora.';
   static const sessionInvalid =
       'No pudimos validar tu sesión. Inicia sesión de nuevo.';
+
+  /// Identidad de Firebase sin perfil (QA-06): la salida es recrearlo.
   static const accountNotSynced =
-      'No encontramos tu perfil de FitTrack360. Crea una cuenta para '
-      'continuar.';
+      'No encontramos tu perfil de FitTrack360. Toca «Crear perfil» y '
+      'regístrate con este mismo correo y contraseña para crear uno nuevo.';
+
+  /// El servidor terminó de borrar la identidad tras eliminar la cuenta.
+  static const accountDeleted =
+      'Tu cuenta de FitTrack360 ya se eliminó. Toca «Crear perfil» si '
+      'quieres registrarte de nuevo.';
+
+  /// Enlace a registro cuando falta el perfil (QA-06).
+  static const recreateProfileLink = 'Crear perfil';
   static const accountAlreadyRegistered =
       'Esta cuenta ya está registrada. Inicia sesión.';
   static const authGeneric =

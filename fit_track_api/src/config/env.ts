@@ -1,3 +1,7 @@
+import {
+  readRateLimitSettings,
+  resolveTrustProxy,
+} from '../common/rate-limit/rate-limit.config';
 import { resolveApiPort } from './port';
 
 export type AppEnv = Record<string, unknown>;
@@ -90,6 +94,10 @@ function requireFirebaseAdmin(env: AppEnv): void {
 export function validateEnv(env: AppEnv): AppEnv {
   requireNonEmpty(env, 'DATABASE_URL');
   resolveApiPort(typeof env.PORT === 'string' ? env.PORT : undefined);
+  readRateLimitSettings(env);
+  resolveTrustProxy(
+    typeof env.TRUST_PROXY === 'string' ? env.TRUST_PROXY : undefined,
+  );
 
   const authMode = resolveAuthMode(env);
   checkMessagingMode(env);

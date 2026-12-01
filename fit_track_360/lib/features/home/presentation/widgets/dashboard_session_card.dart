@@ -21,7 +21,7 @@ class DashboardSessionData {
 
   static const DashboardSessionData preview = DashboardSessionData(
     title: 'Tren superior · Fuerza',
-    relativeDate: 'Hoy · 07:30',
+    relativeDate: 'Hoy · 7:30',
     summary: '5 ejercicios · 18 series completadas',
     ctaLabel: 'Abrir entrenamiento',
   );

@@ -14,6 +14,7 @@ WorkoutSession fakeSession({
   DateTime? startedAt,
   Duration? duration = const Duration(minutes: 60),
   String? notes = 'Buen progreso en sentadilla',
+  String? location,
   List<WorkoutSet> sets = const [
     WorkoutSet(exerciseName: 'Sentadilla', weightKg: 100, reps: 5),
     WorkoutSet(exerciseName: 'Sentadilla', weightKg: 100, reps: 5),
@@ -27,6 +28,7 @@ WorkoutSession fakeSession({
     startedAt: start,
     endedAt: duration == null ? null : start.add(duration),
     notes: notes,
+    location: location,
     createdAt: start,
     updatedAt: start,
     sets: sets,
@@ -70,13 +72,18 @@ class FakeWorkoutsRepository implements WorkoutsRepository {
     this.getError,
     this.listError,
     this.createError,
+    this.deleteError,
   });
 
   final List<WorkoutSession> sessions;
   Object? getError;
   final Object? listError;
   final Object? createError;
+  Object? deleteError;
   int getCalls = 0;
+
+  /// Ids recibidos por [delete], en orden.
+  final List<String> deletedIds = [];
 
   /// Cuerpos recibidos por [createWithPayload], en orden.
   final List<Map<String, dynamic>> createdPayloads = [];
@@ -99,6 +106,12 @@ class FakeWorkoutsRepository implements WorkoutsRepository {
     createdPayloads.add(payload);
     if (createError != null) throw createError!;
     return fakeSession(id: 'created-${createdPayloads.length}');
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    deletedIds.add(id);
+    if (deleteError != null) throw deleteError!;
   }
 }
 

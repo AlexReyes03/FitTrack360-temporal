@@ -37,6 +37,14 @@ abstract interface class SessionUidProvider {
   String? get currentUid;
 }
 
+/// Indica si la sesión actual tiene el correo sin verificar (AUD-02).
+///
+/// Es opcional: si el almacenamiento no lo implementa, el router no exige la
+/// verificación (pruebas con tokens fijos).
+abstract interface class EmailVerificationStatusProvider {
+  bool get emailVerificationPending;
+}
+
 /// Resultado de intentar renovar el ID token tras un 401 (AUD-04).
 sealed class RefreshOutcome {
   const RefreshOutcome();
@@ -131,7 +139,11 @@ class SecureSessionStorage implements SessionStorage {
 }
 
 /// Sesión respaldada por Firebase Auth (AUTH-01 / decisión 1A).
-class FirebaseSessionStorage implements SessionStorage, SessionUidProvider {
+class FirebaseSessionStorage
+    implements
+        SessionStorage,
+        SessionUidProvider,
+        EmailVerificationStatusProvider {
   FirebaseSessionStorage({FirebaseAuth? auth})
     : _auth = auth ?? FirebaseAuth.instance;
 
@@ -139,6 +151,12 @@ class FirebaseSessionStorage implements SessionStorage, SessionUidProvider {
 
   @override
   String? get currentUid => _auth.currentUser?.uid;
+
+  @override
+  bool get emailVerificationPending {
+    final user = _auth.currentUser;
+    return user != null && !user.emailVerified;
+  }
 
   @override
   Future<String?> readAccessToken({bool forceRefresh = false}) async {

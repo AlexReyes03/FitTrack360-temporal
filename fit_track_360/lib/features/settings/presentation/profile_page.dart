@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -23,6 +24,7 @@ import '../../../design_system/tokens/app_typography.dart';
 import '../../../design_system/widgets/app_background.dart';
 import '../../../design_system/widgets/ds_text_field.dart';
 import '../../auth/data/logout_service.dart';
+import '../../home/presentation/widgets/app_shell_tab_scope.dart';
 import '../../home/presentation/widgets/home_navigation_shell.dart';
 import '../../notifications/data/push_device_lifecycle_service.dart';
 import '../../notifications/presentation/notifications_scope.dart';
@@ -109,6 +111,9 @@ class _ProfilePageState extends State<ProfilePage> {
   /// Ya se confirmó descartar los cambios: el siguiente pop no pregunta.
   bool _leaving = false;
 
+  ValueListenable<int>? _shellTab;
+  int? _lastShellTab;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -133,6 +138,22 @@ class _ProfilePageState extends State<ProfilePage> {
     );
     unawaited(_vm.load());
     _vm.addListener(_onChange);
+    final shellTab = _shellTab = AppShellTabScope.maybeOf(context);
+    if (shellTab != null) {
+      _lastShellTab = shellTab.value;
+      shellTab.addListener(_onShellTabChanged);
+    }
+  }
+
+  /// El shell conserva Perfil montado: al volver desde otra pestaña (donde se
+  /// pudo registrar o eliminar una sesión) se refresca el contador.
+  void _onShellTabChanged() {
+    final tab = _shellTab?.value;
+    final previous = _lastShellTab;
+    _lastShellTab = tab;
+    if (tab == appShellProfileTabIndex && previous != appShellProfileTabIndex) {
+      unawaited(_vm.refreshWorkoutCount());
+    }
   }
 
   void _onChange() {
@@ -174,6 +195,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   void dispose() {
+    _shellTab?.removeListener(_onShellTabChanged);
     if (_initialized) {
       _vm.removeListener(_onChange);
       _vm.dispose();
@@ -308,20 +330,20 @@ class _ProfilePageState extends State<ProfilePage> {
       return;
     }
 
-    // Con el 204 confirmado, la sesión local se limpia de inmediato: no se
+    // Con el 204 (o el 202 de identidad pendiente, QA-06) los datos ya no
+    // existen: la sesión local se limpia de inmediato: no se
     // espera a cerrar el diálogo, no depende de que la vista siga montada y
     // no intenta revocar una cuenta que ya no existe.
+    final result = _vm.deletionResult ?? AccountDeletionResult.completed;
     await _vm.logout(revokeRemote: false);
     if (!mounted) return;
 
     await showGlassDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => const _NoticeDialog(
+      builder: (context) => _NoticeDialog(
         title: 'Cuenta eliminada',
-        message:
-            'El servidor confirmó la eliminación de tu cuenta. Se cerrará la '
-            'sesión en este dispositivo.',
+        message: deletedAccountMessage(result),
         actionLabel: 'Entendido',
       ),
     );

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fit_track_360/design_system/templates/form_page_template.dart';
 import 'package:fit_track_360/features/auth/data/auth_api.dart';
 import 'package:fit_track_360/features/auth/domain/auth_messages.dart';
+import 'package:fit_track_360/features/auth/domain/email_verification.dart';
 import 'package:fit_track_360/features/auth/presentation/login_page.dart';
 import 'package:fit_track_360/features/auth/presentation/widgets/auth_header.dart';
 import 'package:flutter/material.dart';
@@ -26,6 +27,11 @@ Future<GoRouter> _pumpLogin(WidgetTester tester, FakeAuthService auth) async {
       GoRoute(
         path: '/register',
         builder: (context, state) => const Scaffold(body: Text('REGISTER')),
+      ),
+      GoRoute(
+        path: appVerifyEmailPath,
+        builder: (context, state) =>
+            Scaffold(body: Text('VERIFICAR:${state.extra}')),
       ),
       GoRoute(
         path: '/forgot-password',
@@ -156,4 +162,49 @@ void main() {
 
     expect(find.text('FORGOT:ana@test.com'), findsOneWidget);
   });
+
+  testWidgets('AUD-02: un correo sin verificar lleva a «Verifica tu correo»', (
+    tester,
+  ) async {
+    final auth = FakeAuthService()
+      ..loginError = const EmailVerificationRequiredException(
+        email: 'ana@test.com',
+      );
+    await _pumpLogin(tester, auth);
+    await _fill(tester, 'ana@test.com', 'secreta123');
+    await _tapSubmit(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.text('VERIFICAR:null'), findsOneWidget);
+    expect(find.text(AuthMessages.loginGeneric), findsNothing);
+  });
+
+  testWidgets(
+    'QA-06: perfil inexistente muestra «Crear perfil» hacia registro',
+    (tester) async {
+      final auth = FakeAuthService()
+        ..loginError = const AuthApiException(
+          'Usuario no sincronizado',
+          statusCode: 401,
+          serverMessage: 'Usuario no sincronizado',
+        );
+      await _pumpLogin(tester, auth);
+      expect(find.byKey(const Key('recreate-profile-link')), findsNothing);
+
+      await _fill(tester, 'ana@test.com', 'secreta123');
+      await _tapSubmit(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text(AuthMessages.accountNotSynced), findsOneWidget);
+      final link = find.byKey(const Key('recreate-profile-link'));
+      expect(link, findsOneWidget);
+      expect(find.text(AuthMessages.recreateProfileLink), findsOneWidget);
+
+      await tester.ensureVisible(link);
+      await tester.pumpAndSettle();
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(find.text('REGISTER'), findsOneWidget);
+    },
+  );
 }

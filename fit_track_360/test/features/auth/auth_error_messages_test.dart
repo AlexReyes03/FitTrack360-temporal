@@ -28,6 +28,16 @@ void main() {
       );
     });
 
+    test('QA-06: 401 «Cuenta eliminada» explica que puede registrarse', () {
+      expect(
+        describeAuthError(
+          const AuthApiException('Cuenta eliminada', statusCode: 401),
+          AuthFlow.login,
+        ),
+        AuthMessages.accountDeleted,
+      );
+    });
+
     test('409 por correo y por usuario usan el copy de registro', () {
       expect(
         describeAuthError(

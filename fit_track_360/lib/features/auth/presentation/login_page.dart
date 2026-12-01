@@ -12,6 +12,7 @@ import '../../notifications/presentation/push_notifications_scope.dart';
 import '../data/firebase_auth_service.dart';
 import '../domain/auth_messages.dart';
 import '../domain/auth_validators.dart';
+import '../domain/email_verification.dart';
 import 'auth_view_models.dart';
 import 'widgets/auth_header.dart';
 import 'widgets/auth_link_row.dart';
@@ -110,7 +111,11 @@ class _LoginPageState extends State<LoginPage> {
       email: _emailController.text,
       password: _passwordController.text,
     );
-    if (ok) _enterApp();
+    if (ok) {
+      _enterApp();
+    } else if (_viewModel.emailVerificationRequired && mounted) {
+      context.go(appVerifyEmailPath);
+    }
   }
 
   Future<void> _submitGoogle() async {
@@ -180,6 +185,14 @@ class _LoginPageState extends State<LoginPage> {
               const SizedBox(height: AppSpacing.sm),
               AuthStatusBanner(key: _bannerKey, message: error),
             ],
+            if (error != null && _viewModel.profileMissing)
+              Align(
+                child: AuthTextLink(
+                  key: const Key('recreate-profile-link'),
+                  label: AuthMessages.recreateProfileLink,
+                  onPressed: _busy ? null : () => context.push('/register'),
+                ),
+              ),
             const SizedBox(height: AppSpacing.md),
             GoogleAuthSection(
               onGooglePressed: _submitGoogle,

@@ -49,11 +49,14 @@ class ProfileApiRepository implements ProfileRepository {
   }
 
   @override
-  Future<void> deleteAccount() async {
+  Future<AccountDeletionResult> deleteAccount() async {
     final response = await _client.delete(_mePath);
-    if (response.statusCode != 204) {
-      throw AuthApiException(apiErrorMessage(response));
-    }
+    return switch (response.statusCode) {
+      204 => AccountDeletionResult.completed,
+      // QA-06: datos borrados; la identidad de Firebase queda pendiente.
+      202 => AccountDeletionResult.identityPending,
+      _ => throw AuthApiException(apiErrorMessage(response)),
+    };
   }
 
   Map<String, dynamic> _decode(List<int> bytes) =>

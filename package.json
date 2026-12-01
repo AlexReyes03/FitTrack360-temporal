@@ -8,6 +8,7 @@
     "prepare": "husky",
     "postinstall": "pnpm run install:app",
     "dev": "node scripts/dev-menu.mjs",
+    "test:scripts": "node --test \"scripts/__tests__/*.test.mjs\"",
     "install:app": "dart pub get -C fit_track_360",
     "lint": "pnpm run lint:api && pnpm run lint:app",
     "lint:api": "pnpm --dir fit_track_api run lint:strict",

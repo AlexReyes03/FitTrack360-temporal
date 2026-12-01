@@ -93,5 +93,36 @@ void main() {
         '20 abr 2026',
       );
     });
+
+    test('fecha relativa con hora, igual en Inicio y en Entrenos (QA-07)', () {
+      final now = DateTime(2026, 12, 1, 10);
+      expect(
+        AppFormat.relativeDateTime(DateTime(2026, 12, 1, 3, 39), now: now),
+        'Hoy · 3:39',
+      );
+      expect(
+        AppFormat.relativeDateTime(DateTime(2026, 11, 30, 18, 30), now: now),
+        'Ayer · 18:30',
+      );
+      expect(
+        AppFormat.relativeDateTime(DateTime(2026, 11, 10, 7, 5), now: now),
+        '10 nov 2026 · 7:05',
+      );
+    });
+  });
+
+  group('plurales del glosario (QA-01)', () {
+    test('count usa singular solo con 1', () {
+      expect(AppFormat.count(1, 'serie', 'series'), '1 serie');
+      expect(AppFormat.count(2, 'serie', 'series'), '2 series');
+      expect(AppFormat.count(0, 'serie', 'series'), '0 series');
+      expect(AppFormat.count(1200, 'paso', 'pasos'), '1,200 pasos');
+    });
+
+    test('sets: «1 serie», «2 series»', () {
+      expect(AppFormat.sets(1), '1 serie');
+      expect(AppFormat.sets(2), '2 series');
+      expect(AppFormat.sets(0), '0 series');
+    });
   });
 }

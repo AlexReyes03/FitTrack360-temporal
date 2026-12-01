@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/async_state.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/units/units_preference.dart';
+import '../../../design_system/components/glass_dialog.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/components/primary_button.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
@@ -16,7 +17,6 @@ import '../data/workout_session.dart';
 import 'tracker_session_page.dart';
 import 'workout_form_page.dart';
 import 'widgets/tracker_controls.dart';
-import 'widgets/workout_dialogs.dart';
 import '../data/workouts_repository_impl.dart';
 import '../domain/workout_summary.dart';
 import '../domain/workout_summary_sharer.dart';
@@ -54,8 +54,6 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
   /// el detalle puede quedar abierto en la pestaña mientras se cambia.
   late final Listenable _redraw;
   bool _repeating = false;
-  bool _deleting = false;
-  String? _editError;
   late final WorkoutsApi _api =
       widget.api ?? WorkoutsApi(_client ??= ApiClient());
 
@@ -75,33 +73,16 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
   }
 
   Future<void> _deleteSession() async {
-    final confirm = await showWorkoutConfirmDialog(
-      context,
+    final confirm = await showGlassConfirmDialog(
+      context: context,
       title: '¿Eliminar esta sesión?',
       message: 'Se borrarán sus series y notas. No se puede deshacer.',
       confirmLabel: 'Eliminar',
+      destructive: true,
     );
-    if (confirm != true || !mounted) return;
-    setState(() {
-      _deleting = true;
-      _editError = null;
-    });
-    try {
-      await _api.delete(widget.sessionId);
-      if (mounted) _goBack();
-    } on SessionExpiredException {
-      if (mounted) context.go('/login');
-    } catch (error) {
-      if (mounted) {
-        setState(
-          () => _editError = error is AuthApiException
-              ? error.message
-              : 'No se pudo eliminar la sesión.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _deleting = false);
-    }
+    if (!confirm || !mounted) return;
+    final deleted = await _viewModel.deleteSession();
+    if (deleted && mounted) _goBack();
   }
 
   @override
@@ -210,8 +191,7 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
                     data: (summary) => _DetailContent(
                       summary: summary,
                       session: _viewModel.session!,
-                      editingError: _editError,
-                      deleting: _deleting,
+                      deleting: _viewModel.deleting,
                       onEdit: _editSession,
                       onDelete: _deleteSession,
                       comparison: _viewModel.comparison,
@@ -247,7 +227,6 @@ class _DetailContent extends StatelessWidget {
   const _DetailContent({
     required this.summary,
     required this.session,
-    required this.editingError,
     required this.deleting,
     required this.onEdit,
     required this.onDelete,
@@ -262,7 +241,6 @@ class _DetailContent extends StatelessWidget {
 
   final WorkoutSummary summary;
   final WorkoutSession session;
-  final String? editingError;
   final bool deleting;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
@@ -312,11 +290,13 @@ class _DetailContent extends StatelessWidget {
               ),
             ],
           ),
-          if (editingError != null)
-            Text(
-              editingError!,
-              style: AppTypography.body.copyWith(color: AppColors.dangerText),
-            ),
+          const SizedBox(height: AppSpacing.xs),
+          TrackerGlassButton(
+            label: deleting ? 'Eliminando…' : 'Eliminar sesión',
+            icon: Icons.delete_outline_rounded,
+            destructive: true,
+            onPressed: deleting ? null : onDelete,
+          ),
           if (actionError != null) ...[
             const SizedBox(height: AppSpacing.xs),
             Text(
@@ -366,15 +346,15 @@ class _DetailContent extends StatelessWidget {
                 Text(notes, style: AppTypography.body),
             ],
           ),
+          if (summary.location case final location?) ...[
+            const SizedBox(height: AppSpacing.md),
+            _Section(
+              title: 'Ubicación',
+              children: [Text(location, style: AppTypography.body)],
+            ),
+          ],
           const SizedBox(height: AppSpacing.md),
           _ComparisonSection(state: comparison),
-          const SizedBox(height: AppSpacing.lg),
-          TrackerGlassButton(
-            label: deleting ? 'Eliminando…' : 'Eliminar sesión',
-            icon: Icons.delete_outline_rounded,
-            destructive: true,
-            onPressed: deleting ? null : onDelete,
-          ),
         ],
       ),
     );

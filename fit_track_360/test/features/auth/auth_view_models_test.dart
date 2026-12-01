@@ -3,6 +3,7 @@ import 'package:fit_track_360/features/auth/data/auth_api.dart';
 import 'package:fit_track_360/features/auth/data/google_auth_gateway.dart';
 import 'package:fit_track_360/features/auth/domain/auth_messages.dart';
 import 'package:fit_track_360/features/auth/domain/auth_validators.dart';
+import 'package:fit_track_360/features/auth/domain/email_verification.dart';
 import 'package:fit_track_360/features/auth/presentation/auth_view_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -30,6 +31,96 @@ const _validForm = RegisterForm(
 );
 
 void main() {
+  group('AUD-02: correo sin verificar', () {
+    test('login lleva a verificar sin mostrar un error', () async {
+      final vm = LoginViewModel(
+        auth: FakeAuthService()
+          ..loginError = const EmailVerificationRequiredException(
+            email: 'ana@test.com',
+          ),
+      );
+      addTearDown(vm.dispose);
+
+      expect(
+        await vm.submit(email: 'ana@test.com', password: 'secreta123'),
+        isFalse,
+      );
+      expect(vm.emailVerificationRequired, isTrue);
+      expect(vm.errorMessage, isNull);
+      expect(vm.isSubmitting, isFalse);
+    });
+
+    test('registro con correo y contraseña lleva a verificar', () async {
+      final vm = RegisterViewModel(
+        auth: FakeAuthService()
+          ..registerError = const EmailVerificationRequiredException(),
+      )..setPrivacyConsent(true);
+      addTearDown(vm.dispose);
+
+      expect(await vm.submit(_validForm), isFalse);
+      expect(vm.emailVerificationRequired, isTrue);
+      expect(vm.errorMessage, isNull);
+    });
+
+    test('un error normal no marca la verificación', () async {
+      final auth = FakeAuthService()
+        ..loginError = const EmailVerificationRequiredException();
+      final vm = LoginViewModel(auth: auth);
+      addTearDown(vm.dispose);
+
+      await vm.submit(email: 'ana@test.com', password: 'secreta123');
+      auth.loginError = const AuthApiException(AuthMessages.invalidCredentials);
+      await vm.submit(email: 'ana@test.com', password: 'secreta123');
+      expect(vm.emailVerificationRequired, isFalse);
+      expect(vm.errorMessage, AuthMessages.invalidCredentials);
+    });
+  });
+
+  test(
+    'QA-06: login de una identidad huérfana ofrece crear el perfil',
+    () async {
+      final auth = FakeAuthService()
+        ..loginError = const AuthApiException(
+          'Usuario no sincronizado',
+          statusCode: 401,
+          serverMessage: 'Usuario no sincronizado',
+        );
+      final vm = LoginViewModel(auth: auth);
+      addTearDown(vm.dispose);
+
+      expect(
+        await vm.submit(email: 'ana@test.com', password: 'secreta123'),
+        isFalse,
+      );
+      expect(vm.errorMessage, AuthMessages.accountNotSynced);
+      expect(vm.profileMissing, isTrue);
+
+      auth.loginError = const AuthApiException(
+        'Token invalido',
+        statusCode: 401,
+        serverMessage: 'Token invalido',
+      );
+      await vm.submit(email: 'ana@test.com', password: 'secreta123');
+      expect(vm.profileMissing, isFalse);
+    },
+  );
+
+  test('QA-06: cuenta ya eliminada también ofrece crear el perfil', () async {
+    final vm = LoginViewModel(
+      auth: FakeAuthService()
+        ..loginError = const AuthApiException(
+          'Cuenta eliminada',
+          statusCode: 401,
+          serverMessage: 'Cuenta eliminada',
+        ),
+    );
+    addTearDown(vm.dispose);
+
+    await vm.submit(email: 'ana@test.com', password: 'secreta123');
+    expect(vm.errorMessage, AuthMessages.accountDeleted);
+    expect(vm.profileMissing, isTrue);
+  });
+
   test('login: cancelar Google no deja error ni carga', () async {
     final vm = LoginViewModel(
       auth: _GoogleAuth(const GoogleSignInCancelledException()),

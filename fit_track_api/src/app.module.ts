@@ -3,6 +3,10 @@ import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
+import {
+  RATE_LIMIT_APP_GUARD,
+  RateLimitModule,
+} from './common/rate-limit/rate-limit.module';
 import { validateEnv } from './config/env';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { FoodsModule } from './foods/foods.module';
@@ -24,6 +28,7 @@ import { WorkoutsModule } from './workouts/workouts.module';
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     PrismaModule,
+    RateLimitModule,
     HealthModule,
     AuthModule,
     UsersModule,
@@ -41,6 +46,6 @@ import { WorkoutsModule } from './workouts/workouts.module';
     ExerciseMediaModule.register(),
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, RATE_LIMIT_APP_GUARD],
 })
 export class AppModule {}

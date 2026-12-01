@@ -17,6 +17,7 @@ Este documento establece la arquitectura global del sistema FitTrack360, detalla
 | **A-04** | **Sanitización de imágenes en el servidor:** Las fotos de progreso corporal y comidas subidas por el usuario son procesadas con la biblioteca `sharp` para eliminar metadatos EXIF y coordenadas GPS antes de almacenarlas. | Guardar las imágenes directamente en el sistema de archivos tal como llegan desde el dispositivo móvil. | Protege la privacidad física del usuario eliminando la ubicación geográfica exacta donde se tomó la fotografía y reduce el tamaño de almacenamiento en disco. | 2026-10-22 |
 | **A-06** | **Edición de sesiones con ejercicios del catálogo:** el formulario usa identificadores del catálogo y muestra el descanso de preferencias como referencia temporal, sin guardarlo en la sesión. | Nombre libre o descanso por serie sin modelo persistente. | Respeta la clave foránea existente y evita simular persistencia de un dato que el contrato aún no soporta. | 2026-11-22 |
 | **A-07** | **Unidades kg/lb y km/mi solo en presentación (UX-14):** el API guarda siempre kg y km; la app convierte al mostrar y al capturar con el value object `MeasurementUnits` (`core/units`). La preferencia se lee de `GET /users/me` una vez por sesión (`UnitsPreference`) y Perfil publica cada cambio guardado; los ViewModels la escuchan. Captura: kg con 2 decimales y km con 3; vista: peso con 1 decimal y distancia con 2, redondeo «mitad lejos de cero». | Guardar en la unidad elegida o convertir en el backend. | Un solo sistema de medida en la base evita mezclar históricos al cambiar la preferencia, y la precisión de captura hace que el valor guardado vuelva a mostrarse igual. | 2026-11-30 |
+| **A-08** | **Límite de peticiones con `@nestjs/throttler` (AUD-03):** guard global (`APP_GUARD`) por IP con 300 peticiones/min, límites más estrictos por IP en `/auth/*` (`/auth/register` 10/min, resto 20/min) y límites por usuario autenticado en `GET /foods/search` (30/min) y en las subidas `POST /storage/files` y `POST /photos` (20 cada 10 min). El 429 sale con el formato estándar (`TOO_MANY_REQUESTS`). Todo se ajusta con variables `RATE_LIMIT_*`; `TRUST_PROXY` decide si `req.ip` se toma de `X-Forwarded-For`. | Sin límite, o un solo límite global por IP; leer el usuario del token sin verificar en el guard global; `trust proxy = true`. | `/auth/register` responde 409/201 según el username (enumeración); `/foods` gasta una sola cuota de USDA compartida, por eso se limita por usuario y no por IP (una red escolar comparte IP). El guard global corre antes que `JwtAuthGuard`, así que el límite por usuario lo aplica un segundo guard en el handler, después de autenticar. `trust proxy = true` dejaría que el cliente eligiera su IP. | 2026-12-01 |
 
 ---
 
@@ -64,7 +65,7 @@ flowchart TD
 2. **Consumo de medios estáticos (GIFs animados de ejercicios):**
    - *Solución:* Los archivos se encuentran optimizados a 180x180 px (~100 KB por GIF). Para un volumen de usuarios mayor, la carpeta `public/exercises/` puede montarse detrás de un reverse proxy (como NGINX o Caddy) o delegarse a una red de distribución de contenidos (CDN) como Cloudflare sin alterar el código de la API.
 3. **Consultas a la API de USDA FDC:**
-   - *Solución:* El endpoint `GET /api/v1/foods/search` cuenta con *throttling* para prevenir abusos de cuota. Además, los alimentos consultados que se asignan a un registro de comida (`MealItem`) se copian íntegramente en la base de datos PostgreSQL, evitando consultas recurrentes a USDA para mostrar el historial pasado del usuario.
+   - *Solución:* El endpoint `GET /api/v1/foods/search` cuenta con *throttling* por usuario (30 búsquedas por minuto, decisión A-08) para prevenir abusos de cuota. Además, los alimentos consultados que se asignan a un registro de comida (`MealItem`) se copian íntegramente en la base de datos PostgreSQL, evitando consultas recurrentes a USDA para mostrar el historial pasado del usuario.
 
 ### Qué NO se optimiza prematuramente
 - No se implementa una capa de caché distribuida en memoria (como Redis) ni replicación maestro-esclavo de PostgreSQL para la versión inicial, priorizando la simplicidad operativa y la confiabilidad del monorepo en un único nodo Docker.
@@ -82,6 +83,26 @@ flowchart TD
 - **Autorización por propiedad (`userId`):**
   - Todas las consultas de lectura, actualización y borrado en `WorkoutSession`, `MealLog`, `BodyMetric` y `Photo` incluyen obligatoriamente el predicado `where: { id, userId: req.user.id }`.
   - Si un usuario solicita un identificador que no le pertenece, el servicio lanza un `NotFoundException` (Regla S4), asegurando que un atacante no pueda inferir la existencia de registros de otros usuarios.
+
+### Limitación de peticiones (rate limiting, A-08)
+- **Dónde vive:** `fit_track_api/src/common/rate-limit/` (`rate-limit.config.ts` lee los límites; `rate-limit.module.ts` define los throttlers, guards y decoradores). El almacenamiento es en memoria del proceso: con varias réplicas cada una cuenta aparte y habría que pasar a un storage compartido (Redis).
+- **Dos fases del pipeline:** Nest ejecuta los guards globales antes que `@UseGuards(JwtAuthGuard)`, así que el guard global no conoce `req.user`. Por eso hay dos throttlers con nombre:
+  - `default` (por IP): lo aplica el `APP_GUARD` en todas las rutas; se salta si la petición ya trae `req.user`.
+  - `user` (por usuario): lo aplica `UserThrottlerGuard`, declarado en el handler después de `JwtAuthGuard`; se salta si no hay `req.user`.
+  - El tracker es común: `user:<id>` cuando hay usuario autenticado y `ip:<ip>` (IPv6 agrupada en /64) cuando no.
+- **Límites por defecto** (ventana de 60 s salvo subidas):
+
+| Ruta | Tracker | Límite | Variable | Motivo |
+| :--- | :--- | :--- | :--- | :--- |
+| Toda la API | IP | 300 / 60 s | `RATE_LIMIT_GLOBAL`, `RATE_LIMIT_TTL_SECONDS` | Inicio hace varias peticiones al abrir y varios alumnos pueden compartir la IP de la red escolar; 300 deja margen y frena scripts. |
+| `POST /auth/register` | IP | 10 / 60 s | `RATE_LIMIT_AUTH_REGISTER` | Responde 409/201 según el username: frena la enumeración sin bloquear un grupo registrándose a la vez. |
+| `POST /auth/session`, `/auth/logout`, `/auth/password-changed` | IP | 20 / 60 s | `RATE_LIMIT_AUTH` | Se llaman una vez por login o arranque; verifican tokens con Firebase. |
+| `GET /foods/search` | usuario | 30 / 60 s | `RATE_LIMIT_FOODS_PER_USER` | Una sola key de USDA para todos; la app ya hace debounce al escribir. Por usuario para que uno no agote la cuota de los demás. |
+| `POST /storage/files`, `POST /photos` | usuario | 20 / 600 s | `RATE_LIMIT_UPLOADS_PER_USER`, `RATE_LIMIT_UPLOADS_TTL_SECONDS` | Hasta 10 MB por archivo y procesamiento con `sharp`; el uso normal es de pocas fotos por sesión. |
+
+- **Respuesta 429:** `{ code: "TOO_MANY_REQUESTS", message: "Demasiadas solicitudes, espera un momento", requestId }` con cabecera `Retry-After` (segundos). Las respuestas permitidas llevan `X-RateLimit-Limit/Remaining/Reset` (con sufijo `-user` en el límite por usuario).
+- **IP detrás de proxy (`TRUST_PROXY`):** por defecto vacío, Express no confía en `X-Forwarded-For` y `req.ip` es la IP del socket (despliegue directo y desarrollo local). Si el API queda detrás de un balanceador o reverse proxy, se configura el número de saltos (`TRUST_PROXY=1`) o las subredes del proxy; si no, todos los clientes compartirían la IP del proxy y un solo cupo. `TRUST_PROXY=true` se rechaza al arrancar porque cualquier cliente podría falsificar su IP y evadir el límite.
+- **Pruebas:** `fit_track_api/test/rate-limit/` (Supertest con la app Nest). En Jest, `@nestjs/throttler` (CommonJS) se carga con `test/support/nestjs-throttler.ts`, porque el runtime de Jest no puede hacer `require` de `@nestjs/common` (ESM). En producción Node 22 lo resuelve solo.
 
 ### Protección de secretos y variables de entorno
 - Los secretos (`DATABASE_URL`, `FIREBASE_PRIVATE_KEY` / service account, `USDA_FDC_API_KEY`) residen exclusivamente en variables de entorno o archivos locales no versionados.

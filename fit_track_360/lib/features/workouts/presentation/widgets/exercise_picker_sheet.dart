@@ -15,6 +15,7 @@ import '../../../exercises/data/exercises_api.dart';
 import '../../../exercises/presentation/widgets/exercise_media_view.dart';
 import '../exercise_picker_view_model.dart';
 import 'tracker_controls.dart';
+import '../../../exercises/presentation/exercise_display_name.dart';
 
 /// Abre el selector glass de ejercicios y devuelve el elegido (o null).
 ///
@@ -206,7 +207,7 @@ class _ExerciseOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = exercise.nameEs ?? exercise.name;
+    final name = exerciseTitle(exercise);
     final tags =
         '${translateBodyPart(exercise.bodyPart)} · '
         '${translateEquipment(exercise.equipment)}';

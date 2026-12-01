@@ -347,9 +347,9 @@ class _SummaryView extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Proteína ${formatAmount(summary.totals.proteinG)} g · '
-                'Carbohidratos ${formatAmount(summary.totals.carbsG)} g · '
-                'Grasa ${formatAmount(summary.totals.fatG)} g',
+                '${formatMacroAmount('Proteína', summary.totals.proteinG)} · '
+                '${formatMacroAmount('Carbohidratos', summary.totals.carbsG)} · '
+                '${formatMacroAmount('Grasa', summary.totals.fatG)}',
                 style: secondary,
               ),
             ],

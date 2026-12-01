@@ -181,7 +181,16 @@ class _PrivacyNoticePageState extends State<PrivacyNoticePage> {
             ),
           ),
           const SizedBox(height: 8),
-          if (!_vm.versionSupported)
+          if (_vm.alreadyAccepted)
+            Text(
+              _vm.acceptedAt == null
+                  ? 'Ya aceptaste esta versión del aviso.'
+                  : 'Aceptaste esta versión del aviso el '
+                        '${formatPrivacyNoticeDate(_vm.acceptedAt!.toLocal())}.',
+              key: const Key('privacy-consent-current'),
+              style: const TextStyle(color: AppColors.textSecondary),
+            )
+          else if (!_vm.versionSupported)
             const Text(
               privacyConsentVersionMessage,
               key: Key('privacy-version-warning'),

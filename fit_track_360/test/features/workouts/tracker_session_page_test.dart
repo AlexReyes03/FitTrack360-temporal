@@ -338,6 +338,26 @@ void main() {
       await _unmount(tester);
     });
 
+    testWidgets(
+      'iOS: el gesto de borde pregunta en lugar de bloquearse',
+      (tester) async {
+        await _pumpTracker(
+          tester,
+          args: const TrackerSessionArgs(exercise: _crunch),
+        );
+
+        await tester.dragFrom(const Offset(5, 300), const Offset(500, 0));
+        await tester.pumpAndSettle();
+
+        expect(find.text('¿Descartar la sesión?'), findsOneWidget);
+        expect(find.text('Sesión activa'), findsOneWidget);
+        await _unmount(tester);
+      },
+      variant: const TargetPlatformVariant(<TargetPlatform>{
+        TargetPlatform.iOS,
+      }),
+    );
+
     testWidgets('sin sesión iniciada sale sin preguntar', (tester) async {
       await _pumpTracker(tester);
 

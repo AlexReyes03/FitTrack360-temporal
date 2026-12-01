@@ -110,8 +110,15 @@ class LoginViewModel extends AuthFormViewModel<AuthUser> {
   final FirebaseAuthService? _injectedAuth;
   late final FirebaseAuthService _auth = _injectedAuth ?? FirebaseAuthService();
 
+  bool _profileMissing = false;
+
+  /// El último intento falló porque la identidad no tiene perfil o la cuenta
+  /// ya se eliminó (QA-06): la vista ofrece «Crear perfil».
+  bool get profileMissing => _profileMissing;
+
   /// La contraseña se envía tal cual (sin recortar), igual que en registro.
   Future<bool> submit({required String email, required String password}) {
+    _profileMissing = false;
     final issue = AuthValidators.validateLogin(
       email: email,
       password: password,
@@ -120,7 +127,19 @@ class LoginViewModel extends AuthFormViewModel<AuthUser> {
       showError(issue);
       return Future.value(false);
     }
-    return run(() => _auth.login(email: email.trim(), password: password));
+    return run(() async {
+      try {
+        return await _auth.login(email: email.trim(), password: password);
+      } on AuthApiException catch (error) {
+        _profileMissing =
+            error.statusCode != null &&
+            switch (classifyAuthApiFailure(error)) {
+              AuthApiFailure.notSynced || AuthApiFailure.accountDeleted => true,
+              _ => false,
+            };
+        rethrow;
+      }
+    });
   }
 
   Future<bool> submitGoogle() =>

@@ -100,6 +100,75 @@ void main() {
     expect(find.text('Registrar entrenamiento pasado'), findsOneWidget);
   });
 
+  testWidgets(
+    'iOS: con cambios, el gesto de borde pregunta «¿Descartar cambios?»',
+    (tester) async {
+      await _open(tester, _Api());
+      await tester.enterText(_field('workout-duration'), '30');
+      await tester.pump();
+
+      await tester.dragFrom(const Offset(5, 300), const Offset(500, 0));
+      await tester.pumpAndSettle();
+
+      expect(find.text('¿Descartar cambios?'), findsOneWidget);
+      await tester.tap(find.text('Descartar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Historial'), findsOneWidget);
+    },
+    variant: const TargetPlatformVariant(<TargetPlatform>{TargetPlatform.iOS}),
+  );
+
+  testWidgets(
+    'iOS: sin cambios, el gesto de borde regresa',
+    (tester) async {
+      await _open(tester, _Api());
+
+      await tester.dragFrom(const Offset(5, 300), const Offset(500, 0));
+      await tester.pumpAndSettle();
+
+      expect(find.text('¿Descartar cambios?'), findsNothing);
+      expect(find.text('Historial'), findsOneWidget);
+    },
+    variant: const TargetPlatformVariant(<TargetPlatform>{TargetPlatform.iOS}),
+  );
+
+  testWidgets('sin ejercicios no registra y muestra el error (QA-01)', (
+    tester,
+  ) async {
+    final api = _Api();
+    await _open(tester, api);
+
+    await tester.scrollUntilVisible(
+      find.text('Registrar entrenamiento'),
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const Key('workout-form-scroll')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(find.text('Registrar entrenamiento'));
+    await tester.pumpAndSettle();
+
+    expect(api.created, isEmpty);
+    expect(find.byType(WorkoutFormPage), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Agrega al menos un ejercicio con una serie.'),
+      -300,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const Key('workout-form-scroll')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(
+      find.text('Agrega al menos un ejercicio con una serie.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('duración y descanso solo aceptan números', (tester) async {
     await _open(tester, _Api());
 

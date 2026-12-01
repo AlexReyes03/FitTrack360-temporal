@@ -74,6 +74,9 @@ class FakeProfileRepository implements ProfileRepository {
   int exportCalls = 0;
   int deleteCalls = 0;
 
+  /// Resultado del DELETE: 204 (completo) o 202 (identidad pendiente, QA-06).
+  AccountDeletionResult deleteResult = AccountDeletionResult.completed;
+
   /// Si no es null, el PATCH / la exportación esperan a que se complete, para
   /// observar los estados intermedios.
   Completer<void>? updateGate;
@@ -123,10 +126,11 @@ class FakeProfileRepository implements ProfileRepository {
   }
 
   @override
-  Future<void> deleteAccount() async {
+  Future<AccountDeletionResult> deleteAccount() async {
     deleteCalls++;
     if (deleteGate != null) await deleteGate;
     if (deleteError != null) throw deleteError!;
+    return deleteResult;
   }
 }
 

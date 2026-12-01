@@ -30,6 +30,51 @@ const _validForm = RegisterForm(
 );
 
 void main() {
+  test(
+    'QA-06: login de una identidad huérfana ofrece crear el perfil',
+    () async {
+      final auth = FakeAuthService()
+        ..loginError = const AuthApiException(
+          'Usuario no sincronizado',
+          statusCode: 401,
+          serverMessage: 'Usuario no sincronizado',
+        );
+      final vm = LoginViewModel(auth: auth);
+      addTearDown(vm.dispose);
+
+      expect(
+        await vm.submit(email: 'ana@test.com', password: 'secreta123'),
+        isFalse,
+      );
+      expect(vm.errorMessage, AuthMessages.accountNotSynced);
+      expect(vm.profileMissing, isTrue);
+
+      auth.loginError = const AuthApiException(
+        'Token invalido',
+        statusCode: 401,
+        serverMessage: 'Token invalido',
+      );
+      await vm.submit(email: 'ana@test.com', password: 'secreta123');
+      expect(vm.profileMissing, isFalse);
+    },
+  );
+
+  test('QA-06: cuenta ya eliminada también ofrece crear el perfil', () async {
+    final vm = LoginViewModel(
+      auth: FakeAuthService()
+        ..loginError = const AuthApiException(
+          'Cuenta eliminada',
+          statusCode: 401,
+          serverMessage: 'Cuenta eliminada',
+        ),
+    );
+    addTearDown(vm.dispose);
+
+    await vm.submit(email: 'ana@test.com', password: 'secreta123');
+    expect(vm.errorMessage, AuthMessages.accountDeleted);
+    expect(vm.profileMissing, isTrue);
+  });
+
   test('login: cancelar Google no deja error ni carga', () async {
     final vm = LoginViewModel(
       auth: _GoogleAuth(const GoogleSignInCancelledException()),

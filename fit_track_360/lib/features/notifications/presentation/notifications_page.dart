@@ -8,7 +8,11 @@ import '../../../core/network/connectivity_service.dart';
 import '../../../core/widgets/app_refresh_indicator.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/remote_state_views.dart';
+import '../../../design_system/components/app_snack_bar.dart';
+import '../../../design_system/components/glass_dialog.dart';
 import '../../../design_system/components/glass_surface.dart';
+import '../../../design_system/components/primary_button.dart';
+import '../../../design_system/components/secondary_button.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_radii.dart';
@@ -125,20 +129,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 
   void _showSnackBar(String message) {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    if (messenger == null) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            message,
-            style: const TextStyle(color: AppColors.textPrimary),
-          ),
-          backgroundColor: AppColors.bgMid,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    showAppSnackBar(context, message: message);
   }
 
   void _showUndoSnackBar(NotificationsViewModel viewModel, String id) {
@@ -208,34 +199,24 @@ class _NotificationsPageState extends State<NotificationsPage> {
   Future<void> _confirmDeleteAll() async {
     final viewModel = _viewModel;
     if (viewModel == null) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showGlassDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.bgMid,
-        title: const Text(
-          '¿Eliminar todas las notificaciones?',
-          style: TextStyle(color: AppColors.textPrimary),
-        ),
-        content: const Text(
-          'Se borrarán todas tus notificaciones. Esta acción no se puede '
-          'deshacer.',
-          style: TextStyle(color: AppColors.textSecondary),
-        ),
+      builder: (dialogContext) => GlassDialog(
+        title: '¿Eliminar todas las notificaciones?',
+        message:
+            'Se borrarán todas tus notificaciones. Esta acción no se puede '
+            'deshacer.',
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text(
-              'Cancelar',
-              style: TextStyle(color: AppColors.textPrimary),
-            ),
-          ),
-          TextButton(
+          PrimaryButton(
             key: const Key('notifications-delete-all-confirm'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text(
-              'Eliminar todas',
-              style: TextStyle(color: AppColors.dangerText),
-            ),
+            label: 'Eliminar todas',
+            variant: PrimaryButtonVariant.destructive,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+          ),
+          SecondaryButton(
+            label: 'Cancelar',
+            expand: true,
+            onPressed: () => Navigator.of(dialogContext).pop(false),
           ),
         ],
       ),

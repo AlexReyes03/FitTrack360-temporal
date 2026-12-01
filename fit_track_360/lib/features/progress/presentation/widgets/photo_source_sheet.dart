@@ -1,50 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../../design_system/tokens/app_colors.dart';
+import '../../../../design_system/components/glass_bottom_sheet.dart';
 
-/// Hoja «Cámara / Galería» para elegir el origen de una foto de progreso.
-/// Devuelve `null` si se cierra sin elegir.
+/// Hoja glass «Cámara / Galería» para elegir el origen de una foto de
+/// progreso. Devuelve `null` si se cierra sin elegir.
 ///
-/// Se abre en el navigator raíz para que la hoja y su scrim cubran la barra
-/// inferior del shell y no se pueda cambiar de pestaña con la hoja abierta
-/// (#255). Cuando entre `showGlassBottomSheet` (#243) esta hoja se migra a ese
-/// helper, que ya abre en el navigator raíz por defecto.
+/// [showGlassBottomSheet] la abre en el navigator raíz, así la hoja y su scrim
+/// cubren la barra inferior del shell y no se puede cambiar de pestaña con la
+/// hoja abierta (#255).
 Future<ImageSource?> showPhotoSourceSheet(BuildContext context) {
-  return showModalBottomSheet<ImageSource>(
+  return showGlassBottomSheet<ImageSource>(
     context: context,
-    useRootNavigator: true,
-    backgroundColor: AppColors.bgMid,
-    builder: (context) {
-      return SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(
-                Icons.photo_camera_outlined,
-                color: AppColors.textPrimary,
-              ),
-              title: const Text(
-                'Cámara',
-                style: TextStyle(color: AppColors.textPrimary),
-              ),
-              onTap: () => Navigator.pop(context, ImageSource.camera),
-            ),
-            ListTile(
-              leading: const Icon(
-                Icons.photo_library_outlined,
-                color: AppColors.textPrimary,
-              ),
-              title: const Text(
-                'Galería',
-                style: TextStyle(color: AppColors.textPrimary),
-              ),
-              onTap: () => Navigator.pop(context, ImageSource.gallery),
-            ),
-          ],
+    title: 'Foto de progreso',
+    builder: (sheetContext) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GlassSheetAction(
+          icon: Icons.photo_camera_outlined,
+          label: 'Cámara',
+          onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
         ),
-      );
-    },
+        GlassSheetAction(
+          icon: Icons.photo_library_outlined,
+          label: 'Galería',
+          onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+        ),
+      ],
+    ),
   );
 }

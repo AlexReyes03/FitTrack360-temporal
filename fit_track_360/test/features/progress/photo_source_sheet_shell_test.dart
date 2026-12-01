@@ -1,3 +1,6 @@
+import 'package:fit_track_360/design_system/components/glass_bottom_sheet.dart';
+import 'package:fit_track_360/design_system/components/glass_dialog.dart';
+import 'package:fit_track_360/design_system/tokens/app_colors.dart';
 import 'package:fit_track_360/features/progress/presentation/widgets/photo_source_sheet.dart';
 import 'package:fit_track_360/features/home/presentation/app_shell_page.dart';
 import 'package:fit_track_360/features/home/presentation/widgets/glass_bottom_nav_bar.dart';
@@ -5,6 +8,7 @@ import 'package:fit_track_360/features/notifications/data/push_device_lifecycle_
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 class _NoopPushDevice implements PushDeviceLifecycle {
   @override
@@ -114,5 +118,42 @@ void main() {
     expect(find.text('abrir-hoja'), findsOneWidget);
     // El toque solo cerró la hoja; no queda abierta en otra pestaña.
     expect(find.text('Cámara'), findsNothing);
+  });
+
+  testWidgets('la hoja usa el estilo glass del DS con título (QA-03)', (
+    tester,
+  ) async {
+    await _openSheet(tester);
+
+    expect(find.byType(ListTile), findsNothing);
+    expect(find.byType(GlassSheetAction), findsNWidgets(2));
+    expect(find.text('Foto de progreso'), findsOneWidget);
+    final sheet = tester.widget<BottomSheet>(find.byType(BottomSheet));
+    expect(sheet.backgroundColor, AppColors.bgMid);
+    final barriers = tester.widgetList<ModalBarrier>(find.byType(ModalBarrier));
+    expect(barriers.map((b) => b.color), contains(glassBarrierColor));
+  });
+
+  testWidgets('elegir «Galería» devuelve ImageSource.gallery', (tester) async {
+    ImageSource? picked;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async =>
+                  picked = await showPhotoSourceSheet(context),
+              child: const Text('abrir'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Galería'));
+    await tester.pumpAndSettle();
+
+    expect(picked, ImageSource.gallery);
   });
 }

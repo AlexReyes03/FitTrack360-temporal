@@ -114,5 +114,10 @@ abstract final class AppFormat {
     return longDate(local);
   }
 
+  /// Día relativo y hora: «Hoy · 3:39», «Ayer · 18:30» y, pasada una semana,
+  /// «10 nov 2026 · 7:05». Formato único de Inicio y del historial de Entrenos.
+  static String relativeDateTime(DateTime value, {DateTime? now}) =>
+      '${relativeDay(value, now: now)} · ${time(value)}';
+
   static String _two(int value) => value.toString().padLeft(2, '0');
 }

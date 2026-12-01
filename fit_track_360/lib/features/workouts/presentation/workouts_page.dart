@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/async_state.dart';
+import '../../../core/format/app_format.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/connectivity_service.dart';
 import '../../../core/widgets/offline_banner.dart';
@@ -299,10 +300,14 @@ class WorkoutHistoryCard extends StatelessWidget {
     super.key,
     required this.session,
     required this.onTap,
+    this.now,
   });
 
   final WorkoutSession session;
   final VoidCallback onTap;
+
+  /// Reloj para la fecha relativa; null usa la hora actual (pruebas).
+  final DateTime? now;
 
   @override
   Widget build(BuildContext context) {
@@ -340,7 +345,11 @@ class WorkoutHistoryCard extends StatelessWidget {
                         children: [
                           Expanded(
                             child: Text(
-                              formatDateTime(session.startedAt),
+                              // Mismo formato relativo que Inicio (QA-07).
+                              AppFormat.relativeDateTime(
+                                session.startedAt,
+                                now: now,
+                              ),
                               style: const TextStyle(
                                 color: AppColors.textPrimary,
                                 fontSize: 15.5,

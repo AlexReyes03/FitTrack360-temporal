@@ -12,6 +12,7 @@ import 'widgets/tracker_controls.dart';
 import 'widgets/tracker_location_section.dart';
 import 'widgets/tracker_sets_section.dart';
 import 'widgets/tracker_timer_section.dart';
+import '../../exercises/presentation/exercise_display_name.dart';
 
 /// Datos visuales del ejercicio activo en el tracker.
 class TrackerExerciseData {
@@ -371,7 +372,8 @@ class _TrackerTopBar extends StatelessWidget {
               ],
             ),
           ),
-          const TrackerTagChip(label: 'Tracker', highlighted: true),
+          // Glosario (#254): «Entrenamiento en curso», no «Tracker».
+          const TrackerTagChip(label: 'En curso', highlighted: true),
         ],
       ),
     );
@@ -452,7 +454,7 @@ class _ExerciseHeaderCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            exercise.name,
+            exerciseDisplayName(exercise.name),
             style: const TextStyle(
               fontWeight: FontWeight.w800,
               fontSize: 22,

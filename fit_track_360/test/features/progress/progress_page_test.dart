@@ -20,10 +20,10 @@ void main() {
     await tester.pumpWidget(wrap(const ProgressPage(usePreviewData: true)));
 
     expect(find.text('Progreso'), findsOneWidget);
-    expect(find.text('7d'), findsOneWidget);
-    expect(find.text('30d'), findsWidgets);
-    expect(find.text('90d'), findsOneWidget);
-    expect(find.text('1y'), findsOneWidget);
+    expect(find.text('7 días'), findsOneWidget);
+    expect(find.text('30 días'), findsWidgets);
+    expect(find.text('90 días'), findsOneWidget);
+    expect(find.text('1 año'), findsOneWidget);
     expect(find.text('Evolución de peso'), findsOneWidget);
     expect(find.text('Nuevo check-in'), findsOneWidget);
 
@@ -68,7 +68,7 @@ void main() {
       wrap(ProgressPage(onRangeChanged: (range) => selected = range)),
     );
 
-    await tester.tap(find.text('90d'));
+    await tester.tap(find.text('90 días'));
     await tester.pumpAndSettle();
 
     expect(selected, ProgressRange.d90);

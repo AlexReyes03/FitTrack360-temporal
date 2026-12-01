@@ -87,6 +87,20 @@ class MeasurementUnits {
     return value == null ? null : distanceToKm(value);
   }
 
+  // --- Campos editables (captura de series) -------------------------------
+
+  /// Texto inicial de un campo de peso en la unidad elegida: hasta 2
+  /// decimales, sin ceros sobrantes (`60`, `62.5`, `132.28`). Con 2 decimales
+  /// el error es < 0.003 kg, así que [parseWeightToKg] devuelve exactamente
+  /// el kg guardado (2 decimales) aunque la persona no toque el campo.
+  String weightInput(double kg) => inputNumber(weightFromKg(kg));
+
+  /// Paso de los botones −/+ del peso: 2.5 kg o 5 lb (discos habituales).
+  double get weightStep => weight == WeightUnit.lb ? 5 : 2.5;
+
+  /// Máximo entero capturable en la unidad elegida sin rebasar [maxKg].
+  int maxWeightInput(double maxKg) => weightFromKg(maxKg).floor();
+
   // --- Presentación -------------------------------------------------------
 
   /// Número del peso en la unidad elegida, sin símbolo (p. ej. `155.4`).
@@ -123,6 +137,11 @@ class MeasurementUnits {
     final rounded = (value * factor).round() / factor;
     return rounded == 0 ? 0.0 : rounded;
   }
+
+  /// Número para un campo editable: hasta 2 decimales, sin ceros sobrantes
+  /// (`60`, `62.5`, `132.28`).
+  static String inputNumber(double value) =>
+      roundTo(value, 2).toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
 
   static String _fixed(double value, int decimals, {bool trimZero = false}) {
     final rounded = roundTo(value, decimals);

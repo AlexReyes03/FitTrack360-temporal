@@ -73,20 +73,15 @@ class _SummaryRow extends StatelessWidget {
 
   final ProgressChartData data;
 
-  String _formatDelta(double delta) {
-    if (delta.abs() < 0.05) return '0.0 kg';
-    final sign = delta > 0 ? '+' : '';
-    return '$sign${delta.toStringAsFixed(1)} kg';
-  }
-
   @override
   Widget build(BuildContext context) {
+    final units = data.units;
     return Row(
       children: [
         Expanded(
           child: _MetricPill(
             label: 'Actual',
-            value: '${data.currentWeightKg.toStringAsFixed(1)} kg',
+            value: units.formatWeight(data.currentWeightKg),
             emphasized: true,
           ),
         ),
@@ -94,14 +89,14 @@ class _SummaryRow extends StatelessWidget {
         Expanded(
           child: _MetricPill(
             label: 'Variación',
-            value: _formatDelta(data.periodDeltaKg),
+            value: units.formatWeightDelta(data.periodDeltaKg),
           ),
         ),
         const SizedBox(width: AppSpacing.xs),
         Expanded(
           child: _MetricPill(
             label: 'Promedio',
-            value: '${data.averageWeightKg.toStringAsFixed(1)} kg',
+            value: units.formatWeight(data.averageWeightKg),
           ),
         ),
       ],
@@ -177,13 +172,10 @@ class _WeightChartPlaceholder extends StatelessWidget {
 
   List<ProgressChartPoint> get points => data.points;
 
-  static String _kg(double value) => '${value.toStringAsFixed(1)} kg';
+  /// Peso guardado en kg, mostrado en la unidad elegida (UX-14).
+  String _kg(double value) => data.units.formatWeight(value);
 
-  static String _signedKg(double delta) {
-    if (delta.abs() < 0.05) return '0.0 kg';
-    final sign = delta > 0 ? '+' : '';
-    return '$sign${delta.toStringAsFixed(1)} kg';
-  }
+  String _signedKg(double delta) => data.units.formatWeightDelta(delta);
 
   /// Resumen textual de la gráfica para lectores de pantalla.
   String _semanticSummary(double minWeight, double maxWeight) {

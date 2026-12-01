@@ -12,9 +12,13 @@ import '../../../core/security/biometric_service.dart';
 import '../../../core/security/local_biometric_service.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/remote_state_views.dart';
+import '../../../design_system/components/glass_dialog.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/components/primary_button.dart';
+import '../../../design_system/components/secondary_button.dart';
 import '../../../design_system/tokens/app_colors.dart';
+import '../../../design_system/tokens/app_radii.dart';
+import '../../../design_system/tokens/app_spacing.dart';
 import '../../../design_system/tokens/app_typography.dart';
 import '../../../design_system/widgets/app_background.dart';
 import '../../../design_system/widgets/ds_text_field.dart';
@@ -223,7 +227,7 @@ class _ProfilePageState extends State<ProfilePage> {
   void _goBack() => context.canPop() ? context.pop() : context.go('/app');
 
   Future<void> _confirmDiscard() async {
-    final discard = await showProfileGlassDialog<bool>(
+    final discard = await showGlassDialog<bool>(
       context: context,
       builder: (context) => const _ConfirmDialog(
         title: '¿Descartar cambios?',
@@ -249,7 +253,7 @@ class _ProfilePageState extends State<ProfilePage> {
       return;
     }
     if (json == null) return;
-    await showProfileGlassDialog<void>(
+    await showGlassDialog<void>(
       context: context,
       builder: (context) => _ExportFallbackDialog(json: json),
     );
@@ -264,7 +268,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   /// UX-07: cerrar sesión pide confirmación antes de limpiar la sesión.
   Future<void> _logout() async {
-    final confirmed = await showProfileGlassDialog<bool>(
+    final confirmed = await showGlassDialog<bool>(
       context: context,
       builder: (context) => const _ConfirmDialog(
         title: '¿Cerrar sesión?',
@@ -282,35 +286,15 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _deleteAccount() async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showGlassDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.bgMid,
-        title: const Text(
-          'Eliminar mi cuenta',
-          style: TextStyle(color: AppColors.textPrimary),
-        ),
-        content: const Text(
-          'Se solicitará la eliminación de tu cuenta y de los datos asociados. '
-          'Esta acción no se puede deshacer.',
-          style: TextStyle(color: AppColors.textSecondary),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text(
-              'Cancelar',
-              style: TextStyle(color: AppColors.textPrimary),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text(
-              'Eliminar',
-              style: TextStyle(color: AppColors.warningText),
-            ),
-          ),
-        ],
+      builder: (context) => const _ConfirmDialog(
+        title: 'Eliminar mi cuenta',
+        message:
+            'Se solicitará la eliminación de tu cuenta y de los datos '
+            'asociados. Esta acción no se puede deshacer.',
+        confirmLabel: 'Eliminar',
+        confirmKey: Key('delete-account-confirm'),
       ),
     );
     if (confirmed != true || !mounted) return;
@@ -330,29 +314,15 @@ class _ProfilePageState extends State<ProfilePage> {
     await _vm.logout(revokeRemote: false);
     if (!mounted) return;
 
-    await showDialog<void>(
+    await showGlassDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.bgMid,
-        title: const Text(
-          'Cuenta eliminada',
-          style: TextStyle(color: AppColors.textPrimary),
-        ),
-        content: const Text(
-          'El servidor confirmó la eliminación de tu cuenta. Se cerrará la '
-          'sesión en este dispositivo.',
-          style: TextStyle(color: AppColors.textSecondary),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text(
-              'Entendido',
-              style: TextStyle(color: AppColors.textPrimary),
-            ),
-          ),
-        ],
+      builder: (context) => const _NoticeDialog(
+        title: 'Cuenta eliminada',
+        message:
+            'El servidor confirmó la eliminación de tu cuenta. Se cerrará la '
+            'sesión en este dispositivo.',
+        actionLabel: 'Entendido',
       ),
     );
     if (!mounted) return;
@@ -360,27 +330,13 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _promptLogin() async {
-    await showDialog<void>(
+    await showGlassDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.bgMid,
-        title: const Text(
-          'Sesión expirada',
-          style: TextStyle(color: AppColors.textPrimary),
-        ),
-        content: const Text(
-          'Tu sesión ya no es válida. Inicia sesión de nuevo para continuar.',
-          style: TextStyle(color: AppColors.textSecondary),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text(
-              'Iniciar sesión',
-              style: TextStyle(color: AppColors.textPrimary),
-            ),
-          ),
-        ],
+      builder: (context) => const _NoticeDialog(
+        title: 'Sesión expirada',
+        message:
+            'Tu sesión ya no es válida. Inicia sesión de nuevo para continuar.',
+        actionLabel: 'Iniciar sesión',
       ),
     );
     if (!mounted) return;
@@ -730,46 +686,38 @@ class _ExportFallbackDialogState extends State<_ExportFallbackDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('Tus datos exportados', style: _sectionTitle),
-        const SizedBox(height: 6),
-        const Text(
-          'Copia este texto y guárdalo donde prefieras.',
-          style: _secondary,
-        ),
-        const SizedBox(height: 12),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 320),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: AppColors.inputFill,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.glassBorder),
-            ),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(12),
-              child: SelectableText(
-                widget.json,
-                style: AppTypography.meta.copyWith(
-                  fontWeight: FontWeight.w400,
-                  height: 1.4,
-                ),
+    return GlassDialog(
+      title: 'Tus datos exportados',
+      message: 'Copia este texto y guárdalo donde prefieras.',
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 320),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: AppColors.inputFill,
+            borderRadius: BorderRadius.circular(AppRadii.option),
+            border: Border.all(color: AppColors.glassBorder),
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            child: SelectableText(
+              widget.json,
+              style: AppTypography.meta.copyWith(
+                fontWeight: FontWeight.w400,
+                height: 1.4,
               ),
             ),
           ),
         ),
-        const SizedBox(height: 16),
+      ),
+      actions: [
         PrimaryButton(
           key: const Key('export-copy-button'),
           label: _copied ? 'Copiado' : 'Copiar',
           onPressed: _copy,
         ),
-        const SizedBox(height: 10),
-        ProfileGlassButton(
+        SecondaryButton(
           label: 'Cerrar',
+          expand: true,
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],
@@ -796,30 +744,47 @@ class _ConfirmDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(title, style: _sectionTitle),
-        const SizedBox(height: 8),
-        Text(
-          message,
-          style: AppTypography.body.copyWith(
-            color: AppColors.textSecondary,
-            height: 1.45,
-          ),
-        ),
-        const SizedBox(height: 20),
+    return GlassDialog(
+      title: title,
+      message: message,
+      actions: [
         PrimaryButton(
           key: confirmKey,
           label: confirmLabel,
           variant: PrimaryButtonVariant.destructive,
           onPressed: () => Navigator.of(context).pop(true),
         ),
-        const SizedBox(height: 10),
-        ProfileGlassButton(
+        SecondaryButton(
           label: cancelLabel,
+          expand: true,
           onPressed: () => Navigator.of(context).pop(false),
+        ),
+      ],
+    );
+  }
+}
+
+/// Aviso glass de una sola acción (cuenta eliminada, sesión expirada).
+class _NoticeDialog extends StatelessWidget {
+  const _NoticeDialog({
+    required this.title,
+    required this.message,
+    required this.actionLabel,
+  });
+
+  final String title;
+  final String message;
+  final String actionLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassDialog(
+      title: title,
+      message: message,
+      actions: [
+        PrimaryButton(
+          label: actionLabel,
+          onPressed: () => Navigator.of(context).pop(),
         ),
       ],
     );

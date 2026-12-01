@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fit_track_360/core/network/api_client.dart';
 import 'package:fit_track_360/core/notifications/reminder_service.dart';
 import 'package:fit_track_360/core/widgets/remote_state_views.dart';
+import 'package:fit_track_360/design_system/components/glass_dialog.dart';
 import 'package:fit_track_360/design_system/components/glass_surface.dart';
 import 'package:fit_track_360/core/session_storage.dart';
 import 'package:fit_track_360/design_system/components/primary_button.dart';
@@ -443,6 +444,37 @@ void main() {
       expect(find.text('Cuenta eliminada'), findsNothing);
     });
 
+    testWidgets('eliminar cuenta usa el diálogo glass con botón rojo (QA-03)', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      await _pump(tester, deps);
+      await tester.tap(find.text('Eliminar mi cuenta'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(GlassDialog), findsOneWidget);
+      final confirm = tester.widget<PrimaryButton>(
+        find.byKey(const Key('delete-account-confirm')),
+      );
+      expect(confirm.label, 'Eliminar');
+      expect(confirm.variant, PrimaryButtonVariant.destructive);
+
+      await tester.tap(find.byKey(const Key('delete-account-confirm')));
+      await tester.pumpAndSettle();
+
+      // El aviso de «Cuenta eliminada» también es glass.
+      expect(find.text('Cuenta eliminada'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        find.ancestor(
+          of: find.text('Cuenta eliminada'),
+          matching: find.byType(GlassDialog),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets(
       'eliminar cuenta confirmada: limpia la sesión antes del diálogo',
       (tester) async {
@@ -551,6 +583,14 @@ void main() {
 
       expect(find.text('Cuenta eliminada'), findsNothing);
       expect(find.text('Sesión expirada'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        find.ancestor(
+          of: find.text('Sesión expirada'),
+          matching: find.byType(GlassDialog),
+        ),
+        findsOneWidget,
+      );
       expect(deps.storage.accessToken, 'access');
       expect(find.text('login'), findsNothing);
 
@@ -1205,6 +1245,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('¿Cerrar sesión?'), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.text('¿Cerrar sesión?'),
+          matching: find.byType(GlassDialog),
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
 

@@ -1,3 +1,4 @@
+import 'package:fit_track_360/core/units/measurement_units.dart';
 import 'package:fit_track_360/features/workouts/domain/exercise_reference.dart';
 import 'package:fit_track_360/features/workouts/presentation/widgets/previous_set_reference.dart';
 import 'package:flutter/material.dart';
@@ -58,5 +59,47 @@ void main() {
     );
 
     expect(find.text('Sin registro anterior'), findsOneWidget);
+  });
+
+  testWidgets('UX-14: con lb convierte la referencia guardada en kg', (
+    tester,
+  ) async {
+    final reference = PreviousSetReference(
+      performedAt: DateTime.utc(2026, 11, 10),
+      weightKg: 60,
+      reps: 10,
+    );
+
+    await tester.pumpWidget(
+      _host(
+        PreviousSetReferenceView(
+          reference: reference,
+          units: const MeasurementUnits(weight: WeightUnit.lb),
+        ),
+      ),
+    );
+
+    expect(find.text('Anterior: 132.3 lb × 10'), findsOneWidget);
+  });
+
+  testWidgets('UX-14: una serie previa de 0 kg se muestra como 0 lb', (
+    tester,
+  ) async {
+    final reference = PreviousSetReference(
+      performedAt: DateTime.utc(2026, 11, 10),
+      weightKg: 0,
+      reps: 10,
+    );
+
+    await tester.pumpWidget(
+      _host(
+        PreviousSetReferenceView(
+          reference: reference,
+          units: const MeasurementUnits(weight: WeightUnit.lb),
+        ),
+      ),
+    );
+
+    expect(find.text('Anterior: 0 lb × 10'), findsOneWidget);
   });
 }

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:fit_track_360/design_system/components/glass_dialog.dart';
+import 'package:fit_track_360/design_system/components/primary_button.dart';
 import 'package:fit_track_360/features/notifications/domain/app_notification.dart';
 import 'package:fit_track_360/features/notifications/domain/notifications_repository.dart';
 import 'package:fit_track_360/features/notifications/presentation/notifications_page.dart';
@@ -330,6 +332,13 @@ void main() {
 
     expect(find.text('¿Eliminar todas las notificaciones?'), findsOneWidget);
     expect(viewModel.notifications, hasLength(before));
+    // QA-03: diálogo glass del DS con botón rojo, no AlertDialog Material.
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(GlassDialog), findsOneWidget);
+    final confirm = tester.widget<PrimaryButton>(
+      find.byKey(const Key('notifications-delete-all-confirm')),
+    );
+    expect(confirm.variant, PrimaryButtonVariant.destructive);
 
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();

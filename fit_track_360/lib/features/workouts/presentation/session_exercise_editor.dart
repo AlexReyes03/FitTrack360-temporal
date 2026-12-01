@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/format/app_format.dart';
 import '../../../core/network/api_client.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/tokens/app_colors.dart';
@@ -142,7 +143,7 @@ class _BlockCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${block.sets.length} series × $reps reps',
+                      '${AppFormat.sets(block.sets.length)} × $reps reps',
                       style: AppTypography.caption,
                     ),
                   ],

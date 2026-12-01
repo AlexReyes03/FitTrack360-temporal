@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:fit_track_360/core/network/api_client.dart';
+import 'package:fit_track_360/design_system/components/glass_dialog.dart';
 import 'package:fit_track_360/design_system/components/primary_button.dart';
 import 'package:fit_track_360/design_system/tokens/app_colors.dart';
 import 'package:fit_track_360/features/auth/data/auth_api.dart';
@@ -78,41 +79,123 @@ void main() {
     ]);
   });
 
-  testWidgets('pide confirmación antes de eliminar', (tester) async {
-    final api = _RecordingWorkoutsApi();
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: TextButton(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => WorkoutDetailPage(
-                    sessionId: 'actual',
-                    repository: FakeWorkoutsRepository(
-                      sessions: [repeatableSession()],
-                    ),
-                    api: api,
-                  ),
-                ),
+  group('eliminar desde el detalle (QA-01)', () {
+    Future<FakeWorkoutsRepository> openDetail(
+      WidgetTester tester, {
+      Object? deleteError,
+    }) async {
+      final repository = FakeWorkoutsRepository(
+        sessions: [repeatableSession()],
+        deleteError: deleteError,
+      );
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, _) => Scaffold(
+              body: TextButton(
+                onPressed: () => context.push('/detalle'),
+                child: const Text('Abrir'),
               ),
-              child: const Text('Abrir'),
             ),
           ),
+          GoRoute(
+            path: '/detalle',
+            builder: (_, _) => WorkoutDetailPage(
+              sessionId: 'actual',
+              repository: repository,
+              api: _RecordingWorkoutsApi(),
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.tap(find.text('Abrir'));
+      await tester.pumpAndSettle();
+      return repository;
+    }
+
+    testWidgets('«Eliminar sesión» se ve sin desplazar la pantalla', (
+      tester,
+    ) async {
+      await openDetail(tester);
+
+      expect(find.text('Eliminar sesión').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('pide confirmación glass destructiva antes de eliminar', (
+      tester,
+    ) async {
+      final repository = await openDetail(tester);
+
+      await tester.tap(find.text('Eliminar sesión'));
+      await tester.pumpAndSettle();
+
+      expect(repository.deletedIds, isEmpty);
+      expect(find.byType(GlassDialog), findsOneWidget);
+      expect(find.text('¿Eliminar esta sesión?'), findsOneWidget);
+      final confirm = tester.widget<PrimaryButton>(
+        find.widgetWithText(PrimaryButton, 'Eliminar'),
+      );
+      expect(confirm.variant, PrimaryButtonVariant.destructive);
+
+      await tester.tap(find.text('Eliminar'));
+      await tester.pumpAndSettle();
+
+      expect(repository.deletedIds, ['actual']);
+      expect(find.text('Abrir'), findsOneWidget);
+    });
+
+    testWidgets('cancelar no elimina', (tester) async {
+      final repository = await openDetail(tester);
+
+      await tester.tap(find.text('Eliminar sesión'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+
+      expect(repository.deletedIds, isEmpty);
+      expect(find.text('Sesión'), findsOneWidget);
+    });
+
+    testWidgets('si falla muestra el error y se queda en el detalle', (
+      tester,
+    ) async {
+      await openDetail(tester, deleteError: StateError('red'));
+
+      await tester.tap(find.text('Eliminar sesión'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Eliminar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(workoutDeleteFailedMessage), findsOneWidget);
+      expect(find.text('Sesión'), findsOneWidget);
+    });
+  });
+
+  group('zona del entrenamiento (QA-01)', () {
+    testWidgets('muestra la zona manual capturada', (tester) async {
+      await _pump(
+        tester,
+        FakeWorkoutsRepository(
+          sessions: [fakeSession(location: 'Parque La Mexicana')],
         ),
-      ),
-    );
-    await tester.tap(find.text('Abrir'));
-    await tester.pumpAndSettle();
-    await _scrollTo(tester, find.text('Eliminar sesión'));
-    await tester.tap(find.text('Eliminar sesión'));
-    await tester.pumpAndSettle();
-    expect(api.deleted, isEmpty);
-    expect(find.text('¿Eliminar esta sesión?'), findsOneWidget);
-    await tester.tap(find.text('Eliminar'));
-    await tester.pumpAndSettle();
-    expect(api.deleted, ['actual']);
+      );
+      await tester.pumpAndSettle();
+
+      await _scrollTo(tester, find.text('Parque La Mexicana'));
+      expect(find.text('Ubicación'), findsOneWidget);
+      expect(find.text('Parque La Mexicana'), findsOneWidget);
+    });
+
+    testWidgets('sin zona no muestra la sección', (tester) async {
+      await _pump(tester, FakeWorkoutsRepository(sessions: [fakeSession()]));
+      await tester.pumpAndSettle();
+
+      await _scrollTo(tester, find.text('Notas'));
+      expect(find.text('Ubicación'), findsNothing);
+    });
   });
 
   testWidgets('muestra duración, volumen, series, ejercicios y notas', (

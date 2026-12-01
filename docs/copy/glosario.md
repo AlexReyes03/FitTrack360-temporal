@@ -54,6 +54,7 @@ La fuente única es `AppFormat` (`fit_track_360/lib/core/format/app_format.dart`
 | Dato | Formato | Ejemplo |
 | --- | --- | --- |
 | Números | Coma para miles, punto decimal, hasta 1 decimal y sin ceros sobrantes. | `8,450`, `60`, `60.5` |
+| Cantidades con sustantivo | Singular solo con 1, con `AppFormat.count` (series: `AppFormat.sets`). | `1 serie`, `2 series`, `0 series` |
 | Progreso hacia una meta | `actual / meta unidad` | `8,450 / 10,000 pasos` |
 | Lo que falta | Nunca «Restan 0» ni negativos. | `Restan 1,700 kcal`, `Meta alcanzada`, `Excedes la meta por 250 kcal` |
 | Unidades | Espacio entre número y unidad, unidad en minúsculas y sin punto. Porcentaje pegado. | `70.5 kg`, `155.4 lb`, `120 g`, `2,150 kcal`, `3.11 km`, `45 min`, `90 s`, `18%` |

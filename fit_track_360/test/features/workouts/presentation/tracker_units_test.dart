@@ -176,7 +176,7 @@ void main() {
 
     expect(
       (repo.createdPayloads.single['sets'] as List).single['weight'],
-      61.23,
+      closeTo(61.2349700, 1e-6),
     );
   });
 

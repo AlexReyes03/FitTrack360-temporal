@@ -310,7 +310,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('weight-0-0')), '135');
     await tester.pump();
 
-    expect(vm.sets.single.weightKg, 61.23);
+    expect(vm.sets.single.weightKg, closeTo(61.2349700, 1e-6));
   });
 
   testWidgets('Refs #281: la serie pide Repeticiones antes que Peso', (

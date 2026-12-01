@@ -4,8 +4,10 @@
 /// mostrar y para capturar:
 /// - Mostrar: kg/km → unidad elegida, redondeo «mitad lejos de cero» a 1
 ///   decimal en peso y 2 en distancia.
-/// - Capturar: unidad elegida → kg con 2 decimales y km con 3 (metros), para
-///   que el valor guardado vuelva a mostrarse igual que se capturó.
+/// - Capturar: en kg se guarda lo escrito (2 decimales); en lb se guarda la
+///   conversión exacta a kg, SIN redondear, para que el único redondeo sea el
+///   de presentación (180 lb → 81.6466 kg → `81.6 kg` y `180.0 lb`; guardar
+///   81.65 y volver a redondear daba `81.7 kg`). Distancia: km con 3 decimales.
 /// - Campos precargados: se muestran con el redondeo de presentación y, si no
 ///   se tocan, se guarda el kg original (`weightInputToKg`).
 library;
@@ -43,7 +45,8 @@ class MeasurementUnits {
   /// Definición exacta de la milla terrestre internacional.
   static const double kmPerMi = 1.609344;
 
-  /// Decimales con que se guarda un peso capturado (kg).
+  /// Decimales con que se guarda un peso capturado directamente en kg. Lo
+  /// capturado en lb se convierte sin redondear (ver cabecera).
   static const int storedWeightDecimals = 2;
 
   /// Decimales con que se guarda una distancia capturada (km).
@@ -64,11 +67,12 @@ class MeasurementUnits {
 
   // --- Captura: unidad elegida → métrico redondeado ----------------------
 
-  /// Convierte un peso capturado en la unidad elegida a kg (2 decimales).
-  double weightToKg(double value) => roundTo(
-    weight == WeightUnit.lb ? value * kgPerLb : value,
-    storedWeightDecimals,
-  );
+  /// Convierte un peso capturado en la unidad elegida a kg: en kg con 2
+  /// decimales; en lb la conversión exacta, sin redondeo intermedio, para no
+  /// redondear dos veces al mostrar.
+  double weightToKg(double value) => weight == WeightUnit.lb
+      ? value * kgPerLb
+      : roundTo(value, storedWeightDecimals);
 
   /// Convierte una distancia capturada en la unidad elegida a km (3 decimales).
   double distanceToKm(double value) => roundTo(

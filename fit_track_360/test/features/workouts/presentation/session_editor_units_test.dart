@@ -73,15 +73,15 @@ void main() {
       expect(vm.sets.map((s) => s.weightKg), [60, 102.5, 37.13]);
     });
 
-    test('lo capturado en lb se guarda en kg (2 decimales)', () {
+    test('lo capturado en lb se guarda en kg sin redondeo', () {
       final vm = SessionEditorViewModel(initial: _draft([0]), units: _pounds);
       addTearDown(vm.dispose);
 
       vm.setWeight(0, 0, '135');
-      expect(vm.sets.single.weightKg, 61.23);
+      expect(vm.sets.single.weightKg, closeTo(61.2349700, 1e-6));
 
       vm.setWeight(0, 0, '155,4');
-      expect(vm.sets.single.weightKg, 70.49);
+      expect(vm.sets.single.weightKg, closeTo(70.4882543, 1e-6));
     });
 
     test('los botones −/+ avanzan de 5 en 5 lb', () {

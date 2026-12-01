@@ -111,7 +111,7 @@ void main() {
         ),
       );
 
-      expect(metrics.created.single.weightKg, 68.04);
+      expect(metrics.created.single.weightKg, closeTo(68.0388555, 1e-6));
       vm.dispose();
     });
   });
@@ -137,7 +137,7 @@ void main() {
       await tester.tap(find.text('Guardar check-in'));
       await tester.pump();
 
-      expect(submitted?.weightKg, 68.04);
+      expect(submitted?.weightKg, closeTo(68.0388555, 1e-6));
     });
 
     testWidgets('el check-in en lb avisa el rango en libras', (tester) async {

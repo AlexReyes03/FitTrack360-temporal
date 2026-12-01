@@ -206,11 +206,11 @@ El API usa un solo puerto de desarrollo: `PORT=3000` (ver `.env.example`). `src/
 lo valida al arrancar: si `PORT` no es un entero entre 1 y 65535, el proceso termina con un
 mensaje en vez de quedar escuchando en otro lado.
 
-| Cómo corre el API                         | URL desde la Mac/PC     | URL desde la app                                                                      |
-| ----------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------- |
-| `pnpm start:dev`                          | `http://localhost:3000` | Emulador Android: `http://10.0.2.2:3000` (default de Flutter)                         |
-| Docker desde `pnpm dev` (`-p PORT:PORT`)  | `http://localhost:3000` | Teléfono físico: el panel aplica `adb reverse tcp:3000` y usa `http://localhost:3000` |
-| `docker compose up -d` (`127.0.0.1:3000`) | `http://localhost:3000` | Igual que arriba: emulador `10.0.2.2:3000`, teléfono con `adb reverse tcp:3000`       |
+| Cómo corre el API                          | URL desde la Mac/PC     | URL desde la app                                                                      |
+| ------------------------------------------ | ----------------------- | ------------------------------------------------------------------------------------- |
+| `pnpm start:dev`                           | `http://localhost:3000` | Emulador Android: `http://10.0.2.2:3000` (default de Flutter)                         |
+| Docker desde `pnpm dev` (`127.0.0.1:PORT`) | `http://localhost:3000` | Teléfono físico: el panel aplica `adb reverse tcp:3000` y usa `http://localhost:3000` |
+| `docker compose up -d` (`127.0.0.1:3000`)  | `http://localhost:3000` | Igual que arriba: emulador `10.0.2.2:3000`, teléfono con `adb reverse tcp:3000`       |
 
 El compose publica el puerto 3000 fijo (en `127.0.0.1` o en `API_BIND_ADDRESS`) y pasa `PORT` al contenedor, así que con el compose deja
 `PORT=3000`: otro valor haría que el API escuche en un puerto que el compose no publica. El panel

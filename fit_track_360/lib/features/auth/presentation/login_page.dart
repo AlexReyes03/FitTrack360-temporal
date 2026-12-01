@@ -185,6 +185,14 @@ class _LoginPageState extends State<LoginPage> {
               const SizedBox(height: AppSpacing.sm),
               AuthStatusBanner(key: _bannerKey, message: error),
             ],
+            if (error != null && _viewModel.profileMissing)
+              Align(
+                child: AuthTextLink(
+                  key: const Key('recreate-profile-link'),
+                  label: AuthMessages.recreateProfileLink,
+                  onPressed: _busy ? null : () => context.push('/register'),
+                ),
+              ),
             const SizedBox(height: AppSpacing.md),
             GoogleAuthSection(
               onGooglePressed: _submitGoogle,

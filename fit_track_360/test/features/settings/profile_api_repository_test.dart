@@ -135,11 +135,25 @@ void main() {
         ApiClient(storage: FakeSessionStorage(), httpClient: client),
       );
 
-      await repo.deleteAccount();
+      expect(await repo.deleteAccount(), AccountDeletionResult.completed);
 
       expect(requests.single.method, 'DELETE');
       expect(requests.single.url.path, '/api/v1/users/me');
       expect(requests.single.headers['Authorization'], 'Bearer access');
+    });
+
+    test('QA-06: deleteAccount con 202 informa datos borrados e identidad pendiente', () async {
+      final repo = ProfileApiRepository(
+        ApiClient(
+          storage: FakeSessionStorage(),
+          httpClient: MockClient(
+            (_) async =>
+                http.Response(jsonEncode({'identityDeletion': 'pending'}), 202),
+          ),
+        ),
+      );
+
+      expect(await repo.deleteAccount(), AccountDeletionResult.identityPending);
     });
 
     test(

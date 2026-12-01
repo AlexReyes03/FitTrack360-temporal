@@ -253,7 +253,7 @@ void main() {
       await vm.load();
       await pumpEventQueue();
 
-      expect(vm.steps.dataOrNull!.subtitle, 'Contados desde las 08:05 de hoy');
+      expect(vm.steps.dataOrNull!.subtitle, 'Contados desde las 8:05 de hoy');
       vm.dispose();
     });
   });

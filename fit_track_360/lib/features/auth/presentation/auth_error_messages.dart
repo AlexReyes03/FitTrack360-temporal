@@ -40,6 +40,8 @@ String _describeApiFailure(AuthApiException error, AuthFlow flow) {
       return AuthMessages.accountNotSynced;
     case AuthApiFailure.emailNotVerified:
       return AuthMessages.emailNotVerifiedYet;
+    case AuthApiFailure.accountDeleted:
+      return AuthMessages.accountDeleted;
     case AuthApiFailure.invalidSession:
       return AuthMessages.sessionInvalid;
     case AuthApiFailure.emailTaken:

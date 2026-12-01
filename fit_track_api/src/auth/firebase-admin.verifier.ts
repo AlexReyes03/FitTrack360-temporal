@@ -45,8 +45,14 @@ export class FirebaseAdminTokenVerifier implements FirebaseTokenVerifier {
     }
   }
 
+  /** `auth/user-not-found` cuenta como éxito: la identidad ya no existe (QA-06). */
   async deleteUser(uid: string): Promise<void> {
-    await this.getAuthOrThrow().deleteUser(uid);
+    try {
+      await this.getAuthOrThrow().deleteUser(uid);
+    } catch (error) {
+      if ((error as { code?: unknown })?.code === 'auth/user-not-found') return;
+      throw error;
+    }
   }
 
   async revokeRefreshTokens(uid: string): Promise<void> {

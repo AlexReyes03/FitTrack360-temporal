@@ -4,6 +4,7 @@ import { FirebaseAdminTokenVerifier } from '../../src/auth/firebase-admin.verifi
 import { __resetFirebaseAdminApp } from '../support/firebase-admin/app';
 import {
   __resetFirebaseAdminAuth,
+  __setDeleteUser,
   __setVerifyIdToken,
 } from '../support/firebase-admin/auth';
 
@@ -95,5 +96,29 @@ describe('FirebaseAdminTokenVerifier', () => {
         createVerifier().verifyIdToken('token-sin-claim'),
       ).resolves.toMatchObject({ emailVerified: false });
     });
+  });
+
+  it('QA-06: trata auth/user-not-found al borrar como identidad ya eliminada', async () => {
+    __setDeleteUser(async () => {
+      throw Object.assign(new Error('There is no user record.'), {
+        code: 'auth/user-not-found',
+      });
+    });
+
+    await expect(createVerifier().deleteUser('uid-borrado')).resolves.toBe(
+      undefined,
+    );
+  });
+
+  it('QA-06: propaga cualquier otro fallo de deleteUser', async () => {
+    __setDeleteUser(async () => {
+      throw Object.assign(new Error('Quota exceeded'), {
+        code: 'auth/quota-exceeded',
+      });
+    });
+
+    await expect(createVerifier().deleteUser('uid-1')).rejects.toThrow(
+      'Quota exceeded',
+    );
   });
 });

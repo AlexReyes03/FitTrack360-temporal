@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/async_state.dart';
+import '../../../core/format/app_format.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/connectivity_service.dart';
 import '../../../core/widgets/offline_banner.dart';
@@ -18,6 +19,7 @@ import '../../../design_system/tokens/app_radii.dart';
 import '../../../design_system/tokens/app_spacing.dart';
 import '../../../design_system/tokens/app_typography.dart';
 import '../../auth/data/auth_api.dart';
+import '../../exercises/data/exercises_api.dart';
 import '../../home/presentation/widgets/home_navigation_shell.dart';
 import '../data/workout_session.dart';
 import '../data/workouts_api.dart';
@@ -45,9 +47,13 @@ class WorkoutsPage extends StatefulWidget {
     this.profileClient,
     this.apiClientFactory = ApiClient.new,
     this.connectivityService,
+    this.exercisesApi,
   });
 
   final WorkoutsApi? api;
+
+  /// Catálogo para el selector de ejercicios del registro pasado; opcional.
+  final ExercisesApi? exercisesApi;
   final ApiClient? profileClient;
 
   /// Crea el cliente HTTP propio solo cuando no se inyecta [api].
@@ -155,6 +161,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
         builder: (_) => WorkoutFormPage(
           api: _api,
           profileClient: _ownClient ?? widget.profileClient,
+          exercisesApi: widget.exercisesApi,
         ),
       ),
     );
@@ -293,10 +300,14 @@ class WorkoutHistoryCard extends StatelessWidget {
     super.key,
     required this.session,
     required this.onTap,
+    this.now,
   });
 
   final WorkoutSession session;
   final VoidCallback onTap;
+
+  /// Reloj para la fecha relativa; null usa la hora actual (pruebas).
+  final DateTime? now;
 
   @override
   Widget build(BuildContext context) {
@@ -334,7 +345,11 @@ class WorkoutHistoryCard extends StatelessWidget {
                         children: [
                           Expanded(
                             child: Text(
-                              formatDateTime(session.startedAt),
+                              // Mismo formato relativo que Inicio (QA-07).
+                              AppFormat.relativeDateTime(
+                                session.startedAt,
+                                now: now,
+                              ),
                               style: const TextStyle(
                                 color: AppColors.textPrimary,
                                 fontSize: 15.5,

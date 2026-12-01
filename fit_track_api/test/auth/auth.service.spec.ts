@@ -16,7 +16,12 @@ import {
   MockFirebaseTokenVerifier,
   type FirebaseTokenVerifier,
 } from '../../src/auth/firebase-token.verifier';
+import { IdentityDeletionService } from '../../src/auth/identity-deletion.service';
 import { NotificationEventsService } from '../../src/notifications/notification-events.service';
+import {
+  createPendingIdentityTable,
+  firebaseError,
+} from './identity-deletion.fakes';
 
 const anaRegistration: RegisterDto = {
   username: 'ana',
@@ -58,6 +63,7 @@ function createInMemoryStore() {
 
   return {
     accounts,
+    pendingIdentityDeletion: createPendingIdentityTable(),
     user: {
       findUnique: ({
         where,
@@ -108,6 +114,7 @@ describe('AuthService (Firebase Auth)', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         AuthService,
+        IdentityDeletionService,
         { provide: PrismaService, useValue: store },
         {
           provide: FIREBASE_TOKEN_VERIFIER,
@@ -258,6 +265,7 @@ describe('AuthService (Firebase Auth)', () => {
       const moduleRef = await Test.createTestingModule({
         providers: [
           AuthService,
+          IdentityDeletionService,
           { provide: PrismaService, useValue: store },
           { provide: FIREBASE_TOKEN_VERIFIER, useValue: verifier },
         ],
@@ -283,6 +291,83 @@ describe('AuthService (Firebase Auth)', () => {
     });
   });
 
+  describe('identidad huérfana tras eliminar la cuenta (QA-06)', () => {
+    async function serviceWith(deleteUser: (uid: string) => Promise<void>) {
+      const verifier = new MockFirebaseTokenVerifier();
+      verifier.deleteUser = deleteUser;
+      const moduleRef = await Test.createTestingModule({
+        providers: [
+          AuthService,
+          IdentityDeletionService,
+          { provide: PrismaService, useValue: store },
+          { provide: FIREBASE_TOKEN_VERIFIER, useValue: verifier },
+        ],
+      }).compile();
+      return moduleRef.get(AuthService);
+    }
+
+    const markAna = () =>
+      store.pendingIdentityDeletion.rows.push({
+        firebaseUid: 'firebase-ana',
+        attempts: 1,
+        lastError: 'auth/internal-error',
+      });
+
+    it('session reintenta el borrado pendiente y responde «Cuenta eliminada»', async () => {
+      markAna();
+      const deleted: string[] = [];
+      const auth = await serviceWith(async (uid) => {
+        deleted.push(uid);
+      });
+
+      await expect(auth.session(ANA_TOKEN)).rejects.toThrow(
+        new UnauthorizedException('Cuenta eliminada'),
+      );
+      expect(deleted).toEqual(['firebase-ana']);
+      expect(store.pendingIdentityDeletion.rows).toEqual([]);
+    });
+
+    it('si el reintento falla, session responde «Usuario no sincronizado» y conserva la marca', async () => {
+      markAna();
+      const auth = await serviceWith(async () => {
+        throw firebaseError('auth/network-request-failed');
+      });
+
+      await expect(auth.session(ANA_TOKEN)).rejects.toThrow(
+        new UnauthorizedException('Usuario no sincronizado'),
+      );
+      expect(store.pendingIdentityDeletion.rows).toHaveLength(1);
+      expect(store.pendingIdentityDeletion.rows[0].attempts).toBe(2);
+    });
+
+    it('una identidad huérfana sin marca no intenta borrarse', async () => {
+      const deleted: string[] = [];
+      const auth = await serviceWith(async (uid) => {
+        deleted.push(uid);
+      });
+
+      await expect(auth.session(ANA_TOKEN)).rejects.toThrow(
+        new UnauthorizedException('Usuario no sincronizado'),
+      );
+      expect(deleted).toEqual([]);
+    });
+
+    it('register recrea el perfil de una identidad huérfana y cancela su borrado pendiente', async () => {
+      markAna();
+      const profile = await service.register(ANA_TOKEN, anaRegistration);
+
+      expect(profile).toMatchObject({
+        firebaseUid: 'firebase-ana',
+        email: 'ana@test.com',
+      });
+      expect(store.accounts).toHaveLength(1);
+      expect(store.pendingIdentityDeletion.rows).toEqual([]);
+      await expect(service.session(ANA_TOKEN)).resolves.toMatchObject({
+        username: 'ana',
+      });
+    });
+  });
+
   describe('disponibilidad Firebase', () => {
     it('repropaga ServiceUnavailableException sin enmascarar como 401', async () => {
       const unavailableVerifier: FirebaseTokenVerifier = {
@@ -296,6 +381,7 @@ describe('AuthService (Firebase Auth)', () => {
       const moduleRef = await Test.createTestingModule({
         providers: [
           AuthService,
+          IdentityDeletionService,
           { provide: PrismaService, useValue: store },
           { provide: FIREBASE_TOKEN_VERIFIER, useValue: unavailableVerifier },
         ],
@@ -333,6 +419,7 @@ describe('AuthService (Firebase Auth)', () => {
       const moduleRef = await Test.createTestingModule({
         providers: [
           AuthService,
+          IdentityDeletionService,
           { provide: PrismaService, useValue: store },
           {
             provide: FIREBASE_TOKEN_VERIFIER,
@@ -371,6 +458,7 @@ describe('AuthService (Firebase Auth)', () => {
       const moduleRef = await Test.createTestingModule({
         providers: [
           AuthService,
+          IdentityDeletionService,
           { provide: PrismaService, useValue: store },
           {
             provide: FIREBASE_TOKEN_VERIFIER,

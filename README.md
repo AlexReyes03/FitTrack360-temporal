@@ -50,9 +50,9 @@ El comando ejecuta `pnpm install` y después abre un menú interactivo para inic
 - Dispositivos; lista primero los dispositivos físicos conectados por `adb` (USB o Wi-Fi) y después los AVD creados. Requiere el SDK de Android con `ANDROID_HOME` o `ANDROID_SDK_ROOT`
 - iOS (solo en macOS); lista los simuladores de Xcode para encenderlos o apagarlos
 - Flutter; al iniciar pide elegir entre dispositivos Android, simuladores iOS encendidos, iPhone conectados y Chrome (web)
-- PostgreSQL en Docker (puerto `5432`)
+- PostgreSQL en Docker (`127.0.0.1:5432`, contenedor `fittrack-postgres`, volumen `fittrack-pgdata`)
 - Migraciones de Prisma (`migrate deploy`)
-- API NestJS en Docker; la imagen se reconstruye en cada arranque
+- API NestJS en Docker (`127.0.0.1:<PORT>`); la imagen se reconstruye en cada arranque
 
 Teclas: flechas para moverte, Space para iniciar o detener, `R` para recargar estados y Esc para salir.
 
@@ -62,7 +62,37 @@ Al iniciar Flutter, el menú define `API_BASE_URL` con `adb reverse` para dispos
 
 En dispositivos Android, el menú sube el tiempo de apagado de pantalla a 30 minutos mientras Flutter está activo y lo restaura al detenerlo o al salir. Sin eso, cuando el teléfono entra en reposo se pierde la conexión del servicio de Dart y `flutter run` termina con `Lost connection to device.`, aunque la app siga instalada.
 
-Con `P` se abre Prisma Studio en `http://localhost:5555` (`http://localhost:5560` en macOS) para editar tablas y registros desde el navegador. Requiere `fit_track_api/.env`. En macOS se usa 5560 porque el primer emulador de Android ocupa el 5555 para `adb`.
+Con `P` se abre Prisma Studio en `http://localhost:5555` (`http://localhost:5560` en macOS, solo en `127.0.0.1`) para editar tablas y registros desde el navegador. Requiere `fit_track_api/.env`. En macOS se usa 5560 porque el primer emulador de Android ocupa el 5555 para `adb`.
+
+### Red: qué queda abierto
+
+El panel publica todo solo en `127.0.0.1`, igual que `docker compose` (AUD-14), así que nadie en la misma red WiFi (escuela, casa, cafetería) puede conectarse a la base ni a la API:
+
+| Servicio del panel | Dónde escucha                                         |
+| ------------------ | ----------------------------------------------------- |
+| Postgres           | `127.0.0.1:5432`                                      |
+| API                | `127.0.0.1:<PORT>` (`API_BIND_ADDRESS` lo cambia)     |
+| Prisma Studio      | `127.0.0.1:5555` (`5560` en macOS)                    |
+| Emulador Android   | consola y `adb` en `127.0.0.1` (default del emulador) |
+
+Postgres y la API comparten la red de Docker `fittrack-dev`: la API llega a la base por `fittrack-postgres:5432` y no por `host.docker.internal`, así que también funciona en Linux, donde `host-gateway` no alcanza un puerto publicado solo en `127.0.0.1`. El usuario, la contraseña y la base del contenedor salen del `DATABASE_URL` de `fit_track_api/.env` (o del de `.env.example` si está vacío); el script ya no trae una contraseña fija.
+
+El emulador de Android (`10.0.2.2`), el simulador de iOS (`127.0.0.1`), Chrome (`localhost`) y un teléfono Android con `adb reverse` llegan al host por loopback, así que siguen funcionando. Un iPhone físico entra por la IP LAN de la Mac: solo mientras pruebas, abre el panel con la API en todas las interfaces y reinicia la fila API:
+
+```bash
+API_BIND_ADDRESS=0.0.0.0 pnpm dev
+```
+
+También se puede poner `API_BIND_ADDRESS=0.0.0.0` en `fit_track_api/.env`. Postgres y Prisma Studio siguen en `127.0.0.1` aunque cambies la variable. Al terminar, vuelve a abrir el panel sin ella y reinicia la API.
+
+**Si ya tenías `fittrack-postgres` de antes.** Los contenedores creados por versiones anteriores del panel publican `0.0.0.0:5432`. La fila PostgreSQL lo marca en amarillo (`abierto a la red`). Detenlo con Space y vuelve a iniciarlo: el panel lo recrea en `127.0.0.1:5432` dentro de la red `fittrack-dev` y conserva el volumen `fittrack-pgdata` con tus datos (la contraseña guardada en el volumen no cambia). Si prefieres hacerlo a mano:
+
+```bash
+docker rm -f fittrack-postgres   # el volumen fittrack-pgdata se conserva
+pnpm dev                         # Space en PostgreSQL lo crea de nuevo en 127.0.0.1
+```
+
+Si tu `fittrack-postgres` no usa el volumen `fittrack-pgdata`, el panel no lo recrea (perderías los datos) y solo muestra el aviso; respáldalo antes de borrarlo.
 
 En Windows, Flutter y Prisma Studio se abren en Windows Terminal si está instalado: el primer proceso crea la ventana y los siguientes agregan una pestaña en esa misma ventana. Si no está instalado, se usa la consola clásica con una ventana por proceso.
 
@@ -75,7 +105,7 @@ La fila `iOS` aparece solo en macOS. Si Xcode no está instalado muestra `Sin Xc
 Al iniciar Flutter en iOS, el menú no usa `adb reverse` y define `API_BASE_URL` según el destino:
 
 - Simulador iOS: `http://127.0.0.1:<puerto>`, porque comparte la red de la Mac.
-- iPhone físico: `http://<IP LAN de la Mac>:<puerto>`, porque en el teléfono `127.0.0.1` es el propio teléfono. Antes de lanzar, el menú comprueba que el API responda en esa IP.
+- iPhone físico: `http://<IP LAN de la Mac>:<puerto>`, porque en el teléfono `127.0.0.1` es el propio teléfono. Antes de lanzar, el menú comprueba que el API responda en esa IP; como la API del panel escucha solo en `127.0.0.1`, hay que abrir el panel con `API_BIND_ADDRESS=0.0.0.0` (ver [Red: qué queda abierto](#red-qué-queda-abierto)).
 
 Para el iPhone físico, la Mac y el teléfono deben estar en la misma red Wi-Fi y el firewall de macOS debe permitir conexiones entrantes al puerto del API (Ajustes del Sistema > Red > Firewall). Si el registro falla solo en el teléfono, revisa eso primero.
 

@@ -178,4 +178,33 @@ void main() {
     expect(find.text('VERIFICAR:null'), findsOneWidget);
     expect(find.text(AuthMessages.loginGeneric), findsNothing);
   });
+
+  testWidgets(
+    'QA-06: perfil inexistente muestra «Crear perfil» hacia registro',
+    (tester) async {
+      final auth = FakeAuthService()
+        ..loginError = const AuthApiException(
+          'Usuario no sincronizado',
+          statusCode: 401,
+          serverMessage: 'Usuario no sincronizado',
+        );
+      await _pumpLogin(tester, auth);
+      expect(find.byKey(const Key('recreate-profile-link')), findsNothing);
+
+      await _fill(tester, 'ana@test.com', 'secreta123');
+      await _tapSubmit(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text(AuthMessages.accountNotSynced), findsOneWidget);
+      final link = find.byKey(const Key('recreate-profile-link'));
+      expect(link, findsOneWidget);
+      expect(find.text(AuthMessages.recreateProfileLink), findsOneWidget);
+
+      await tester.ensureVisible(link);
+      await tester.pumpAndSettle();
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(find.text('REGISTER'), findsOneWidget);
+    },
+  );
 }

@@ -16,6 +16,6 @@ No uses 403 para ownership: un 403 confirma que el recurso existe.
 | `FIREBASE_AUTH_MODE` | Comportamiento |
 | --- | --- |
 | `admin` (default) | `firebase-admin` con project + service account |
-| `mock` | Acepta tokens `mock:<uid>:<email>` (tests/CI) |
+| `mock` | Acepta tokens `mock:<uid>:<email>` (tests/CI). Prohibido con `NODE_ENV=production`: la API no arranca (AUD-01) |
 
 Ver checklist manual: `docs/task-planning/firebase-auth-manual-checklist.md`.

@@ -348,6 +348,10 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
     keyboardType: numeric
         ? const TextInputType.numberWithOptions(decimal: true)
         : null,
+    // Nombres de alimentos: sin autocorrección ni sugerencias, el teclado
+    // cambiaba «Avena casera» por «Avena camera» (QA-02).
+    autocorrect: numeric ? null : false,
+    enableSuggestions: numeric ? null : false,
     errorText: _manualErrors[field],
     onChanged: (_) => _clearManualError(field),
   );

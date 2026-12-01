@@ -237,6 +237,9 @@ class _MealItemFormPageState extends State<MealItemFormPage> {
         key: const Key('edit-name'),
         controller: _name,
         label: 'Nombre',
+        // Sin autocorrección: «Avena casera» no debe volverse «Avena camera».
+        autocorrect: false,
+        enableSuggestions: false,
         enabled: !_saving,
         errorText: _fieldErrors[MealItemField.name],
         onChanged: (_) => _clearError(MealItemField.name),

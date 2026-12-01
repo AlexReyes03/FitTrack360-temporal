@@ -581,4 +581,22 @@ void main() {
       expect(find.textContaining('Carbohidratos 260.5 g'), findsOneWidget);
     });
   });
+
+  group('Nombre del alimento sin autocorrección (QA-02)', () {
+    void expectNoAutocorrect(WidgetTester tester, String key) {
+      final field = tester.widget<TextField>(_field(key));
+      expect(field.autocorrect, isFalse, reason: '«Avena casera» → «camera»');
+      expect(field.enableSuggestions, isFalse);
+    }
+
+    testWidgets('en captura manual', (tester) async {
+      await _pumpSearch(tester);
+      expectNoAutocorrect(tester, 'manual-name');
+    });
+
+    testWidgets('al editar un alimento', (tester) async {
+      await _pumpEdit(tester);
+      expectNoAutocorrect(tester, 'edit-name');
+    });
+  });
 }

@@ -641,7 +641,10 @@ void main() {
       expect(find.text('2,150 kcal'), findsOneWidget);
       expect(find.text('Cena · 2,150 kcal'), findsOneWidget);
       expect(find.textContaining('Pizza familiar · 1,200 g'), findsOneWidget);
-      expect(find.textContaining('Carbohidratos 260.5 g'), findsOneWidget);
+      expect(
+        find.textContaining('Carbohidratos\u00A0260.5\u00A0g'),
+        findsOneWidget,
+      );
     });
   });
 

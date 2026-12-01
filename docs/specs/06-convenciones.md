@@ -167,6 +167,7 @@ pnpm dev
 # 5. O levantar servicios manualmente:
 # En una terminal para base de datos y migraciones:
 cd fit_track_api
+# docker-compose.yml exige POSTGRES_PASSWORD (en .env o en el shell)
 docker compose up -d postgres
 npx prisma migrate dev
 npx prisma db seed

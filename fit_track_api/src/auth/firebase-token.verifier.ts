@@ -22,7 +22,8 @@ export const MOCK_ID_TOKEN_PREFIX = 'mock:';
 
 /**
  * Verifier de desarrollo/CI: acepta `mock:<uid>:<email>` sin Admin SDK.
- * No usar en producción.
+ * Prohibido en producción: `validateEnv` y `createTokenVerifier` fallan si
+ * `FIREBASE_AUTH_MODE=mock` con `NODE_ENV=production` (AUD-01).
  */
 export class MockFirebaseTokenVerifier implements FirebaseTokenVerifier {
   async verifyIdToken(idToken: string): Promise<VerifiedFirebaseToken> {

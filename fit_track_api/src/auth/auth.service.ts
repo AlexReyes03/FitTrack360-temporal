@@ -21,6 +21,24 @@ import {
   type VerifiedFirebaseToken,
 } from './firebase-token.verifier';
 
+/** `code` del cuerpo de error cuando el correo del token no está verificado. */
+export const EMAIL_NOT_VERIFIED_CODE = 'EMAIL_NOT_VERIFIED';
+
+/**
+ * AUD-02: register y session vinculan la cuenta por correo, así que exigen
+ * `email_verified === true`. Sin esto, alguien podía crear en Firebase una
+ * cuenta email/contraseña con el correo de otra persona, llamar a register y
+ * dejar a la persona real bloqueada con 409.
+ */
+function assertEmailVerified(verified: VerifiedFirebaseToken): void {
+  if (verified.emailVerified !== true) {
+    throw new UnauthorizedException({
+      code: EMAIL_NOT_VERIFIED_CODE,
+      message: 'Verifica tu correo electrónico para continuar.',
+    });
+  }
+}
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -36,6 +54,7 @@ export class AuthService {
   /** Crea el User de Postgres ligado al UID del ID token. */
   async register(idToken: string, dto: RegisterDto): Promise<AuthUserDto> {
     const verified = await this.verify(idToken);
+    assertEmailVerified(verified);
 
     const byUid = await this.prisma.user.findUnique({
       where: { firebaseUid: verified.uid },
@@ -95,6 +114,7 @@ export class AuthService {
     context?: LoginEventContext,
   ): Promise<AuthUserDto> {
     const verified = await this.verify(idToken);
+    assertEmailVerified(verified);
     const user = await this.prisma.user.findUnique({
       where: { firebaseUid: verified.uid },
     });

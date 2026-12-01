@@ -33,13 +33,17 @@ describe('FirebaseAdminTokenVerifier', () => {
     const calls: Array<{ token: string; checkRevoked?: boolean }> = [];
     __setVerifyIdToken(async (idToken, checkRevoked) => {
       calls.push({ token: idToken, checkRevoked });
-      return { uid: 'uid-1', email: 'ana@test.com' };
+      return { uid: 'uid-1', email: 'ana@test.com', email_verified: true };
     });
 
     const verifier = createVerifier();
     const result = await verifier.verifyIdToken('id-token-demo');
 
-    expect(result).toEqual({ uid: 'uid-1', email: 'ana@test.com' });
+    expect(result).toEqual({
+      uid: 'uid-1',
+      email: 'ana@test.com',
+      emailVerified: true,
+    });
     expect(calls).toEqual([{ token: 'id-token-demo', checkRevoked: true }]);
   });
 
@@ -54,5 +58,42 @@ describe('FirebaseAdminTokenVerifier', () => {
     await expect(
       verifier.verifyIdToken('revoked-token'),
     ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  describe('AUD-02: claim email_verified', () => {
+    it('expone emailVerified=true cuando Firebase firmó el correo como verificado', async () => {
+      __setVerifyIdToken(async () => ({
+        uid: 'uid-1',
+        email: 'ana@test.com',
+        email_verified: true,
+      }));
+
+      await expect(
+        createVerifier().verifyIdToken('token-verificado'),
+      ).resolves.toMatchObject({ emailVerified: true });
+    });
+
+    it('expone emailVerified=false cuando el correo no está verificado', async () => {
+      __setVerifyIdToken(async () => ({
+        uid: 'uid-1',
+        email: 'victima@test.com',
+        email_verified: false,
+      }));
+
+      await expect(
+        createVerifier().verifyIdToken('token-sin-verificar'),
+      ).resolves.toMatchObject({ emailVerified: false });
+    });
+
+    it('trata la ausencia del claim como correo no verificado', async () => {
+      __setVerifyIdToken(async () => ({
+        uid: 'uid-1',
+        email: 'ana@test.com',
+      }));
+
+      await expect(
+        createVerifier().verifyIdToken('token-sin-claim'),
+      ).resolves.toMatchObject({ emailVerified: false });
+    });
   });
 });

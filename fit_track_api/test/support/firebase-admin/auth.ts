@@ -3,6 +3,7 @@
 export type DecodedIdToken = {
   uid: string;
   email?: string;
+  email_verified?: boolean;
 };
 
 type VerifyIdToken = (

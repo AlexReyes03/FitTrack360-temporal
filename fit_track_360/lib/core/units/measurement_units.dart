@@ -6,6 +6,8 @@
 ///   decimal en peso y 2 en distancia.
 /// - Capturar: unidad elegida → kg con 2 decimales y km con 3 (metros), para
 ///   que el valor guardado vuelva a mostrarse igual que se capturó.
+/// - Campos precargados: se muestran con el redondeo de presentación y, si no
+///   se tocan, se guarda el kg original (`weightInputToKg`).
 library;
 
 enum WeightUnit {
@@ -89,11 +91,22 @@ class MeasurementUnits {
 
   // --- Campos editables (captura de series) -------------------------------
 
-  /// Texto inicial de un campo de peso en la unidad elegida: hasta 2
-  /// decimales, sin ceros sobrantes (`60`, `62.5`, `132.28`). Con 2 decimales
-  /// el error es < 0.003 kg, así que [parseWeightToKg] devuelve exactamente
-  /// el kg guardado (2 decimales) aunque la persona no toque el campo.
-  String weightInput(double kg) => inputNumber(weightFromKg(kg));
+  /// Texto inicial de un campo de peso en la unidad elegida, con el mismo
+  /// redondeo de presentación que [formatWeight] (1 decimal, sin «.0» en
+  /// enteros): `60`, `62.5`, `132.3`. Así el campo y «Anterior» muestran lo
+  /// mismo. El kg guardado no se pierde: [weightInputToKg] lo devuelve tal
+  /// cual mientras la persona no cambie el texto.
+  String weightInput(double kg) => weightNumber(kg, trimZero: true);
+
+  /// Kg de un campo de peso: si el texto sigue siendo el precargado para
+  /// [originalKg] devuelve ese kg con su precisión; si cambió, convierte lo
+  /// escrito ([parseWeightToKg]). Null si está vacío o no es un número.
+  double? weightInputToKg(String input, {double? originalKg}) {
+    if (originalKg != null && input.trim() == weightInput(originalKg)) {
+      return originalKg;
+    }
+    return parseWeightToKg(input);
+  }
 
   /// Paso de los botones −/+ del peso: 2.5 kg o 5 lb (discos habituales).
   double get weightStep => weight == WeightUnit.lb ? 5 : 2.5;

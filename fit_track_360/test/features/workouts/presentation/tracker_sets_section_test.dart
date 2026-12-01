@@ -2,6 +2,7 @@ import 'package:fit_track_360/core/units/measurement_units.dart';
 import 'package:fit_track_360/features/workouts/domain/exercise_reference.dart';
 import 'package:fit_track_360/features/workouts/presentation/widgets/tracker_sets_section.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -76,4 +77,54 @@ void main() {
     final weight = tester.getTopLeft(find.text('Peso (kg)')).dy;
     expect(reps, lessThan(weight));
   });
+
+  testWidgets(
+    'QA UX-14: «Anterior: 100 lb × 10» cabe en una línea en un iPhone de 393 pt',
+    (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              // Mismo margen lateral que la lista del tracker.
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: TrackerSetsSection(
+                units: const MeasurementUnits(weight: WeightUnit.lb),
+                sets: [
+                  TrackerSetItem(
+                    id: 'a',
+                    order: 1,
+                    weightText: '100',
+                    repsText: '10',
+                    previousReference: PreviousSetReference(
+                      performedAt: DateTime.utc(2026, 11, 10),
+                      weightKg: 45.359237,
+                      reps: 10,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final text = find.text('Anterior: 100 lb × 10');
+      expect(text, findsOneWidget);
+      final paragraph = tester.renderObject<RenderParagraph>(text);
+      // Un solo renglón.
+      expect(
+        paragraph.size.height,
+        lessThan(paragraph.getMinIntrinsicHeight(double.infinity) * 1.5),
+      );
+      // Va en su propia línea con todo el ancho de la serie (antes compartía
+      // fila con «Serie 1» y dos controles de 48 pt y le quedaban ~90 pt).
+      // La fuente de pruebas mide 1 em por carácter (~2× la del sistema), así
+      // que con 240 pt el texto real (~120 pt a 12 pt) cabe con holgura.
+      expect(paragraph.constraints.maxWidth, greaterThanOrEqualTo(240));
+    },
+  );
 }

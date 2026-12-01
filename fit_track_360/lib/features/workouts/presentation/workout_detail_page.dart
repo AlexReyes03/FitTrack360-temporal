@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/async_state.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/units/units_preference.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/components/primary_button.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
@@ -47,6 +48,10 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
   ApiClient? _client;
   final _shareKey = GlobalKey();
   late final WorkoutDetailViewModel _viewModel;
+
+  /// Redibuja con el ViewModel y con cada cambio kg↔lb de Perfil (UX-14):
+  /// el detalle puede quedar abierto en la pestaña mientras se cambia.
+  late final Listenable _redraw;
   bool _repeating = false;
   bool _deleting = false;
   String? _editError;
@@ -109,6 +114,7 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
       sessionId: widget.sessionId,
       sharer: widget.sharer,
     )..addListener(_onSessionExpired);
+    _redraw = Listenable.merge([_viewModel, appUnitsPreference]);
     _viewModel.load();
   }
 
@@ -187,7 +193,7 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
             ),
             Expanded(
               child: ListenableBuilder(
-                listenable: _viewModel,
+                listenable: _redraw,
                 builder: (context, _) {
                   if (_viewModel.notFound) {
                     return _UnavailableView(

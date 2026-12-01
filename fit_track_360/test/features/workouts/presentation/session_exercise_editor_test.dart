@@ -305,7 +305,7 @@ void main() {
 
     expect(find.text('Peso (lb)'), findsOneWidget);
     expect(find.text('Peso (kg)'), findsNothing);
-    expect(find.text('132.28'), findsOneWidget);
+    expect(find.text('132.3'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('weight-0-0')), '135');
     await tester.pump();

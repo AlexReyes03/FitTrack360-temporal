@@ -68,26 +68,43 @@ void main() {
   });
 
   group('captura de series (texto editable en la unidad elegida)', () {
-    test('weightInput muestra hasta 2 decimales y sin ceros sobrantes', () {
+    test('weightInput usa el redondeo de presentación (1 decimal)', () {
       expect(metric.weightInput(60), '60');
       expect(metric.weightInput(62.5), '62.5');
-      expect(metric.weightInput(62.25), '62.25');
+      expect(metric.weightInput(62.25), '62.3');
+      expect(metric.weightInput(45.36), '45.4');
       expect(metric.weightInput(0), '0');
-      expect(imperial.weightInput(60), '132.28');
+      expect(imperial.weightInput(60), '132.3');
       expect(imperial.weightInput(45.359237), '100');
+      // Igual que formatWeight (lo que muestra «Anterior»), sin el símbolo.
+      expect(
+        metric.formatWeight(45.36, trimZero: true),
+        '${metric.weightInput(45.36)} kg',
+      );
     });
 
-    test('ida y vuelta sin pérdida para todo kg guardado con 2 decimales', () {
-      for (var cents = 0; cents <= 100000; cents += 7) {
-        final kg = cents / 100;
-        for (final units in [metric, imperial]) {
-          expect(
-            units.parseWeightToKg(units.weightInput(kg)),
-            kg,
-            reason: '$kg kg con ${units.weightSymbol}',
-          );
+    test(
+      'ida y vuelta sin pérdida: sin tocar el campo vuelve el kg original',
+      () {
+        for (var cents = 0; cents <= 100000; cents += 7) {
+          final kg = cents / 100;
+          for (final units in [metric, imperial]) {
+            expect(
+              units.weightInputToKg(units.weightInput(kg), originalKg: kg),
+              kg,
+              reason: '$kg kg con ${units.weightSymbol}',
+            );
+          }
         }
-      }
+      },
+    );
+
+    test('weightInputToKg convierte lo que se escribió si cambió', () {
+      expect(metric.weightInputToKg('47.5', originalKg: 45.36), 47.5);
+      expect(metric.weightInputToKg(' 45.4 ', originalKg: 45.36), 45.36);
+      expect(imperial.weightInputToKg('135', originalKg: 60), 61.23);
+      expect(imperial.weightInputToKg('135'), 61.23);
+      expect(metric.weightInputToKg(''), isNull);
     });
 
     test('incremento del stepper según la unidad', () {

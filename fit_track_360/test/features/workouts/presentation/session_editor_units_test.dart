@@ -38,7 +38,9 @@ void main() {
       addTearDown(vm.dispose);
 
       expect(vm.weightLabel, 'Peso (kg)');
-      expect(vm.blocks.single.sets.map((s) => s.weightText), ['60', '62.25']);
+      // Se muestra con el redondeo de presentación (1 decimal) y, sin
+      // tocarlo, se guarda el kg original con su precisión.
+      expect(vm.blocks.single.sets.map((s) => s.weightText), ['60', '62.3']);
       expect(vm.sets.map((s) => s.weightKg), [60, 62.25]);
 
       vm.incrementWeight(0, 0);
@@ -56,8 +58,8 @@ void main() {
 
       expect(vm.weightLabel, 'Peso (lb)');
       expect(vm.blocks.single.sets.map((s) => s.weightText), [
-        '132.28',
-        '220.46',
+        '132.3',
+        '220.5',
       ]);
     });
 
@@ -114,6 +116,6 @@ void main() {
     addTearDown(vm.dispose);
 
     expect(vm.weightLabel, 'Peso (lb)');
-    expect(vm.blocks.single.sets.single.weightText, '132.28');
+    expect(vm.blocks.single.sets.single.weightText, '132.3');
   });
 }

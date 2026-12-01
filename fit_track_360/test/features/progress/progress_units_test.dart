@@ -196,6 +196,84 @@ void main() {
       expect(summary, isNot(contains('kg')));
     });
 
+    Finder yAxisLabels() => find.descendant(
+      of: find.byKey(const Key('progress-weight-chart-y-axis')),
+      matching: find.byType(Text),
+    );
+
+    Future<void> pumpChart(WidgetTester tester, ProgressChartData data) =>
+        tester.pumpWidget(
+          _wrap(
+            ProgressWeightChartCard(
+              range: ProgressRange.d7,
+              status: ProgressSectionStatus.data,
+              data: data,
+            ),
+          ),
+        );
+
+    testWidgets(
+      'Refs #294: con un solo registro el eje Y muestra una sola etiqueta',
+      (tester) async {
+        await pumpChart(
+          tester,
+          const ProgressChartData(
+            currentWeightKg: 70.5,
+            periodDeltaKg: 0,
+            averageWeightKg: 70.5,
+            points: [ProgressChartPoint(label: '22 nov', weightKg: 70.5)],
+          ),
+        );
+
+        expect(yAxisLabels(), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('progress-weight-chart-y-axis')),
+            matching: find.text('70.5 kg'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'Refs #294: si el rango redondea a cero en la unidad, no repite etiquetas',
+      (tester) async {
+        await pumpChart(
+          tester,
+          const ProgressChartData(
+            currentWeightKg: 70.51,
+            periodDeltaKg: 0.02,
+            averageWeightKg: 70.5,
+            points: [
+              ProgressChartPoint(label: '15 nov', weightKg: 70.49),
+              ProgressChartPoint(label: '22 nov', weightKg: 70.51),
+            ],
+          ),
+        );
+        expect(yAxisLabels(), findsOneWidget);
+
+        // Mínimo y máximo distintos pero la mitad coincide con uno: 2 etiquetas.
+        await pumpChart(
+          tester,
+          const ProgressChartData(
+            currentWeightKg: 70.6,
+            periodDeltaKg: 0.1,
+            averageWeightKg: 70.55,
+            points: [
+              ProgressChartPoint(label: '15 nov', weightKg: 70.5),
+              ProgressChartPoint(label: '22 nov', weightKg: 70.6),
+            ],
+          ),
+        );
+        final texts = tester
+            .widgetList<Text>(yAxisLabels())
+            .map((t) => t.data)
+            .toList();
+        expect(texts, ['70.6 kg', '70.5 kg']);
+      },
+    );
+
     testWidgets('UX-14: el historial muestra peso y variación en lb', (
       tester,
     ) async {

@@ -13,6 +13,7 @@ import 'package:fit_track_360/features/notifications/domain/app_notification.dar
 import 'package:fit_track_360/features/notifications/presentation/notifications_scope.dart';
 import 'package:fit_track_360/features/notifications/presentation/notifications_view_model.dart';
 import 'package:fit_track_360/features/notifications/presentation/push_device_scope.dart';
+import 'package:fit_track_360/features/settings/domain/profile_repository.dart';
 import 'package:fit_track_360/features/settings/domain/user_profile.dart';
 import 'package:fit_track_360/features/settings/presentation/privacy_notice_page.dart';
 import 'package:fit_track_360/features/settings/presentation/profile_page.dart';
@@ -471,6 +472,34 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(deps.storage.accessToken, isNull);
+        expect(find.text('login'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'QA-06: con la identidad pendiente informa éxito y cierra la sesión',
+      (tester) async {
+        final deps = _Deps();
+        deps.repository.deleteResult = AccountDeletionResult.identityPending;
+        await _pump(tester, deps);
+        await tester.tap(find.text('Eliminar mi cuenta'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Eliminar'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Cuenta eliminada'), findsOneWidget);
+        expect(
+          find.text(
+            deletedAccountMessage(AccountDeletionResult.identityPending),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(deleteAccountFailedMessage), findsNothing);
+        expect(deps.storage.accessToken, isNull);
+        expect(deps.revokedTokens, isEmpty);
+
+        await tester.tap(find.text('Entendido'));
+        await tester.pumpAndSettle();
         expect(find.text('login'), findsOneWidget);
       },
     );

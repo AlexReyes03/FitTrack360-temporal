@@ -40,6 +40,19 @@ const deleteAccountFailedMessage =
     'No se pudo eliminar la cuenta. Intenta de nuevo.';
 const sessionExpiredMessage = 'Tu sesión expiró. Inicia sesión de nuevo.';
 
+/// Texto del diálogo «Cuenta eliminada» según lo que confirmó el servidor.
+/// Con la identidad pendiente (202, QA-06) los datos ya se borraron: no es un
+/// error y no se pide reintentar.
+String deletedAccountMessage(AccountDeletionResult result) => switch (result) {
+  AccountDeletionResult.completed =>
+    'El servidor confirmó la eliminación de tu cuenta. Se cerrará la sesión '
+        'en este dispositivo.',
+  AccountDeletionResult.identityPending =>
+    'Eliminamos tu perfil y tus datos. El acceso con tu correo se terminará '
+        'de eliminar en cuanto el servicio responda. Se cerrará la sesión en '
+        'este dispositivo.',
+};
+
 /// Tono del aviso: éxito (neutro con palomita), aviso (ámbar) o error (rojo).
 enum ProfileFeedbackKind { success, warning, error }
 
@@ -393,15 +406,20 @@ class ProfileViewModel extends ChangeNotifier {
   Future<void> logout({bool revokeRemote = true}) =>
       _logout.logout(revokeRemote: revokeRemote);
 
-  /// Solo devuelve true cuando el servidor confirma la eliminación.
+  /// Lo que confirmó el servidor en la última eliminación exitosa.
+  AccountDeletionResult? deletionResult;
+
+  /// Solo devuelve true cuando el servidor confirma la eliminación de los
+  /// datos ([deletionResult] dice si la identidad quedó pendiente).
   Future<bool> deleteAccount() async {
     if (deleting) return false;
     sessionExpired = false;
+    deletionResult = null;
     _setFeedback(data: null);
     deleting = true;
     _notify();
     try {
-      await _repository.deleteAccount();
+      deletionResult = await _repository.deleteAccount();
       return true;
     } on SessionExpiredException {
       sessionExpired = true;

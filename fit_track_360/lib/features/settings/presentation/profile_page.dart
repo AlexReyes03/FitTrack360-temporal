@@ -324,9 +324,11 @@ class _ProfilePageState extends State<ProfilePage> {
       return;
     }
 
-    // Con el 204 confirmado, la sesión local se limpia de inmediato: no se
+    // Con el 204 (o el 202 de identidad pendiente, QA-06) los datos ya no
+    // existen: la sesión local se limpia de inmediato: no se
     // espera a cerrar el diálogo, no depende de que la vista siga montada y
     // no intenta revocar una cuenta que ya no existe.
+    final result = _vm.deletionResult ?? AccountDeletionResult.completed;
     await _vm.logout(revokeRemote: false);
     if (!mounted) return;
 
@@ -339,10 +341,9 @@ class _ProfilePageState extends State<ProfilePage> {
           'Cuenta eliminada',
           style: TextStyle(color: AppColors.textPrimary),
         ),
-        content: const Text(
-          'El servidor confirmó la eliminación de tu cuenta. Se cerrará la '
-          'sesión en este dispositivo.',
-          style: TextStyle(color: AppColors.textSecondary),
+        content: Text(
+          deletedAccountMessage(result),
+          style: const TextStyle(color: AppColors.textSecondary),
         ),
         actions: [
           TextButton(

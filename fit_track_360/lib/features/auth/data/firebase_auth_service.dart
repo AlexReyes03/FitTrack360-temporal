@@ -72,6 +72,13 @@ class FirebaseAuthService {
     return token;
   }
 
+  /// Alta con correo y contraseña.
+  ///
+  /// QA-06: si el correo ya existe en Firebase pero no tiene perfil en Nest
+  /// (la cuenta se eliminó y el borrado de la identidad quedó pendiente), la
+  /// misma contraseña demuestra que es su identidad y se recrea el perfil con
+  /// el consentimiento de este registro, en vez de quedar atrapada entre «Ya
+  /// existe una cuenta» y «No encontramos tu perfil».
   Future<AuthUser> register({
     required String email,
     required String password,
@@ -79,6 +86,24 @@ class FirebaseAuthService {
     required String displayName,
     required bool privacyConsent,
     required String privacyNoticeVersion,
+  }) => _register(
+    email: email,
+    password: password,
+    username: username,
+    displayName: displayName,
+    privacyConsent: privacyConsent,
+    privacyNoticeVersion: privacyNoticeVersion,
+    recoverOrphan: true,
+  );
+
+  Future<AuthUser> _register({
+    required String email,
+    required String password,
+    required String username,
+    required String displayName,
+    required bool privacyConsent,
+    required String privacyNoticeVersion,
+    required bool recoverOrphan,
   }) async {
     UserCredential credential;
     try {
@@ -87,6 +112,16 @@ class FirebaseAuthService {
         password: password,
       );
     } on FirebaseAuthException catch (e) {
+      if (recoverOrphan && e.code == 'email-already-in-use') {
+        return _recreateOrphanProfile(
+          email: email,
+          password: password,
+          username: username,
+          displayName: displayName,
+          privacyConsent: privacyConsent,
+          privacyNoticeVersion: privacyNoticeVersion,
+        );
+      }
       throw AuthApiException(_mapFirebaseError(e));
     }
 
@@ -121,8 +156,82 @@ class FirebaseAuthService {
     } on FirebaseAuthException catch (e) {
       throw AuthApiException(_mapFirebaseError(e));
     }
-    final idToken = await _requireIdToken(forceRefresh: true);
-    return _syncSession(idToken: idToken);
+    try {
+      final idToken = await _requireIdToken(forceRefresh: true);
+      return await _syncSession(idToken: idToken);
+    } catch (_) {
+      // Sin perfil en Nest no queda una sesión de Firebase a medias: el
+      // router la tomaría como sesión válida (QA-06).
+      await _safeSignOut();
+      rethrow;
+    }
+  }
+
+  /// QA-06: el correo ya existe en Firebase. Si la contraseña coincide y la
+  /// identidad no tiene perfil, crea el perfil con este consentimiento; si el
+  /// servidor termina de borrar la identidad, vuelve a dar de alta el correo.
+  /// Nunca borra la identidad existente.
+  Future<AuthUser> _recreateOrphanProfile({
+    required String email,
+    required String password,
+    required String username,
+    required String displayName,
+    required bool privacyConsent,
+    required String privacyNoticeVersion,
+  }) async {
+    try {
+      await _auth.signInWithEmailAndPassword(email: email, password: password);
+    } on FirebaseAuthException {
+      throw const AuthApiException(AuthMessages.emailAlreadyRegistered);
+    }
+
+    try {
+      final idToken = await _requireIdToken(forceRefresh: true);
+      AuthApiFailure? failure;
+      try {
+        await _syncSession(idToken: idToken);
+      } on AuthApiException catch (error) {
+        failure = classifyAuthApiFailure(error);
+        if (failure != AuthApiFailure.notSynced &&
+            failure != AuthApiFailure.accountDeleted) {
+          rethrow;
+        }
+      }
+      if (failure == null) {
+        throw const AuthApiException(AuthMessages.accountAlreadyRegistered);
+      }
+      if (failure == AuthApiFailure.notSynced) {
+        return await _syncRegister(
+          idToken: idToken,
+          username: username,
+          displayName: displayName,
+          privacyConsent: privacyConsent,
+          privacyNoticeVersion: privacyNoticeVersion,
+        );
+      }
+    } catch (_) {
+      await _safeSignOut();
+      rethrow;
+    }
+
+    // El servidor acaba de borrar la identidad pendiente: el correo está
+    // libre y el alta sigue el flujo normal (sin volver a recuperar).
+    await _safeSignOut();
+    return _register(
+      email: email,
+      password: password,
+      username: username,
+      displayName: displayName,
+      privacyConsent: privacyConsent,
+      privacyNoticeVersion: privacyNoticeVersion,
+      recoverOrphan: false,
+    );
+  }
+
+  Future<void> _safeSignOut() async {
+    try {
+      await _auth.signOut();
+    } catch (_) {}
   }
 
   /// Login / alta con Google (AUTH-02).
@@ -187,6 +296,8 @@ class FirebaseAuthService {
       switch (classifyAuthApiFailure(error)) {
         case AuthApiFailure.notSynced:
           break;
+        case AuthApiFailure.accountDeleted:
+          throw const AuthApiException(AuthMessages.accountDeleted);
         case AuthApiFailure.emailTaken:
           throw const AuthApiException(googleEmailTakenMessage);
         default:

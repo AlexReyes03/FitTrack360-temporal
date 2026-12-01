@@ -1343,6 +1343,62 @@ void main() {
       expect(find.byType(ProfilePage), findsOneWidget);
     });
 
+    testWidgets('sin cambios, el pop del sistema regresa sin preguntar', (
+      tester,
+    ) async {
+      await _pumpPushed(tester, _Deps());
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text('¿Descartar cambios?'), findsNothing);
+      expect(find.byType(ProfilePage), findsNothing);
+      expect(find.text('inicio'), findsOneWidget);
+    });
+
+    testWidgets(
+      'iOS: con cambios, el gesto de borde pregunta (QA-08)',
+      (tester) async {
+        final deps = _Deps();
+        await _pumpPushed(tester, deps);
+        await tester.enterText(_field('Nombre'), 'Bea');
+        await tester.pump();
+
+        await _edgeSwipe(tester);
+        expect(find.text('¿Descartar cambios?'), findsOneWidget);
+        await tester.tap(find.text('Seguir editando'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfilePage), findsOneWidget);
+        expect(find.text('Bea'), findsOneWidget);
+
+        await _edgeSwipe(tester);
+        await tester.tap(find.text('Descartar'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfilePage), findsNothing);
+        expect(find.text('inicio'), findsOneWidget);
+        expect(deps.repository.updates, isEmpty);
+      },
+      variant: const TargetPlatformVariant(<TargetPlatform>{
+        TargetPlatform.iOS,
+      }),
+    );
+
+    testWidgets(
+      'iOS: sin cambios, el gesto de borde regresa (QA-08)',
+      (tester) async {
+        await _pumpPushed(tester, _Deps());
+
+        await _edgeSwipe(tester);
+
+        expect(find.text('¿Descartar cambios?'), findsNothing);
+        expect(find.byType(ProfilePage), findsNothing);
+        expect(find.text('inicio'), findsOneWidget);
+      },
+      variant: const TargetPlatformVariant(<TargetPlatform>{
+        TargetPlatform.iOS,
+      }),
+    );
+
     testWidgets('sin cambios o tras guardarlos, «Volver» sale sin preguntar', (
       tester,
     ) async {
@@ -1370,6 +1426,14 @@ Future<void> _logoutAndConfirm(WidgetTester tester) async {
   await tester.tap(find.byKey(const Key('profile-logout-button')));
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const Key('logout-confirm')));
+  await tester.pumpAndSettle();
+}
+
+/// Desliza desde el borde izquierdo, como el gesto de volver de iOS (QA-08).
+/// Recorre el 80 % del ancho para que el gesto nativo complete la salida.
+Future<void> _edgeSwipe(WidgetTester tester) async {
+  final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+  await tester.dragFrom(const Offset(5, 300), Offset(width * 0.8, 0));
   await tester.pumpAndSettle();
 }
 

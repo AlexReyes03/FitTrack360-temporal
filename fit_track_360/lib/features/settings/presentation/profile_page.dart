@@ -11,6 +11,7 @@ import '../../../core/notifications/reminder_service.dart';
 import '../../../core/notifications/local_reminder_service.dart';
 import '../../../core/security/biometric_service.dart';
 import '../../../core/security/local_biometric_service.dart';
+import '../../../core/widgets/guarded_pop_scope.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/remote_state_views.dart';
 import '../../../design_system/components/glass_dialog.dart';
@@ -213,7 +214,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   void _onFormEdited(String _) {
     _vm.formEdited();
-    // Actualiza `PopScope.canPop` con el estado de cambios sin guardar.
+    // Actualiza `GuardedPopScope.canPop` con el estado de cambios sin guardar.
     if (mounted) setState(() {});
   }
 
@@ -427,12 +428,11 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
       ),
     );
-    // UX-07: el gesto de volver del sistema también pregunta.
-    return PopScope<Object?>(
+    // UX-07/QA-08: el botón atrás del sistema y el gesto de borde de iOS
+    // también preguntan.
+    return GuardedPopScope(
       canPop: _leaving || !_hasUnsavedChanges,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(_confirmDiscard());
-      },
+      onBlockedPop: () => unawaited(_confirmDiscard()),
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: embedded

@@ -68,6 +68,26 @@ void main() {
     },
   );
 
+  test('un registro pasado sin ejercicios no se guarda (QA-01)', () async {
+    final api = _RecordingApi();
+    final vm = _vm(api);
+    expect(vm.exercisesError, isNull);
+
+    expect(await vm.save(), WorkoutFormSaveResult.invalid);
+
+    expect(api.created, isEmpty);
+    expect(vm.exercisesError, WorkoutFormViewModel.noExercisesMessage);
+    expect(
+      WorkoutFormViewModel.noExercisesMessage,
+      'Agrega al menos un ejercicio con una serie.',
+    );
+
+    vm.editor.addExercise(exerciseId: '0001', name: 'Sentadilla');
+    expect(vm.exercisesError, isNull);
+    expect(await vm.save(), WorkoutFormSaveResult.saved);
+    expect(api.created.single.sets, hasLength(1));
+  });
+
   test('un registro nuevo empieza una duración antes de ahora', () async {
     final api = _RecordingApi();
     final vm = _vm(api);

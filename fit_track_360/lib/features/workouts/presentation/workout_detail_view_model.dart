@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/async_state.dart';
 import '../../../core/network/api_client.dart';
+import '../../auth/data/auth_api.dart';
 import '../data/share_plus_workout_summary_sharer.dart';
 import '../data/workout_session.dart';
 import '../domain/repeat_session_as_draft.dart';
@@ -16,6 +17,7 @@ import 'workout_share_text.dart';
 
 const workoutNotFoundMessage = 'Esta sesión no está disponible';
 const workoutShareFailedMessage = 'No se pudo compartir el resumen.';
+const workoutDeleteFailedMessage = 'No se pudo eliminar la sesión.';
 const workoutRepeatUnavailableMessage =
     'Esta sesión no tiene series para repetir.';
 
@@ -42,6 +44,7 @@ class WorkoutDetailViewModel extends ChangeNotifier {
   bool _loading = false;
   bool _notFound = false;
   bool _sharing = false;
+  bool _deleting = false;
   bool _sessionExpired = false;
   String? _actionError;
   bool _disposed = false;
@@ -56,6 +59,8 @@ class WorkoutDetailViewModel extends ChangeNotifier {
   bool get notFound => _notFound;
 
   bool get sharing => _sharing;
+
+  bool get deleting => _deleting;
 
   String? get actionError => _actionError;
 
@@ -124,6 +129,32 @@ class WorkoutDetailViewModel extends ChangeNotifier {
       _actionError = workoutShareFailedMessage;
     } finally {
       _sharing = false;
+      _notify();
+    }
+  }
+
+  /// Elimina la sesión. Devuelve `true` si ya no existe (también si otro
+  /// dispositivo la borró antes) para que la vista regrese al listado.
+  Future<bool> deleteSession() async {
+    if (_deleting) return false;
+    _deleting = true;
+    _actionError = null;
+    _notify();
+    try {
+      await _repository.delete(sessionId);
+      return true;
+    } on WorkoutNotFoundException {
+      return true;
+    } on SessionExpiredException {
+      _sessionExpired = true;
+      return false;
+    } catch (error) {
+      _actionError = error is AuthApiException
+          ? error.message
+          : workoutDeleteFailedMessage;
+      return false;
+    } finally {
+      _deleting = false;
       _notify();
     }
   }

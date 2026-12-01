@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import {
   FIREBASE_TOKEN_VERIFIER,
@@ -58,6 +59,23 @@ export class PrivacyService {
       select: { privacyConsentAt: true, privacyNoticeVersion: true },
     });
     return user;
+  }
+  /**
+   * Consentimiento registrado por el usuario del token. `upToDate` indica si
+   * la versión aceptada es la vigente, para no volver a pedirlo (#285).
+   */
+  async consentStatus(actor: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: actor },
+      select: { privacyNoticeVersion: true, privacyConsentAt: true },
+    });
+    if (!user) throw new UnauthorizedException('Token inválido');
+    return {
+      privacyNoticeVersion: user.privacyNoticeVersion,
+      privacyConsentAt: user.privacyConsentAt,
+      currentVersion: NOTICE_VERSION,
+      upToDate: user.privacyNoticeVersion === NOTICE_VERSION,
+    };
   }
   async exportData(actor: string, target: string) {
     await this.owned(actor, target);

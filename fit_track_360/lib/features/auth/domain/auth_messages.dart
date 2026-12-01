@@ -95,9 +95,19 @@ class AuthMessages {
       'Este método de acceso no está disponible por ahora.';
   static const sessionInvalid =
       'No pudimos validar tu sesión. Inicia sesión de nuevo.';
+
+  /// Identidad de Firebase sin perfil (QA-06): la salida es recrearlo.
   static const accountNotSynced =
-      'No encontramos tu perfil de FitTrack360. Crea una cuenta para '
-      'continuar.';
+      'No encontramos tu perfil de FitTrack360. Toca «Crear perfil» y '
+      'regístrate con este mismo correo y contraseña para crear uno nuevo.';
+
+  /// El servidor terminó de borrar la identidad tras eliminar la cuenta.
+  static const accountDeleted =
+      'Tu cuenta de FitTrack360 ya se eliminó. Toca «Crear perfil» si '
+      'quieres registrarte de nuevo.';
+
+  /// Enlace a registro cuando falta el perfil (QA-06).
+  static const recreateProfileLink = 'Crear perfil';
   static const accountAlreadyRegistered =
       'Esta cuenta ya está registrada. Inicia sesión.';
   static const authGeneric =

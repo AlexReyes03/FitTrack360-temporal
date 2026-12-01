@@ -32,6 +32,18 @@ model User {
   deviceTokens         DeviceToken[]
 }
 
+/// Identidad de Firebase cuyo perfil ya se eliminó y cuya identidad falta
+/// borrar (QA-06, I-08). Se crea en la misma transacción que borra el User y
+/// se quita cuando Firebase confirma el borrado o la persona recrea su perfil.
+/// Solo guarda el UID y el código del último error: ningún dato personal.
+model PendingIdentityDeletion {
+  firebaseUid String   @id
+  attempts    Int      @default(0)
+  lastError   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
 enum WeightUnit {
   kg
   lb

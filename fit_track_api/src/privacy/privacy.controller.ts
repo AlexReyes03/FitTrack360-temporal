@@ -8,10 +8,13 @@ import {
   Param,
   Post,
   Req,
+  Res,
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
+  ApiAcceptedResponse,
   ApiBearerAuth,
   ApiCreatedResponse,
   ApiNoContentResponse,
@@ -26,9 +29,27 @@ import {
   JwtAuthGuard,
   type AuthenticatedRequest,
 } from '../auth/jwt-auth.guard';
+import { AccountDeletionPendingDto } from './dto/account-deletion.dto';
 import { ConsentDto } from './dto/consent.dto';
 import { UserExportResponseDto } from './dto/user-export.dto';
 import { PrivacyService } from './privacy.service';
+
+const pendingIdentityResponse = {
+  type: AccountDeletionPendingDto,
+  description:
+    'Datos eliminados; la identidad de Firebase quedó pendiente de borrado (QA-06)',
+};
+
+/** 204 sin cuerpo si todo se borró; 202 con el estado si la identidad sigue pendiente. */
+async function respondDeletion(
+  res: Response,
+  deletion: Promise<{ identityDeletion: 'completed' | 'pending' }>,
+): Promise<AccountDeletionPendingDto | undefined> {
+  const result = await deletion;
+  if (result.identityDeletion === 'completed') return undefined;
+  res.status(HttpStatus.ACCEPTED);
+  return { identityDeletion: 'pending' };
+}
 
 @ApiTags('privacy')
 @Controller('privacy')
@@ -98,12 +119,20 @@ export class PrivacyController {
   @UseGuards(JwtAuthGuard)
   @ApiParam({ name: 'userId' })
   @ApiNoContentResponse({ description: 'Cuenta eliminada' })
+  @ApiAcceptedResponse(pendingIdentityResponse)
   @ApiNotFoundResponse({
     description: 'Usuario ajeno o inexistente (Regla S4: 404)',
   })
   @ApiUnauthorizedResponse({ description: 'Token ausente o inválido (401)' })
-  remove(@Req() req: AuthenticatedRequest, @Param('userId') userId: string) {
-    return this.privacy.removeAccount(this.user(req), userId);
+  remove(
+    @Req() req: AuthenticatedRequest,
+    @Param('userId') userId: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return respondDeletion(
+      res,
+      this.privacy.removeAccount(this.user(req), userId),
+    );
   }
 }
 
@@ -133,10 +162,14 @@ export class MePrivacyController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Elimina la cuenta del usuario autenticado' })
   @ApiNoContentResponse({ description: 'Cuenta eliminada' })
+  @ApiAcceptedResponse(pendingIdentityResponse)
   @ApiUnauthorizedResponse({ description: 'Token ausente o inválido (401)' })
-  remove(@Req() req: AuthenticatedRequest) {
+  remove(
+    @Req() req: AuthenticatedRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const userId = req.user?.sub;
     if (!userId) throw new UnauthorizedException('Token requerido');
-    return this.privacy.removeAccount(userId, userId);
+    return respondDeletion(res, this.privacy.removeAccount(userId, userId));
   }
 }

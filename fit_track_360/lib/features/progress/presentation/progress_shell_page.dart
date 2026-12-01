@@ -9,6 +9,8 @@ import 'package:image_picker_platform_interface/image_picker_platform_interface.
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../design_system/components/app_snack_bar.dart';
+import '../../../design_system/components/status_banner.dart';
 import '../data/progress_metrics_api.dart';
 import '../data/progress_photo_session_store.dart';
 import '../data/progress_photos_api.dart';
@@ -121,8 +123,11 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
   );
 
   void _showSnack(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    showAppSnackBar(
+      context,
+      message: message,
+      variant: StatusBannerVariant.warning,
+    );
   }
 
   /// Hoja Cámara/Galería; la cámara pide permiso antes de abrirse (P1).

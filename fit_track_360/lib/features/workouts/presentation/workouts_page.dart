@@ -8,8 +8,10 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/connectivity_service.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/remote_state_views.dart';
+import '../../../design_system/components/app_snack_bar.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/components/primary_button.dart';
+import '../../../design_system/components/status_banner.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_radii.dart';
@@ -157,9 +159,11 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
       ),
     );
     if (saved != true || !mounted) return;
-    ScaffoldMessenger.maybeOf(
+    showAppSnackBar(
       context,
-    )?.showSnackBar(const SnackBar(content: Text('Entrenamiento registrado')));
+      message: 'Entrenamiento registrado',
+      variant: StatusBannerVariant.success,
+    );
     await _load();
   }
 

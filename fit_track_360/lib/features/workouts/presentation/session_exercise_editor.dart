@@ -11,6 +11,7 @@ import 'session_editor_view_model.dart';
 import 'widgets/exercise_picker_sheet.dart';
 import 'widgets/tracker_controls.dart';
 import 'widgets/workout_number_field.dart';
+import '../../exercises/presentation/exercise_display_name.dart';
 
 /// Editor glass de ejercicios y series para registrar o editar una sesión.
 ///
@@ -55,7 +56,7 @@ class _SessionExerciseEditorState extends State<SessionExerciseEditor> {
       ?..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Quitaste ${removed.block.name}'),
+          content: Text('Quitaste ${exerciseDisplayName(removed.block.name)}'),
           action: SnackBarAction(
             label: 'Deshacer',
             onPressed: () => _vm.restoreExercise(removed),
@@ -133,7 +134,7 @@ class _BlockCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      block.name,
+                      exerciseDisplayName(block.name),
                       style: const TextStyle(
                         color: AppColors.textPrimary,
                         fontSize: 16,

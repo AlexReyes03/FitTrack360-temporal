@@ -154,11 +154,18 @@ class FakePrivacyRepository implements PrivacyRepository {
     PrivacyNotice? notice,
     this.noticeError,
     this.consentError,
+    this.consentStatus,
+    this.consentStatusError,
   }) : notice = notice ?? samplePrivacyNotice;
 
   PrivacyNotice? notice;
   Object? noticeError;
   Object? consentError;
+
+  /// Consentimiento ya registrado; null si el servidor no lo informa.
+  ConsentStatus? consentStatus;
+  Object? consentStatusError;
+  int consentStatusCalls = 0;
   Future<void>? noticeGate;
   Future<void>? consentGate;
   final consents = <({String userId, String version})>[];
@@ -181,6 +188,13 @@ class FakePrivacyRepository implements PrivacyRepository {
     if (consentGate != null) await consentGate;
     if (consentError != null) throw consentError!;
     return ConsentReceipt(version: version);
+  }
+
+  @override
+  Future<ConsentStatus?> fetchConsentStatus() async {
+    consentStatusCalls++;
+    if (consentStatusError != null) throw consentStatusError!;
+    return consentStatus;
   }
 }
 

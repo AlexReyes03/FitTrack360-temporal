@@ -23,6 +23,9 @@ class PrivacyNoticeViewModel extends ChangeNotifier {
 
   AsyncState<PrivacyNotice> state = const AsyncLoading();
   ConsentReceipt? receipt;
+
+  /// Consentimiento ya registrado en el servidor (solo con sesión).
+  ConsentStatus? consentStatus;
   bool submitting = false;
   String? error;
 
@@ -34,11 +37,23 @@ class PrivacyNoticeViewModel extends ChangeNotifier {
 
   bool get canRegisterConsent => userId != null;
 
+  /// La versión vigente ya estaba aceptada antes de abrir el aviso: se muestra
+  /// en modo lectura y no se vuelve a pedir el consentimiento (#285).
+  bool get alreadyAccepted =>
+      canRegisterConsent &&
+      receipt == null &&
+      notice != null &&
+      consentStatus?.acceptedVersion == notice!.version;
+
+  DateTime? get acceptedAt =>
+      alreadyAccepted ? consentStatus?.acceptedAt : null;
+
   bool get canAcceptConsent =>
       canRegisterConsent &&
       notice != null &&
       versionSupported &&
       receipt == null &&
+      !alreadyAccepted &&
       !submitting;
 
   String errorMessage(Object error) => error is SessionExpiredException
@@ -49,14 +64,28 @@ class PrivacyNoticeViewModel extends ChangeNotifier {
     state = const AsyncLoading();
     error = null;
     _notify();
+    final status = canRegisterConsent
+        ? _loadConsentStatus()
+        : Future<ConsentStatus?>.value();
     try {
       final notice = await _repository.fetchNotice();
+      consentStatus = await status;
       state = notice.isEmpty ? AsyncEmpty<PrivacyNotice>() : AsyncData(notice);
     } catch (failure, stackTrace) {
       error = errorMessage(failure);
       state = AsyncError(failure, stackTrace);
     }
     _notify();
+  }
+
+  /// Si la consulta falla, el aviso sigue mostrando el formulario de
+  /// aceptación como antes: no es un error que deba ver el usuario.
+  Future<ConsentStatus?> _loadConsentStatus() async {
+    try {
+      return await _repository.fetchConsentStatus();
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> acceptConsent() async {

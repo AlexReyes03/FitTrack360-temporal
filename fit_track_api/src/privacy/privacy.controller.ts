@@ -31,6 +31,7 @@ import {
 } from '../auth/jwt-auth.guard';
 import { AccountDeletionPendingDto } from './dto/account-deletion.dto';
 import { ConsentDto } from './dto/consent.dto';
+import { ConsentStatusResponseDto } from './dto/consent-status.dto';
 import { UserExportResponseDto } from './dto/user-export.dto';
 import { PrivacyService } from './privacy.service';
 
@@ -142,6 +143,20 @@ export class PrivacyController {
 @Controller('users/me')
 export class MePrivacyController {
   constructor(private readonly privacy: PrivacyService) {}
+
+  @Get('privacy-consent')
+  @ApiOperation({
+    summary: 'Consentimiento del aviso de privacidad registrado por el usuario',
+  })
+  @ApiOkResponse({ type: ConsentStatusResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Token ausente o inválido (401)' })
+  consentStatus(
+    @Req() req: AuthenticatedRequest,
+  ): Promise<ConsentStatusResponseDto> {
+    const userId = req.user?.sub;
+    if (!userId) throw new UnauthorizedException('Token requerido');
+    return this.privacy.consentStatus(userId);
+  }
 
   @Get('export')
   @ApiOperation({

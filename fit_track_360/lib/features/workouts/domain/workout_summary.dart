@@ -1,4 +1,6 @@
+import '../../../core/units/measurement_units.dart';
 import '../data/workout_session.dart';
+import 'workout_set.dart';
 
 /// Resumen derivado de una sesión guardada: duración, volumen, series,
 /// ejercicios (en orden de aparición, con su número de series) y notas.
@@ -13,6 +15,9 @@ class WorkoutSummary {
   final Map<String, int> setsPerExercise;
   final String? notes;
 
+  /// Series de la sesión, para calcular el volumen en la unidad elegida.
+  final List<WorkoutSet> sets;
+
   const WorkoutSummary({
     required this.startedAt,
     required this.duration,
@@ -21,7 +26,13 @@ class WorkoutSummary {
     required this.exercises,
     required this.setsPerExercise,
     required this.notes,
+    this.sets = const [],
   });
+
+  /// Volumen en la unidad elegida con la regla de [MeasurementUnits.weightVolume]
+  /// (peso mostrado de cada serie × reps), para que cuadre con las series.
+  double volumeIn(MeasurementUnits units) =>
+      units.weightVolume([for (final set in sets) (set.weightKg, set.reps)]);
 
   factory WorkoutSummary.of(WorkoutSession session) {
     final setsPerExercise = <String, int>{};
@@ -42,6 +53,7 @@ class WorkoutSummary {
       exercises: List.unmodifiable(setsPerExercise.keys),
       setsPerExercise: Map.unmodifiable(setsPerExercise),
       notes: session.notes,
+      sets: List.unmodifiable(session.sets),
     );
   }
 
@@ -63,12 +75,24 @@ class WorkoutComparison {
   final double volumeDeltaKg;
   final int setCountDelta;
 
+  final WorkoutSummary current;
+  final WorkoutSummary previous;
+
   const WorkoutComparison({
     required this.previousStartedAt,
     required this.durationDelta,
     required this.volumeDeltaKg,
     required this.setCountDelta,
+    required this.current,
+    required this.previous,
   });
+
+  /// Diferencia de volumen en la unidad elegida: resta de los volúmenes tal
+  /// como se muestran ([WorkoutSummary.volumeIn]).
+  double volumeDeltaIn(MeasurementUnits units) => MeasurementUnits.roundTo(
+    current.volumeIn(units) - previous.volumeIn(units),
+    1,
+  );
 
   factory WorkoutComparison.between(
     WorkoutSummary current,
@@ -83,6 +107,8 @@ class WorkoutComparison {
           : currentDuration - previousDuration,
       volumeDeltaKg: current.volumeKg - previous.volumeKg,
       setCountDelta: current.setCount - previous.setCount,
+      current: current,
+      previous: previous,
     );
   }
 }

@@ -331,7 +331,7 @@ class _DetailContent extends StatelessWidget {
                   label: 'Duración',
                   value: formatDuration(summary.duration),
                 ),
-                _Metric(label: 'Volumen', value: formatKg(summary.volumeKg)),
+                _Metric(label: 'Volumen', value: formatVolume(summary)),
                 _Metric(label: 'Series', value: '${summary.setCount}'),
               ],
             ),
@@ -407,7 +407,7 @@ class _ComparisonSection extends StatelessWidget {
                   ),
                   _Metric(
                     label: 'Volumen',
-                    value: formatKgDelta(comparison.volumeDeltaKg),
+                    value: formatVolumeDelta(comparison),
                   ),
                   _Metric(
                     label: 'Series',

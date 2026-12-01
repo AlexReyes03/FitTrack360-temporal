@@ -183,4 +183,26 @@ void main() {
       );
     });
   });
+
+  group('volumen (Σ peso mostrado × repeticiones)', () {
+    test('QA UX-14: 100 kg × 8 en lb cuadra con la serie de 220.5 lb', () {
+      expect(imperial.weightVolume([(100, 8)]), 1764);
+      expect(
+        imperial.formatWeightVolume(imperial.weightVolume([(100, 8)])),
+        '1764 lb',
+      );
+    });
+
+    test('suma cada serie con su peso redondeado a 1 decimal', () {
+      // 60 kg → 132.3 lb; 132.3 × 10 + 220.5 × 10 = 3528 (no 3527.4).
+      expect(imperial.weightVolume([(100, 5), (100, 5), (60, 10)]), 3528);
+      expect(metric.weightVolume([(100, 5), (60, 10)]), 1100);
+    });
+
+    test('las series sin peso no suman volumen', () {
+      expect(metric.weightVolume([(null, 12), (62.5, 2)]), 125);
+      expect(metric.formatWeightVolume(125), '125 kg');
+      expect(metric.formatWeightVolume(62.5), '62.5 kg');
+    });
+  });
 }

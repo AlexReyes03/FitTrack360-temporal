@@ -133,6 +133,23 @@ class MeasurementUnits {
     return '$sign${rounded.toStringAsFixed(decimals)} $weightSymbol';
   }
 
+  /// Volumen en la unidad elegida a partir de pares (kg de la serie, reps).
+  /// Cada serie aporta su peso redondeado como se muestra (1 decimal) × reps;
+  /// las series sin peso no suman. Ver la regla en la cabecera del archivo.
+  double weightVolume(Iterable<(double?, int)> sets) {
+    var total = 0.0;
+    for (final (kg, reps) in sets) {
+      if (kg == null) continue;
+      total += roundTo(weightFromKg(kg), 1) * reps;
+    }
+    return roundTo(total, 1);
+  }
+
+  /// Volumen ya expresado en la unidad elegida ([weightVolume]) con símbolo:
+  /// 1 decimal y sin «.0» en enteros (`1764 lb`, `62.5 kg`).
+  String formatWeightVolume(double volume) =>
+      '${_fixed(volume, 1, trimZero: true)} $weightSymbol';
+
   /// Número de la distancia en la unidad elegida, sin símbolo.
   String distanceNumber(double km, {int decimals = 2}) =>
       _fixed(distanceFromKm(km), decimals);

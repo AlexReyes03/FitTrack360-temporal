@@ -11,11 +11,12 @@ enum ProgressSectionStatus { loading, data, empty, error }
 enum ProgressFeedbackTone { success, warning, error }
 
 /// Rangos de tiempo disponibles para la vista de progreso biométrico.
+/// Las etiquetas de los chips siguen el glosario de copy (`docs/copy/glosario.md`).
 enum ProgressRange {
-  d7('7d', 'Últimos 7 días'),
-  d30('30d', 'Últimos 30 días'),
-  d90('90d', 'Últimos 90 días'),
-  y1('1y', 'Último año');
+  d7('7 días', 'Últimos 7 días'),
+  d30('30 días', 'Últimos 30 días'),
+  d90('90 días', 'Últimos 90 días'),
+  y1('1 año', 'Último año');
 
   const ProgressRange(this.label, this.description);
 

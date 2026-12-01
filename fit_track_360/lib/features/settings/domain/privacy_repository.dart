@@ -17,6 +17,17 @@ class ConsentReceipt {
   final String version;
 }
 
+/// Consentimiento que el usuario ya registró en el servidor.
+class ConsentStatus {
+  const ConsentStatus({required this.acceptedVersion, this.acceptedAt});
+
+  /// Versión del aviso que aceptó.
+  final String acceptedVersion;
+
+  /// Momento del registro; null si el servidor no lo informa.
+  final DateTime? acceptedAt;
+}
+
 abstract class PrivacyRepository {
   Future<PrivacyNotice> fetchNotice();
 
@@ -25,4 +36,8 @@ abstract class PrivacyRepository {
     required String userId,
     required String version,
   });
+
+  /// Consentimiento registrado por el usuario de la sesión. Devuelve null si
+  /// el servidor no lo informa (p. ej. una API anterior sin el endpoint).
+  Future<ConsentStatus?> fetchConsentStatus();
 }

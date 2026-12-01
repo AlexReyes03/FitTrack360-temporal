@@ -16,11 +16,56 @@ class SessionExpiredException implements Exception {
   String toString() => apiSessionExpiredMessage;
 }
 
+/// La renovación del token falló por red u otro error temporal (AUD-04).
+///
+/// Es un [http.ClientException] para que la UI lo trate como cualquier otro
+/// fallo de conexión (banner offline, estados remotos con «Reintentar»).
+/// La sesión se conserva.
+class TokenRefreshNetworkException extends http.ClientException {
+  TokenRefreshNetworkException(this.cause)
+    : super('No se pudo renovar la sesión por un problema de conexión.');
+
+  /// Error original de la renovación.
+  final Object cause;
+}
+
+/// Un 401 llegó para una sesión que ya no es la actual (p. ej. la respuesta
+/// tardía de la cuenta A después de que inició sesión la cuenta B). No se
+/// limpia la sesión ni se reintenta con el token de la cuenta actual.
+class StaleSessionResponseException implements Exception {
+  const StaleSessionResponseException();
+
+  @override
+  String toString() => 'La respuesta pertenece a una sesión anterior.';
+}
+
+/// Una renovación en curso, compartida por las peticiones que recibieron 401
+/// mientras se resolvía. [clearing] asegura una sola limpieza de sesión.
+class _RefreshFlight {
+  _RefreshFlight(this.outcome);
+
+  final Future<RefreshOutcome> outcome;
+  Future<void>? clearing;
+}
+
 /// Cliente HTTP con Bearer (ID token Firebase). Ante 401 fuerza un refresh
 /// del ID token y reintenta una vez.
+///
+/// Reglas de la renovación (AUD-04):
+/// - Una sola renovación en curso por [SessionStorage], compartida entre
+///   peticiones concurrentes y entre instancias de [ApiClient].
+/// - Solo se cierra sesión si Firebase indica sesión inválida
+///   ([RefreshSessionInvalid]) o si el reintento vuelve a dar 401. Un fallo
+///   temporal lanza [TokenRefreshNetworkException] y conserva la sesión.
+/// - Antes de renovar, reintentar o limpiar se comprueba que el uid del token
+///   rechazado sea el del usuario actual; si no, [StaleSessionResponseException].
 class ApiClient {
   final SessionStorage _storage;
   final http.Client _http;
+
+  static final Expando<_RefreshFlight> _flights = Expando<_RefreshFlight>(
+    'refreshFlight',
+  );
 
   ApiClient({SessionStorage? storage, http.Client? httpClient})
     : _storage = storage ?? appSessionStorage,
@@ -51,62 +96,89 @@ class ApiClient {
     String path,
     File file, {
     Map<String, String>? fields,
-  }) async {
+  }) =>
+      _withTokenRenewal((token) => _upload(path, file, token, fields: fields));
+
+  Future<http.Response> _send(String method, String path, {Object? body}) =>
+      _withTokenRenewal(
+        (token) => _request(method, path, body: body, accessToken: token),
+      );
+
+  /// Envía con el token actual y, ante 401, renueva una vez y reintenta.
+  Future<http.Response> _withTokenRenewal(
+    Future<http.Response> Function(String? accessToken) send,
+  ) async {
     final accessToken = await _storage.readAccessToken();
-    var response = await _upload(path, file, accessToken, fields: fields);
+    final response = await send(accessToken);
     if (response.statusCode != 401) return response;
 
-    final refreshed = await _tryRefresh();
-    if (!refreshed) {
-      await _storage.clear();
-      notifySessionCleared();
-      throw const SessionExpiredException();
-    }
+    _ensureCurrentSession(accessToken);
+    final flight = _joinRefresh();
+    final outcome = await flight.outcome;
+    _ensureCurrentSession(accessToken);
 
-    final renewedToken = await _storage.readAccessToken();
-    response = await _upload(path, file, renewedToken, fields: fields);
-    if (response.statusCode == 401) {
-      await _storage.clear();
-      notifySessionCleared();
-      throw const SessionExpiredException();
+    switch (outcome) {
+      case RefreshTemporaryFailure(:final cause):
+        throw TokenRefreshNetworkException(cause);
+      case RefreshSessionInvalid():
+        return _expireSession(flight);
+      case RefreshRenewed(token: final renewed):
+        final retried = await send(renewed);
+        if (retried.statusCode != 401) return retried;
+        _ensureCurrentSession(renewed);
+        return _expireSession(flight);
     }
-    return response;
   }
 
-  Future<http.Response> _send(
-    String method,
-    String path, {
-    Object? body,
-  }) async {
-    final accessToken = await _storage.readAccessToken();
-    var response = await _request(
-      method,
-      path,
-      body: body,
-      accessToken: accessToken,
-    );
-    if (response.statusCode != 401) return response;
-
-    final refreshed = await _tryRefresh();
-    if (!refreshed) {
-      await _storage.clear();
-      notifySessionCleared();
-      throw const SessionExpiredException();
+  /// Lanza [StaleSessionResponseException] si [rejectedToken] es de otra
+  /// cuenta distinta a la de la sesión actual. Si no se puede saber (token
+  /// sin uid legible o almacenamiento sin [SessionUidProvider]) se asume que
+  /// es la misma sesión, como antes de AUD-04.
+  void _ensureCurrentSession(String? rejectedToken) {
+    final storage = _storage;
+    if (storage is! SessionUidProvider) return;
+    final currentUid = (storage as SessionUidProvider).currentUid;
+    final rejectedUid = uidFromIdToken(rejectedToken);
+    if (currentUid == null || rejectedUid == null) return;
+    if (currentUid != rejectedUid) {
+      throw const StaleSessionResponseException();
     }
+  }
 
-    final renewedToken = await _storage.readAccessToken();
-    response = await _request(
-      method,
-      path,
-      body: body,
-      accessToken: renewedToken,
+  /// Une la petición a la renovación en curso o inicia una nueva.
+  _RefreshFlight _joinRefresh() {
+    final inFlight = _flights[_storage];
+    if (inFlight != null) return inFlight;
+
+    late final _RefreshFlight flight;
+    flight = _RefreshFlight(
+      _refresh().whenComplete(() {
+        if (identical(_flights[_storage], flight)) _flights[_storage] = null;
+      }),
     );
-    if (response.statusCode == 401) {
-      await _storage.clear();
-      notifySessionCleared();
-      throw const SessionExpiredException();
+    _flights[_storage] = flight;
+    return flight;
+  }
+
+  Future<RefreshOutcome> _refresh() async {
+    try {
+      final renewed = await _storage.readAccessToken(forceRefresh: true);
+      return RefreshOutcome.fromToken(renewed);
+    } catch (error) {
+      return RefreshOutcome.fromError(error);
     }
-    return response;
+  }
+
+  /// Limpia la sesión una sola vez por renovación y lanza
+  /// [SessionExpiredException].
+  Future<Never> _expireSession(_RefreshFlight flight) async {
+    await (flight.clearing ??= _clearSession());
+    throw const SessionExpiredException();
+  }
+
+  Future<void> _clearSession() async {
+    await _storage.clear();
+    notifySessionCleared();
   }
 
   Future<http.Response> _request(
@@ -223,12 +295,22 @@ class ApiClient {
     return null;
   }
 
-  Future<bool> _tryRefresh() async {
+  /// Uid de Firebase (`user_id`, o `sub`) del payload de un ID token JWT.
+  /// Devuelve null si el token no es un JWT legible.
+  @visibleForTesting
+  static String? uidFromIdToken(String? token) {
+    if (token == null) return null;
+    final parts = token.split('.');
+    if (parts.length != 3) return null;
     try {
-      final renewed = await _storage.readAccessToken(forceRefresh: true);
-      return renewed != null && renewed.isNotEmpty;
-    } catch (_) {
-      return false;
+      final payload = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
+      if (payload is! Map<String, dynamic>) return null;
+      final uid = payload['user_id'] ?? payload['sub'];
+      return uid is String && uid.isNotEmpty ? uid : null;
+    } on FormatException {
+      return null;
     }
   }
 

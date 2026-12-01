@@ -20,6 +20,7 @@ import '../domain/workout_session_draft.dart';
 import '../domain/workouts_repository.dart';
 import 'tracker_page.dart';
 import 'tracker_view_model.dart';
+import 'widgets/exercise_instructions_sheet.dart';
 import 'widgets/exercise_picker_sheet.dart';
 import 'widgets/tracker_controls.dart';
 import 'widgets/workout_dialogs.dart';
@@ -202,21 +203,9 @@ class _TrackerSessionPageState extends State<TrackerSessionPage> {
   }
 
   void _openInstructions() {
-    final text = _viewModel?.instructionsText?.trim();
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) => Padding(
-        padding: const EdgeInsets.all(AppSpacing.sm),
-        child: GlassSurface(
-          child: Text(
-            (text == null || text.isEmpty)
-                ? 'Este ejercicio aún no tiene instrucciones en el catálogo.'
-                : text,
-            style: AppTypography.body.copyWith(color: AppColors.textPrimary),
-          ),
-        ),
-      ),
+    showExerciseInstructionsSheet(
+      context,
+      instructions: _viewModel?.instructionsText,
     );
   }
 
@@ -337,6 +326,7 @@ class _TrackerSessionPageState extends State<TrackerSessionPage> {
       selectedRestSeconds: vm.selectedRestSeconds,
       restPresetSeconds: vm.restPresetSeconds,
       sets: vm.setItems,
+      units: vm.units,
       notesController: _notesController,
       locationMode: vm.locationMode,
       gpsStatusLabel: vm.gpsStatusLabel,

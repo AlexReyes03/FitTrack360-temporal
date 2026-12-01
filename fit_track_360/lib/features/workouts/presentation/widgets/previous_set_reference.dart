@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/units/measurement_units.dart';
+import '../../../../core/units/units_preference.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
@@ -12,10 +14,15 @@ class PreviousSetReferenceView extends StatelessWidget {
     super.key,
     required this.reference,
     this.emptyLabel = 'Sin registro anterior',
+    this.units,
   });
 
   final PreviousSetReference? reference;
   final String emptyLabel;
+
+  /// Unidades en que se muestra el peso (guardado en kg); por defecto la
+  /// preferencia de la app (UX-14).
+  final MeasurementUnits? units;
 
   @override
   Widget build(BuildContext context) {
@@ -45,14 +52,7 @@ class PreviousSetReferenceView extends StatelessWidget {
   String _format(PreviousSetReference reference) {
     final weight = reference.weightKg;
     if (weight == null) return '${reference.reps} reps';
-    return '${_formatWeight(weight)} × ${reference.reps}';
-  }
-
-  String _formatWeight(double kg) {
-    final rounded = kg.roundToDouble();
-    final value = kg == rounded
-        ? rounded.toStringAsFixed(0)
-        : kg.toStringAsFixed(1);
-    return '$value kg';
+    final units = this.units ?? appUnitsPreference.value;
+    return '${units.formatWeight(weight, trimZero: true)} × ${reference.reps}';
   }
 }

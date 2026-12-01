@@ -8,10 +8,11 @@ import '../../data/exercise.dart';
 import '../../data/exercise_labels.dart';
 import 'exercise_media_view.dart';
 import 'exercise_tag.dart';
+import '../exercise_display_name.dart';
 
 /// Tarjeta del catálogo con miniatura, nombre, etiquetas y atribución.
 ///
-/// El título es `nameEs ?? name`; si hay traducción, el nombre original va
+/// El título es `nameEs ?? name` con la inicial en mayúscula; si hay traducción, el nombre original va
 /// como subtítulo. Es un botón accesible con efecto de toque (InkWell).
 class ExerciseCard extends StatelessWidget {
   const ExerciseCard({super.key, required this.exercise, required this.onTap});
@@ -23,8 +24,10 @@ class ExerciseCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = exercise.nameEs ?? exercise.name;
-    final originalName = exercise.nameEs == null ? null : exercise.name;
+    final title = exerciseTitle(exercise);
+    final originalName = exercise.nameEs == null
+        ? null
+        : exerciseDisplayName(exercise.name);
     final bodyPart = translateBodyPart(exercise.bodyPart);
     final equipment = translateEquipment(exercise.equipment);
 

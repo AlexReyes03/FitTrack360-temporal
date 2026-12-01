@@ -18,6 +18,7 @@ import '../data/exercise_labels.dart';
 import '../data/exercises_api.dart';
 import 'widgets/exercise_media_view.dart';
 import 'widgets/exercise_tag.dart';
+import 'exercise_display_name.dart';
 
 /// Detalle de un ejercicio: media, instrucciones, pasos, músculos y atribución.
 ///
@@ -160,13 +161,13 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
         ),
         const SizedBox(height: AppSpacing.md),
         Text(
-          exercise.nameEs ?? exercise.name,
+          exerciseTitle(exercise),
           style: AppTypography.pageTitle.copyWith(fontSize: 26),
         ),
         if (exercise.nameEs != null) ...[
           const SizedBox(height: 4),
           Text(
-            exercise.name,
+            exerciseDisplayName(exercise.name),
             style: AppTypography.body.copyWith(
               color: AppColors.textSecondary,
               fontSize: 16,

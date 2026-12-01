@@ -22,6 +22,7 @@ import '../domain/workout_summary_sharer.dart';
 import '../domain/workouts_repository.dart';
 import 'workout_detail_format.dart';
 import 'workout_detail_view_model.dart';
+import '../../exercises/presentation/exercise_display_name.dart';
 
 /// Detalle de una sesión (W11-10): resumen, ejercicios, notas y comparación
 /// con la sesión anterior.
@@ -318,13 +319,13 @@ class _DetailContent extends StatelessWidget {
                 : [
                     for (final exercise in summary.exercises)
                       Text(
-                        '$exercise · '
+                        '${exerciseDisplayName(exercise)} · '
                         '${formatSetCount(summary.setsPerExercise[exercise]!)}',
                         style: AppTypography.body,
                       ),
                     for (final set in session.sets)
                       Text(
-                        '${set.exerciseName}: ${set.reps} reps, ${formatKg(set.weightKg ?? 0)}',
+                        '${exerciseDisplayName(set.exerciseName)}: ${set.reps} reps, ${formatKg(set.weightKg ?? 0)}',
                         style: AppTypography.body,
                       ),
                   ],

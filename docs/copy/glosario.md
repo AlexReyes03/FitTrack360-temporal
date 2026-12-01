@@ -29,10 +29,10 @@ Los términos se eligieron según el uso mayoritario que ya tiene la app y lo qu
 | Sección y pestaña de actividad física | **Entrenamientos** | «Entrenos», «Workouts» | La pestaña, el título de la pantalla y el acceso rápido usan el mismo término. |
 | Una actividad registrada (con fecha, series y duración) | **sesión** dentro de Entrenamientos; **sesión de entrenamiento** fuera de esa sección (Inicio, Perfil, notificaciones, texto para compartir) | «entreno», «workout» | «Sesión» sola fuera de Entrenamientos se confunde con la sesión de la cuenta. |
 | Empezar una sesión | **Iniciar entrenamiento** | «Iniciar sesión» | «Iniciar sesión» queda reservado para la cuenta. |
-| Pantalla de registro en vivo | **Entrenamiento en curso** | «Tracker», «Sesión activa» | El acceso del Inicio se llama «Registrar entrenamiento». |
+| Pantalla de registro en vivo | **Entrenamiento en curso** | «Tracker», «Sesión activa» | El acceso del Inicio se llama «Registrar entrenamiento». En espacios reducidos (chip) se abrevia «En curso». |
 | Terminar la sesión en vivo | **Finalizar entrenamiento** | «Finalizar sesión», «Terminar» | |
 | Plantilla de ejercicios | **rutina** | «plan», «template» | |
-| Ejercicio del catálogo | **ejercicio**; el listado es el **catálogo de ejercicios** | «exercise» | Los nombres de ejercicios van en español (issue de Ejercicios). |
+| Ejercicio del catálogo | **ejercicio**; el listado es el **catálogo de ejercicios** | «exercise» | Los nombres de ejercicios van en español (issue de Ejercicios). Al mostrarlos llevan inicial en mayúscula con `exerciseDisplayName` (`lib/features/exercises/presentation/exercise_display_name.dart`); el dato guardado no cambia. |
 | Fila de peso × repeticiones | **serie** | «set» | Botón: «Agregar serie». |
 | Repeticiones | Etiqueta: **Repeticiones**. En resúmenes compactos: «3 × 10 reps» | «Reps» como etiqueta de campo | |
 | Registro de peso y medidas corporales | **medición** («Nueva medición», «Guardar medición») | «check-in», «Check-in» | La sección se llama **Progreso**. |

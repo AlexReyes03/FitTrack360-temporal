@@ -530,9 +530,9 @@ void main() {
 
       final plans = TrackerExercisePlan.listFromDraft(repeated);
 
-      expect(plans.single.sets.map((s) => [s.weightText, s.repsText]), [
-        ['100', '5'],
-        ['102.5', '3'],
+      expect(plans.single.sets.map((s) => [s.weightKg, s.repsText]), [
+        [100.0, '5'],
+        [102.5, '3'],
       ]);
     });
 

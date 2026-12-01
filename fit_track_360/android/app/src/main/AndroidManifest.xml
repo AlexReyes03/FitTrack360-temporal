@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <!-- AUD-13: el API se consume por red también en release (antes solo estaba en debug). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.CAMERA"/>
     <!-- P2: ubicacion aproximada al cerrar sesion. Sin fine location. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
@@ -16,7 +18,10 @@
     <application
         android:label="Fit Track 360"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules">
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -53,19 +53,38 @@ class _HistoryRow extends StatelessWidget {
 
   final ProgressHistoryEntry entry;
 
+  /// Variación semanal en la unidad elegida; «Sin cambio» si redondea a 0.
   String _formatDiff(double? diff) {
     if (diff == null) return 'Base';
-    if (diff.abs() < 0.05) return 'Sin cambio';
-    final sign = diff > 0 ? '+' : '';
-    return '$sign${diff.toStringAsFixed(1)} kg vs sem. ant.';
+    if (!_changed(diff)) return 'Sin cambio';
+    return '${entry.units.formatWeightDelta(diff)} vs sem. ant.';
   }
+
+  bool _changed(double? diff) =>
+      diff != null && entry.units.weightFromKg(diff).abs() >= 0.05;
 
   @override
   Widget build(BuildContext context) {
     final diffText = _formatDiff(entry.weeklyDiffKg);
-    final isPositiveTrend =
-        entry.weeklyDiffKg != null && entry.weeklyDiffKg!.abs() >= 0.05;
+    final isPositiveTrend = _changed(entry.weeklyDiffKg);
+    final weightText = entry.units.formatWeight(entry.weightKg);
+    final note = entry.note;
 
+    // Una sola parada del lector de pantalla por registro, con su resumen.
+    return Semantics(
+      container: true,
+      label: [
+        entry.dateLabel,
+        weightText,
+        diffText,
+        if (note != null && note.isNotEmpty) note,
+      ].join(', '),
+      excludeSemantics: true,
+      child: _card(diffText, isPositiveTrend, weightText),
+    );
+  }
+
+  Widget _card(String diffText, bool isPositiveTrend, String weightText) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
@@ -108,7 +127,7 @@ class _HistoryRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '${entry.weightKg.toStringAsFixed(1)} kg',
+                weightText,
                 style: const TextStyle(
                   fontSize: 15.5,
                   fontWeight: FontWeight.w800,

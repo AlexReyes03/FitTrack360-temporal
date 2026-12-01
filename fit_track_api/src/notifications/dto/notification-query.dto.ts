@@ -11,7 +11,12 @@ export const NOTIFICATION_TYPES = [
 export type NotificationTypeQuery = (typeof NOTIFICATION_TYPES)[number];
 
 export class NotificationQueryDto {
-  @ApiPropertyOptional({ type: Boolean })
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'Filtra por estado de lectura (true para leídas, false para no leídas).',
+    example: false,
+  })
   @IsOptional()
   @Transform(({ value }: { value: unknown }) => {
     if (value === 'true') return true;
@@ -21,12 +26,24 @@ export class NotificationQueryDto {
   @IsBoolean()
   isRead?: boolean;
 
-  @ApiPropertyOptional({ enum: NOTIFICATION_TYPES })
+  @ApiPropertyOptional({
+    enum: NOTIFICATION_TYPES,
+    enumName: 'NotificationTypeQuery',
+    description: 'Filtra por tipo de notificación en formato snake_case.',
+    example: 'new_login',
+  })
   @IsOptional()
   @IsIn(NOTIFICATION_TYPES)
   type?: NotificationTypeQuery;
 
-  @ApiPropertyOptional({ minimum: 1, maximum: 1000000, default: 1 })
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 1,
+    maximum: 1000000,
+    default: 1,
+    description: 'Número de página a consultar (base 1).',
+    example: 1,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -34,7 +51,14 @@ export class NotificationQueryDto {
   @Max(1000000)
   page?: number;
 
-  @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 20 })
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 1,
+    maximum: 100,
+    default: 20,
+    description: 'Cantidad máxima de elementos por página.',
+    example: 20,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()

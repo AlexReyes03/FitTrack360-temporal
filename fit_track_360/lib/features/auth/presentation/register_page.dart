@@ -16,6 +16,7 @@ import '../../notifications/presentation/push_notifications_scope.dart';
 import '../data/firebase_auth_service.dart';
 import '../domain/auth_messages.dart';
 import '../domain/auth_validators.dart';
+import '../domain/email_verification.dart';
 import 'auth_navigation.dart';
 import 'auth_view_models.dart';
 import 'widgets/auth_header.dart';
@@ -158,7 +159,11 @@ class _RegisterPageState extends State<RegisterPage> {
       _confirmPasswordTouched = true;
     });
     final ok = await _viewModel.submit(_form);
-    if (ok) _enterApp();
+    if (ok) {
+      _enterApp();
+    } else if (_viewModel.emailVerificationRequired && mounted) {
+      context.go(appVerifyEmailPath, extra: true);
+    }
   }
 
   Future<void> _submitGoogle() async {

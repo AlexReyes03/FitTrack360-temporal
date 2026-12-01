@@ -3,8 +3,10 @@ import 'dart:math';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../domain/auth_messages.dart';
+import '../domain/email_verification.dart';
 import 'auth_api.dart';
 import 'google_auth_gateway.dart';
+import 'pending_registration_store.dart';
 
 /// Client ID web de Firebase (OAuth). Se pasa con
 /// `--dart-define=GOOGLE_WEB_CLIENT_ID=...` (no es un secret de service account).
@@ -24,6 +26,8 @@ const googleUsernameRetryAttempts = 5;
 
 typedef SyncSessionFn = Future<AuthUser> Function({required String idToken});
 
+typedef RevokeSessionFn = Future<void> Function({required String idToken});
+
 typedef SyncRegisterFn = Future<AuthUser> Function({
   required String idToken,
   required String username,
@@ -33,13 +37,19 @@ typedef SyncRegisterFn = Future<AuthUser> Function({
 });
 
 /// Auth remoto: Firebase Auth + sync Nest (AUTH-01 / AUTH-02 Google).
-class FirebaseAuthService {
+///
+/// AUD-02: el alta con correo y contraseña crea la cuenta de Firebase, envía
+/// el correo de verificación y espera a que se verifique para crear el
+/// perfil en Nest ([EmailVerificationRepository]).
+class FirebaseAuthService implements EmailVerificationRepository {
   FirebaseAuthService({
     FirebaseAuth? auth,
     GoogleAuthGateway? googleAuth,
     SyncSessionFn? syncSessionFn,
     SyncRegisterFn? syncRegisterFn,
     Random? random,
+    PendingRegistrationStore? pendingRegistrations,
+    RevokeSessionFn? revokeSessionFn,
   }) : _auth = auth ?? FirebaseAuth.instance,
        _googleAuth =
            googleAuth ??
@@ -50,13 +60,17 @@ class FirebaseAuthService {
            ),
        _syncSession = syncSessionFn ?? syncSession,
        _syncRegister = syncRegisterFn ?? syncRegister,
-       _random = random ?? Random();
+       _random = random ?? Random(),
+       _pending = pendingRegistrations ?? SecurePendingRegistrationStore(),
+       _revokeSession = revokeSessionFn ?? revokeRemoteSession;
 
   final FirebaseAuth _auth;
   final GoogleAuthGateway _googleAuth;
   final SyncSessionFn _syncSession;
   final SyncRegisterFn _syncRegister;
   final Random _random;
+  final PendingRegistrationStore _pending;
+  final RevokeSessionFn _revokeSession;
 
   User? get currentUser => _auth.currentUser;
 
@@ -72,7 +86,12 @@ class FirebaseAuthService {
     return token;
   }
 
-  /// Alta con correo y contraseña.
+  /// Alta con correo y contraseña (AUTH-01 + AUD-02).
+  ///
+  /// Crea la cuenta de Firebase, guarda el registro pendiente y envía el
+  /// correo de verificación. Termina con [EmailVerificationRequiredException]
+  /// (no devuelve el perfil): Nest rechaza `/auth/register` hasta que el
+  /// correo esté verificado, y el perfil se crea en [completeSignIn].
   ///
   /// QA-06: si el correo ya existe en Firebase pero no tiene perfil en Nest
   /// (la cuenta se eliminó y el borrado de la identidad quedó pendiente), la
@@ -125,26 +144,36 @@ class FirebaseAuthService {
       throw AuthApiException(_mapFirebaseError(e));
     }
 
+    final user = credential.user;
     try {
-      await credential.user?.updateDisplayName(displayName);
-      final idToken = await _requireIdToken(forceRefresh: true);
-      return await _syncRegister(
-        idToken: idToken,
-        username: username,
-        displayName: displayName,
-        privacyConsent: privacyConsent,
-        privacyNoticeVersion: privacyNoticeVersion,
+      if (user == null) {
+        throw const AuthApiException(AuthMessages.registerGeneric);
+      }
+      await user.updateDisplayName(displayName);
+      await _pending.save(
+        PendingRegistration(
+          uid: user.uid,
+          username: username,
+          displayName: displayName,
+          privacyNoticeVersion: privacyNoticeVersion,
+        ),
       );
+      await user.sendEmailVerification();
     } catch (error) {
       // Evita huérfanos Firebase sin fila en Postgres.
+      await _pending.clear();
       try {
-        await credential.user?.delete();
+        await user?.delete();
       } catch (_) {}
       try {
         await _auth.signOut();
       } catch (_) {}
+      if (error is FirebaseAuthException) {
+        throw AuthApiException(_mapFirebaseError(error));
+      }
       rethrow;
     }
+    throw EmailVerificationRequiredException(email: user.email ?? email);
   }
 
   Future<AuthUser> login({
@@ -156,14 +185,107 @@ class FirebaseAuthService {
     } on FirebaseAuthException catch (e) {
       throw AuthApiException(_mapFirebaseError(e));
     }
+    // AUD-02: con el correo sin verificar no se llama a Nest (respondería
+    // 401); la sesión de Firebase se conserva para «Verifica tu correo».
+    final user = _auth.currentUser;
+    if (user != null && !user.emailVerified) {
+      throw EmailVerificationRequiredException(email: user.email ?? email);
+    }
+    return _syncVerifiedUser();
+  }
+
+  @override
+  String? get pendingEmail => _auth.currentUser?.email;
+
+  @override
+  Future<void> sendVerificationEmail() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const AuthApiException(AuthMessages.sessionInvalid);
+    }
     try {
-      final idToken = await _requireIdToken(forceRefresh: true);
+      await user.sendEmailVerification();
+    } on FirebaseAuthException catch (e) {
+      throw AuthApiException(_mapFirebaseError(e));
+    }
+  }
+
+  @override
+  Future<bool> refreshVerification() async {
+    final current = _auth.currentUser;
+    if (current == null) {
+      throw const AuthApiException(AuthMessages.sessionInvalid);
+    }
+    try {
+      await current.reload();
+      // `reload` actualiza `currentUser`; el objeto anterior puede quedar viejo.
+      final user = _auth.currentUser ?? current;
+      if (!user.emailVerified) return false;
+      // El token en caché aún dice `email_verified: false`.
+      await user.getIdToken(true);
+      return true;
+    } on FirebaseAuthException catch (e) {
+      throw AuthApiException(_mapFirebaseError(e));
+    }
+  }
+
+  @override
+  Future<AuthUser> completeSignIn() => _syncVerifiedUser();
+
+  @override
+  Future<void> useAnotherAccount() async {
+    final user = _auth.currentUser;
+    if (user != null && await _pending.read(user.uid) != null) {
+      // Cuenta creada en este registro y sin perfil: se borra para que el
+      // correo (quizá mal escrito) quede libre.
+      try {
+        await user.delete();
+      } catch (_) {}
+    }
+    await _pending.clear();
+    await logout();
+  }
+
+  /// Sesión con correo verificado: crea el perfil pendiente del registro o
+  /// resuelve el existente en Nest.
+  Future<AuthUser> _syncVerifiedUser() async {
+    final idToken = await _requireIdToken(forceRefresh: true);
+    final uid = _auth.currentUser?.uid;
+    final pending = uid == null ? null : await _pending.read(uid);
+    if (pending != null) {
+      try {
+        final profile = await _registerProfile(
+          idToken: idToken,
+          username: pending.username,
+          displayName: pending.displayName,
+          privacyNoticeVersion: pending.privacyNoticeVersion,
+        );
+        await _pending.clear();
+        return profile;
+      } on AuthApiException catch (error) {
+        _throwIfEmailNotVerified(error);
+        if (classifyAuthApiFailure(error) !=
+            AuthApiFailure.firebaseAccountTaken) {
+          rethrow;
+        }
+        // El perfil ya existe (se creó antes); basta con la sesión.
+        await _pending.clear();
+      }
+    }
+    try {
       return await _syncSession(idToken: idToken);
-    } catch (_) {
+    } on AuthApiException catch (error) {
+      _throwIfEmailNotVerified(error);
       // Sin perfil en Nest no queda una sesión de Firebase a medias: el
       // router la tomaría como sesión válida (QA-06).
       await _safeSignOut();
       rethrow;
+    }
+  }
+
+  void _throwIfEmailNotVerified(AuthApiException error) {
+    if (classifyAuthApiFailure(error) == AuthApiFailure.emailNotVerified) {
+      throw EmailVerificationRequiredException(email: pendingEmail);
     }
   }
 
@@ -321,21 +443,26 @@ class FirebaseAuthService {
         _nonEmpty(_auth.currentUser?.displayName) ??
         email.split('@').first;
 
-    return _registerGoogleProfile(
+    return _registerProfile(
       idToken: idToken,
-      email: email,
+      username: _usernameFromEmail(email),
       displayName: displayName,
       privacyNoticeVersion: privacyNoticeVersion,
+      emailTakenMessage: googleEmailTakenMessage,
     );
   }
 
-  Future<AuthUser> _registerGoogleProfile({
+  /// Crea el perfil en Nest. Si [username] ya está en uso, reintenta con un
+  /// sufijo aleatorio (Google y registro pendiente tras verificar el correo,
+  /// cuando la persona ya no está en el formulario para cambiarlo).
+  Future<AuthUser> _registerProfile({
     required String idToken,
-    required String email,
+    required String username,
     required String displayName,
     required String privacyNoticeVersion,
+    String? emailTakenMessage,
   }) async {
-    final base = _usernameFromEmail(email);
+    final base = username;
     final safeDisplayName = displayName.length > 80
         ? displayName.substring(0, 80)
         : displayName;
@@ -356,8 +483,8 @@ class FirebaseAuthService {
           case AuthApiFailure.usernameTaken:
             lastConflict = error;
             continue;
-          case AuthApiFailure.emailTaken:
-            throw const AuthApiException(googleEmailTakenMessage);
+          case AuthApiFailure.emailTaken when emailTakenMessage != null:
+            throw AuthApiException(emailTakenMessage);
           default:
             rethrow;
         }
@@ -384,7 +511,7 @@ class FirebaseAuthService {
     try {
       idToken = await _auth.currentUser?.getIdToken();
       if (idToken != null) {
-        await revokeRemoteSession(idToken: idToken);
+        await _revokeSession(idToken: idToken);
       }
     } catch (_) {
       // La sesión local se limpia igual.

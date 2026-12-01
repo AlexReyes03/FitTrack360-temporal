@@ -6,7 +6,10 @@ import {
 import { Test } from '@nestjs/testing';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../src/prisma/prisma.service';
-import { AuthService } from '../../src/auth/auth.service';
+import {
+  AuthService,
+  EMAIL_NOT_VERIFIED_CODE,
+} from '../../src/auth/auth.service';
 import { RegisterDto } from '../../src/auth/dto/register.dto';
 import {
   FIREBASE_TOKEN_VERIFIER,
@@ -29,6 +32,21 @@ const anaRegistration: RegisterDto = {
 
 const ANA_TOKEN = 'mock:firebase-ana:ana@test.com';
 const BETO_TOKEN = 'mock:firebase-beto:beto@test.com';
+/** Cuenta email/contraseña creada con el correo de Ana sin verificarlo. */
+const ATTACKER_TOKEN = 'mock:firebase-atacante:ana@test.com:unverified';
+
+/** Respuesta que el filtro global serializa para un 401 de AUD-02. */
+async function expectEmailNotVerified(promise: Promise<unknown>) {
+  const error: unknown = await promise.then(
+    () => null,
+    (caught: unknown) => caught,
+  );
+  expect(error).toBeInstanceOf(UnauthorizedException);
+  expect((error as UnauthorizedException).getResponse()).toEqual({
+    code: EMAIL_NOT_VERIFIED_CODE,
+    message: 'Verifica tu correo electrónico para continuar.',
+  });
+}
 
 interface StoredAccount {
   id: string;
@@ -204,6 +222,72 @@ describe('AuthService (Firebase Auth)', () => {
         UnauthorizedException,
       );
       expect(store.accounts).toHaveLength(1);
+    });
+  });
+
+  describe('AUD-02: correo verificado al vincular por correo', () => {
+    it('register responde 401 EMAIL_NOT_VERIFIED y no crea el User', async () => {
+      await expectEmailNotVerified(
+        service.register(ATTACKER_TOKEN, anaRegistration),
+      );
+      expect(store.accounts).toHaveLength(0);
+    });
+
+    it('la persona real puede registrarse después con su correo verificado', async () => {
+      await expectEmailNotVerified(
+        service.register(ATTACKER_TOKEN, anaRegistration),
+      );
+
+      const profile = await service.register(ANA_TOKEN, anaRegistration);
+      expect(profile.email).toBe('ana@test.com');
+      expect(store.accounts).toHaveLength(1);
+      expect(store.accounts[0].firebaseUid).toBe('firebase-ana');
+    });
+
+    it('session responde 401 EMAIL_NOT_VERIFIED aunque el UID ya tenga User', async () => {
+      await service.register(ANA_TOKEN, anaRegistration);
+
+      await expectEmailNotVerified(
+        service.session('mock:firebase-ana:ana@test.com:unverified'),
+      );
+    });
+
+    it('session de un correo sin verificar no revela si el correo está registrado', async () => {
+      await service.register(ANA_TOKEN, anaRegistration);
+
+      await expectEmailNotVerified(service.session(ATTACKER_TOKEN));
+    });
+
+    it('trata como no verificado un token sin el claim', async () => {
+      const verifier: FirebaseTokenVerifier = {
+        verifyIdToken: async () => ({ uid: 'uid-x', email: 'x@test.com' }),
+      };
+      const moduleRef = await Test.createTestingModule({
+        providers: [
+          AuthService,
+          IdentityDeletionService,
+          { provide: PrismaService, useValue: store },
+          { provide: FIREBASE_TOKEN_VERIFIER, useValue: verifier },
+        ],
+      }).compile();
+
+      await expectEmailNotVerified(
+        moduleRef.get(AuthService).register('token', anaRegistration),
+      );
+      expect(store.accounts).toHaveLength(0);
+    });
+
+    it('Google (correo verificado) sigue el flujo normal', async () => {
+      const google = 'mock:google-ana:ana@test.com:google.com';
+      const profile = await service.register(google, anaRegistration);
+      expect(profile.firebaseUid).toBe('google-ana');
+      await expect(service.session(google)).resolves.toMatchObject({
+        username: 'ana',
+      });
+    });
+
+    it('logout no exige correo verificado (permite «Usar otra cuenta»)', async () => {
+      await expect(service.logout(ATTACKER_TOKEN)).resolves.toBeUndefined();
     });
   });
 

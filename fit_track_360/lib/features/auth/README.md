@@ -22,3 +22,16 @@ Autenticación: registro, inicio de sesión, sesión, recuperación de contrase�
 - Identidad huérfana (QA-06, I-12): si `/auth/session` falla, el login cierra la sesión de Firebase y, sin perfil, muestra «Crear perfil». El registro con un correo que ya existe en Firebase inicia sesión con esa contraseña y recrea el perfil si no existe (o da de alta de nuevo si el servidor terminó de borrar la identidad); nunca borra esa identidad.
 - Username: primero el derivado del correo; tras colision, sufijo aleatorio `_NNNN` (hasta 5 intentos, max 30 chars).
 - Si el alta falla y el usuario Firebase se creo en este flujo, se borra (igual que AUTH-01).
+
+## AUD-02 Correo verificado (I-13)
+
+Nest responde 401 `EMAIL_NOT_VERIFIED` en `/auth/register` y `/auth/session` si el ID token no trae `email_verified: true`.
+
+- Registro con correo y contraseña (`FirebaseAuthService.register`): crea la cuenta de Firebase, guarda el registro pendiente (`PendingRegistrationStore`: usuario, nombre y versión del aviso, sin contraseña) y envía `sendEmailVerification`. Termina con `EmailVerificationRequiredException`, y la pantalla va a `/verificar-correo` con `extra: true`. Si el envío falla, borra la cuenta recién creada.
+- Inicio de sesión: si `currentUser.emailVerified` es `false`, no llama a Nest y lanza la misma excepción. La sesión de Firebase se conserva y la pantalla va a `/verificar-correo`. Un 401 `EMAIL_NOT_VERIFIED` de Nest (`AuthApiFailure.emailNotVerified`, por `AuthApiException.errorCode`) se trata igual.
+- «Verifica tu correo» (`email_verification_page.dart` + `EmailVerificationViewModel`, contrato `domain/email_verification.dart`):
+  - «Ya lo verifiqué»: `reload()`, `getIdToken(true)` y luego crea el perfil pendiente (con sufijo `_NNNN` si el usuario ya se ocupó) o resuelve la sesión.
+  - «Reenviar correo»: espera 60 s entre envíos, también después de un fallo.
+  - «Usar otra cuenta»: cierra la sesión. Si la cuenta se creó en este registro y nunca tuvo perfil, también la borra para liberar el correo.
+- Router: con el correo sin verificar (`EmailVerificationStatusProvider` en `FirebaseSessionStorage`), `/app*` y las pantallas de auth redirigen a `/verificar-correo`. Sin sesión, esa ruta lleva a `/login`; con el correo ya verificado, a `/app`.
+- Google no cambia: entrega correos verificados.

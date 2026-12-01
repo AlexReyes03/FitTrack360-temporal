@@ -32,7 +32,13 @@ export class FirebaseAdminTokenVerifier implements FirebaseTokenVerifier {
       if (!email) {
         throw new UnauthorizedException('Token sin correo');
       }
-      return { uid: decoded.uid, email };
+      // AUD-02: la política (401 si no está verificado) vive en AuthService;
+      // aquí solo se expone el claim tal cual lo firmó Firebase.
+      return {
+        uid: decoded.uid,
+        email,
+        emailVerified: decoded.email_verified === true,
+      };
     } catch (error) {
       if (error instanceof UnauthorizedException) throw error;
       throw new UnauthorizedException('Token invalido');

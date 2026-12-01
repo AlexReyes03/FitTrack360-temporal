@@ -4,7 +4,11 @@ import { AuthModule } from '../auth/auth.module';
 import { PrismaModule } from '../prisma/prisma.module';
 import { DeviceTokensController } from './device-tokens.controller';
 import { DeviceTokensService } from './device-tokens.service';
-import { NotificationEventsService } from './notification-events.service';
+import {
+  NOTIFICATION_DISPATCH_HOOK,
+  NotificationEventsService,
+  type NotificationDispatchHook,
+} from './notification-events.service';
 import { NotificationRemindersService } from './notification-reminders.service';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
@@ -25,6 +29,17 @@ import { createPushMessagingClient } from './push/push-messaging.factory';
       provide: PUSH_MESSAGING_CLIENT,
       inject: [ConfigService],
       useFactory: createPushMessagingClient,
+    },
+    {
+      provide: NOTIFICATION_DISPATCH_HOOK,
+      inject: [NotificationPushService],
+      useFactory: (
+        pushService: NotificationPushService,
+      ): NotificationDispatchHook => ({
+        onNotificationCreated: async (notification) => {
+          await pushService.dispatchNotification(notification);
+        },
+      }),
     },
   ],
   exports: [

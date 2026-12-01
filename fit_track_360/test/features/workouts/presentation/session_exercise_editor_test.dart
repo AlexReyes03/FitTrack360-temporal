@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:fit_track_360/core/network/api_client.dart';
 import 'package:fit_track_360/core/session_storage.dart';
+import 'package:fit_track_360/core/units/measurement_units.dart';
+import 'package:fit_track_360/core/units/units_preference.dart';
 import 'package:fit_track_360/design_system/components/glass_surface.dart';
 import 'package:fit_track_360/features/exercises/data/exercises_api.dart';
 import 'package:fit_track_360/features/workouts/domain/workout_session_draft.dart';
@@ -271,5 +273,68 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(paths.last, contains('sent'));
+  });
+
+  testWidgets('UX-14: con lb la serie se captura en lb y se guarda en kg', (
+    tester,
+  ) async {
+    final previous = appUnitsPreference;
+    addTearDown(() => appUnitsPreference = previous);
+    appUnitsPreference = UnitsPreference()
+      ..update(const MeasurementUnits(weight: WeightUnit.lb));
+
+    final vm = await _pumpEditor(
+      tester,
+      client: _catalog(),
+      initial: WorkoutSessionDraft(
+        startedAt: DateTime.utc(2026, 11, 10),
+        exercises: const [
+          PlannedExercise(
+            exerciseId: '0001',
+            exerciseName: 'Sentadilla',
+            position: 0,
+            targetSets: 1,
+            targetReps: 5,
+          ),
+        ],
+        sets: const [
+          PlannedSet(exerciseId: '0001', order: 1, weightKg: 60, reps: 5),
+        ],
+      ),
+    );
+
+    expect(find.text('Peso (lb)'), findsOneWidget);
+    expect(find.text('Peso (kg)'), findsNothing);
+    expect(find.text('132.28'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('weight-0-0')), '135');
+    await tester.pump();
+
+    expect(vm.sets.single.weightKg, 61.23);
+  });
+
+  testWidgets('Refs #281: la serie pide Repeticiones antes que Peso', (
+    tester,
+  ) async {
+    await _pumpEditor(
+      tester,
+      client: _catalog(),
+      initial: WorkoutSessionDraft(
+        startedAt: DateTime.utc(2026, 11, 10),
+        exercises: const [
+          PlannedExercise(
+            exerciseId: '0001',
+            exerciseName: 'Sentadilla',
+            position: 0,
+            targetSets: 1,
+            targetReps: 5,
+          ),
+        ],
+      ),
+    );
+
+    final reps = tester.getTopLeft(find.text('Repeticiones')).dy;
+    final weight = tester.getTopLeft(find.text('Peso (kg)')).dy;
+    expect(reps, lessThan(weight));
   });
 }

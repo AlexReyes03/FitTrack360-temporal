@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/units/measurement_units.dart';
+import '../../../core/units/units_preference.dart';
 import '../domain/workout_session_draft.dart';
 
 /// Serie editable del registro manual: guarda el texto tal como se escribe
@@ -40,14 +42,28 @@ class RemovedExercise {
 }
 
 /// ViewModel del editor de series de un registro manual o una edición.
+///
+/// El peso se escribe en la unidad elegida en Perfil (UX-14) y se convierte a
+/// kg al construir [sets]; el API siempre recibe kg. Las unidades se fijan al
+/// abrir el editor para no reinterpretar lo que ya se escribió.
 class SessionEditorViewModel extends ChangeNotifier {
-  SessionEditorViewModel({WorkoutSessionDraft? initial}) {
+  SessionEditorViewModel({
+    WorkoutSessionDraft? initial,
+    MeasurementUnits? units,
+  }) : units = units ?? appUnitsPreference.value {
     if (initial != null) _loadDraft(initial);
   }
 
   static const int maxReps = 1000;
   static const double maxWeightKg = 1000;
-  static const double weightStep = 2.5;
+
+  /// Unidades en que se muestra y captura el peso.
+  final MeasurementUnits units;
+
+  /// Etiqueta del campo de peso (`Peso (kg)` o `Peso (lb)`).
+  String get weightLabel => 'Peso (${units.weightSymbol})';
+
+  int get _maxWeightInput => units.maxWeightInput(maxWeightKg);
 
   final List<EditableExerciseBlock> _blocks = [];
   int _nextId = 0;
@@ -159,14 +175,16 @@ class SessionEditorViewModel extends ChangeNotifier {
 
   void incrementWeight(int block, int set) {
     final current = _parseWeight(_blocks[block].sets[set].weightText) ?? 0;
-    final next = (current + weightStep).clamp(0, maxWeightKg).toDouble();
-    setWeight(block, set, formatWeight(next));
+    final next = (current + units.weightStep)
+        .clamp(0, _maxWeightInput)
+        .toDouble();
+    setWeight(block, set, MeasurementUnits.inputNumber(next));
   }
 
   void decrementWeight(int block, int set) {
     final current = _parseWeight(_blocks[block].sets[set].weightText) ?? 0;
-    final next = current - weightStep;
-    setWeight(block, set, formatWeight(next <= 0 ? 0 : next));
+    final next = current - units.weightStep;
+    setWeight(block, set, MeasurementUnits.inputNumber(next <= 0 ? 0 : next));
   }
 
   /// Ejercicios en el orden actual (solo tiene sentido si [isValid]).
@@ -190,7 +208,7 @@ class SessionEditorViewModel extends ChangeNotifier {
           PlannedSet(
             exerciseId: block.exerciseId,
             order: ++order,
-            weightKg: _parseWeight(set.weightText) ?? 0,
+            weightKg: units.parseWeightToKg(set.weightText) ?? 0,
             reps: int.tryParse(set.repsText) ?? 0,
           ),
     ];
@@ -209,7 +227,7 @@ class SessionEditorViewModel extends ChangeNotifier {
                 EditableSessionSet(
                   id: _newId(),
                   repsText: '${set.reps}',
-                  weightText: formatWeight(set.weightKg),
+                  weightText: units.weightInput(set.weightKg),
                 ),
             ]
           : [
@@ -245,11 +263,11 @@ class SessionEditorViewModel extends ChangeNotifier {
     return null;
   }
 
-  static String? _weightError(String raw) {
+  String? _weightError(String raw) {
     if (raw.trim().isEmpty) return null; // Vacío = peso corporal (0 kg).
     final value = _parseWeight(raw);
-    if (value == null || value < 0 || value > maxWeightKg) {
-      return 'De 0 a ${maxWeightKg.toInt()} kg';
+    if (value == null || value < 0 || units.weightToKg(value) > maxWeightKg) {
+      return 'De 0 a $_maxWeightInput ${units.weightSymbol}';
     }
     return null;
   }
@@ -259,11 +277,6 @@ class SessionEditorViewModel extends ChangeNotifier {
     if (text.isEmpty) return null;
     final value = double.tryParse(text.replaceAll(',', '.'));
     return value != null && value.isFinite ? value : null;
-  }
-
-  static String formatWeight(double value) {
-    if (value == value.roundToDouble()) return '${value.toInt()}';
-    return value.toStringAsFixed(value * 10 == (value * 10).round() ? 1 : 2);
   }
 
   void _changed() {

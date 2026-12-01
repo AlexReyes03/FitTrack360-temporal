@@ -4,6 +4,8 @@ import 'package:fit_track_360/features/progress/domain/body_metric.dart';
 import 'package:fit_track_360/features/progress/presentation/progress_view_model.dart';
 import 'package:fit_track_360/features/progress/presentation/state/progress_view_state.dart';
 import 'package:fit_track_360/features/progress/presentation/widgets/progress_checkin_card.dart';
+import 'package:fit_track_360/features/progress/presentation/widgets/progress_history_card.dart';
+import 'package:fit_track_360/features/progress/presentation/widgets/progress_weight_chart_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -154,6 +156,105 @@ void main() {
         find.text('Ingresa un peso válido entre 44.1 y 1102.3 lb.'),
         findsOneWidget,
       );
+    });
+    const chart = ProgressChartData(
+      currentWeightKg: 70.5,
+      periodDeltaKg: -0.5,
+      averageWeightKg: 70.75,
+      points: [
+        ProgressChartPoint(label: '15 nov', weightKg: 71),
+        ProgressChartPoint(label: '22 nov', weightKg: 70.5),
+      ],
+      units: _pounds,
+    );
+
+    testWidgets('UX-14: la gráfica muestra valores y eje en lb', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          const ProgressWeightChartCard(
+            range: ProgressRange.d7,
+            status: ProgressSectionStatus.data,
+            data: chart,
+          ),
+        ),
+      );
+
+      expect(find.text('155.4 lb'), findsWidgets); // actual y mínimo del eje
+      expect(find.text('-1.1 lb'), findsOneWidget);
+      expect(find.text('156.0 lb'), findsWidgets); // promedio y mitad del eje
+      expect(find.text('156.5 lb'), findsOneWidget); // máximo del eje
+      expect(find.textContaining('kg'), findsNothing);
+      final summary = tester
+          .getSemantics(
+            find.byKey(const Key('progress-weight-chart-semantics')),
+          )
+          .label;
+      expect(summary, contains('Peso actual 155.4 lb'));
+      expect(summary, contains('variación -1.1 lb'));
+      expect(summary, isNot(contains('kg')));
+    });
+
+    testWidgets('UX-14: el historial muestra peso y variación en lb', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          const ProgressHistoryCard(
+            status: ProgressSectionStatus.data,
+            entries: [
+              ProgressHistoryEntry(
+                dateLabel: '22 nov',
+                weightKg: 70.5,
+                weeklyDiffKg: -0.5,
+                units: _pounds,
+              ),
+              ProgressHistoryEntry(
+                dateLabel: '15 nov',
+                weightKg: 71,
+                weeklyDiffKg: 0.02,
+                units: _pounds,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(find.text('155.4 lb'), findsOneWidget);
+      expect(find.text('-1.1 lb vs sem. ant.'), findsOneWidget);
+      expect(find.text('Sin cambio'), findsOneWidget);
+      expect(find.textContaining('kg'), findsNothing);
+    });
+
+    testWidgets('el historial se lee como una sola tarjeta con su resumen', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _wrap(
+          const ProgressHistoryCard(
+            status: ProgressSectionStatus.data,
+            entries: [
+              ProgressHistoryEntry(
+                dateLabel: '22 nov',
+                weightKg: 70.5,
+                weeklyDiffKg: -0.5,
+                note: 'Tras vacaciones',
+                units: _pounds,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(
+        find.bySemanticsLabel(
+          '22 nov, 155.4 lb, -1.1 lb vs sem. ant., Tras vacaciones',
+        ),
+        findsOneWidget,
+      );
+      handle.dispose();
     });
   });
 }

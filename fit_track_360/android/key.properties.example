@@ -1,0 +1,10 @@
+# Copia este archivo como android/key.properties (está en .gitignore) y rellena tus datos.
+# NUNCA commitees key.properties ni el keystore (.jks/.keystore).
+# Guía completa: fit_track_360/docs/android-release.md
+storePassword=<contraseña-del-keystore>
+keyPassword=<contraseña-de-la-clave>
+keyAlias=upload
+# Ruta al keystore. Absoluta, o relativa a android/app/ (el módulo de la app).
+# Ejemplo macOS/Linux: /Users/<tu-usuario>/keys/fittrack360-upload.jks
+# Ejemplo Windows:     C:\\Users\\<tu-usuario>\\keys\\fittrack360-upload.jks
+storeFile=/ruta/absoluta/a/fittrack360-upload.jks

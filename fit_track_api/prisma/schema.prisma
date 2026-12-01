@@ -181,19 +181,21 @@ model BodyMetric {
 }
 
 model Photo {
-  id         String      @id @default(uuid())
-  userId     String
-  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  storageKey String
-  mimeType   String
-  sizeBytes  Int
-  width      Int
-  height     Int
-  mealId     String?
-  meal       MealLog?    @relation(fields: [mealId], references: [id], onDelete: SetNull)
-  metricId   String?
-  metric     BodyMetric? @relation(fields: [metricId], references: [id], onDelete: SetNull)
-  createdAt  DateTime    @default(now())
+  id           String      @id @default(uuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storageKey   String
+  mimeType     String
+  sizeBytes    Int
+  width        Int
+  height       Int
+  mealId       String?
+  meal         MealLog?    @relation("MealPhotos", fields: [mealId], references: [id], onDelete: SetNull)
+  metricId     String?
+  metric       BodyMetric? @relation(fields: [metricId], references: [id], onDelete: SetNull)
+  createdAt    DateTime    @default(now())
+  /// Comidas que usan esta foto como `MealLog.photoId` (AUD-06).
+  coverOfMeals MealLog[]   @relation("MealCoverPhoto")
 
   @@index([userId])
 }
@@ -212,13 +214,17 @@ model MealLog {
   eatenAt   DateTime
   mealType  MealType
   notes     String?
+  /// Foto principal de la comida. Debe ser del mismo usuario (lo valida
+  /// MealsService) y queda en null si la foto se borra (AUD-06).
   photoId   String?
+  photo     Photo?     @relation("MealCoverPhoto", fields: [photoId], references: [id], onDelete: SetNull)
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
   items     MealItem[]
-  photos    Photo[]
+  photos    Photo[]    @relation("MealPhotos")
 
   @@index([userId, eatenAt])
+  @@index([photoId])
 }
 
 model MealItem {

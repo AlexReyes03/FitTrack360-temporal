@@ -56,11 +56,23 @@ export function configureApp(app: INestApplication): void {
 
   httpApp.useGlobalFilters(new HttpExceptionFilter());
 
-  const config = new DocumentBuilder()
-    .setTitle('FitTrack360 API')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(httpApp, config);
-  SwaggerModule.setup(API_DOCS_PATH, httpApp, document);
+  if (isSwaggerEnabled()) {
+    const config = new DocumentBuilder()
+      .setTitle('FitTrack360 API')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(httpApp, config);
+    SwaggerModule.setup(API_DOCS_PATH, httpApp, document);
+  }
+}
+
+/**
+ * Swagger publica el mapa completo de rutas y esquemas, así que solo se monta
+ * fuera de producción (AUD-14). La imagen Docker fija NODE_ENV=production.
+ */
+export function isSwaggerEnabled(
+  nodeEnv: string | undefined = process.env.NODE_ENV,
+): boolean {
+  return nodeEnv !== 'production';
 }

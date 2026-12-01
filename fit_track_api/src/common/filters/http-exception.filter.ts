@@ -4,7 +4,9 @@ import {
   ExceptionFilter,
   HttpException,
   HttpStatus,
+  Logger,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import type { Request, Response } from 'express';
 import {
   REQUEST_ID_HEADER,
@@ -138,8 +140,82 @@ function isPayloadTooLarge(exception: unknown): boolean {
   );
 }
 
+type MappedPrismaError = {
+  status: HttpStatus;
+  code: string;
+  message: string;
+};
+
+/**
+ * Errores conocidos de Prisma que describen un estado del cliente y no una
+ * falla del servidor (AUD-12). Los mensajes son genéricos: nunca incluyen
+ * tablas, columnas ni el `meta` de Prisma. Cualquier otro código sigue en 500.
+ * - P2025: el registro ya no existe (p. ej. dos borrados simultáneos).
+ * - P2002: choca con un valor único existente.
+ * - P2003: choca con una llave foránea (registro en uso o padre ya borrado);
+ *   los servicios validan ids y dueño antes de escribir, así que llegar aquí
+ *   es una carrera con otra petición, no un bug.
+ */
+const PRISMA_KNOWN_ERRORS: ReadonlyMap<string, MappedPrismaError> = new Map([
+  [
+    'P2025',
+    {
+      status: HttpStatus.NOT_FOUND,
+      code: 'NOT_FOUND',
+      message: 'Recurso no encontrado',
+    },
+  ],
+  [
+    'P2002',
+    {
+      status: HttpStatus.CONFLICT,
+      code: 'CONFLICT',
+      message: 'Ya existe un registro con esos datos',
+    },
+  ],
+  [
+    'P2003',
+    {
+      status: HttpStatus.CONFLICT,
+      code: 'CONFLICT',
+      message: 'La operación entra en conflicto con datos relacionados',
+    },
+  ],
+]);
+
+/**
+ * `instanceof` falla si el error viene de otra copia del cliente (p. ej. en
+ * Jest ESM), así que también se reconoce por nombre y código `P####`.
+ */
+function prismaKnownErrorCode(exception: unknown): string | undefined {
+  if (exception instanceof Prisma.PrismaClientKnownRequestError) {
+    return exception.code;
+  }
+  if (typeof exception !== 'object' || exception === null) {
+    return undefined;
+  }
+  const err = exception as { name?: unknown; code?: unknown };
+  if (
+    err.name === 'PrismaClientKnownRequestError' &&
+    typeof err.code === 'string' &&
+    /^P\d{4}$/.test(err.code)
+  ) {
+    return err.code;
+  }
+  return undefined;
+}
+
+export function mapPrismaKnownError(
+  exception: unknown,
+): MappedPrismaError | undefined {
+  const code = prismaKnownErrorCode(exception);
+  return code === undefined ? undefined : PRISMA_KNOWN_ERRORS.get(code);
+}
+
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(HttpExceptionFilter.name);
+
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
@@ -153,6 +229,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     let message = 'Error interno del servidor';
     let validation = false;
     let customCode: string | undefined;
+    const prismaMapped = mapPrismaKnownError(exception);
 
     if (isPayloadTooLarge(exception)) {
       status = HttpStatus.PAYLOAD_TOO_LARGE;
@@ -172,9 +249,16 @@ export class HttpExceptionFilter implements ExceptionFilter {
       if (status >= 500 && process.env.NODE_ENV === 'production') {
         message = 'Error interno del servidor';
       }
+    } else if (prismaMapped) {
+      status = prismaMapped.status;
+      message = prismaMapped.message;
+      customCode = prismaMapped.code;
     }
 
     const requestId = resolveRequestId(request, response);
+    if (status === HttpStatus.INTERNAL_SERVER_ERROR) {
+      this.logUnexpected(exception, requestId);
+    }
     const body: ApiErrorBody = {
       code: customCode ?? mapStatusToCode(status, validation),
       message,
@@ -182,5 +266,18 @@ export class HttpExceptionFilter implements ExceptionFilter {
     };
 
     response.status(status).json(body);
+  }
+
+  /**
+   * Solo errores no controlados: los detalles internos van al log del
+   * servidor (con el requestId para correlacionar) y nunca a la respuesta.
+   */
+  private logUnexpected(exception: unknown, requestId: string): void {
+    if (exception instanceof HttpException) return;
+    const detail =
+      exception instanceof Error
+        ? (exception.stack ?? exception.message)
+        : String(exception);
+    this.logger.error(`[${requestId}] Error no controlado`, detail);
   }
 }

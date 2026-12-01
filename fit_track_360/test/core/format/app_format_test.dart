@@ -93,5 +93,21 @@ void main() {
         '20 abr 2026',
       );
     });
+
+    test('fecha relativa con hora, igual en Inicio y en Entrenos (QA-07)', () {
+      final now = DateTime(2026, 12, 1, 10);
+      expect(
+        AppFormat.relativeDateTime(DateTime(2026, 12, 1, 3, 39), now: now),
+        'Hoy · 3:39',
+      );
+      expect(
+        AppFormat.relativeDateTime(DateTime(2026, 11, 30, 18, 30), now: now),
+        'Ayer · 18:30',
+      );
+      expect(
+        AppFormat.relativeDateTime(DateTime(2026, 11, 10, 7, 5), now: now),
+        '10 nov 2026 · 7:05',
+      );
+    });
   });
 }

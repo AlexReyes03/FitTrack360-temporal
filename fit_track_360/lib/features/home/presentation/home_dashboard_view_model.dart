@@ -347,7 +347,7 @@ class HomeDashboardViewModel extends ChangeNotifier {
   /// y, pasada una semana, «10 nov 2026 · 18:30». Día y hora salen de
   /// [AppFormat] (glosario de copy).
   static String _relativeDateTime(DateTime value, DateTime now) =>
-      '${AppFormat.relativeDay(value, now: now)} · ${AppFormat.time(value)}';
+      AppFormat.relativeDateTime(value, now: now);
 
   /// Cambió kg/lb en Perfil: se vuelve a formatear sin pedir datos al API.
   void _onUnitsChanged() {

@@ -1,4 +1,9 @@
+import 'dart:async';
+
+import 'package:fit_track_360/app/app.dart';
 import 'package:fit_track_360/design_system/components/glass_bottom_sheet.dart';
+import 'package:fit_track_360/design_system/tokens/app_colors.dart';
+import 'package:fit_track_360/features/progress/presentation/widgets/photo_source_sheet.dart';
 import 'package:fit_track_360/design_system/components/glass_dialog.dart';
 import 'package:fit_track_360/design_system/components/primary_button.dart';
 import 'package:fit_track_360/features/meals/domain/food_search_repository.dart';
@@ -556,6 +561,64 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Editar alimento'), findsOneWidget);
     });
+
+    testWidgets(
+      'con el tema de la app, la hoja «⋮» se ve igual que las demás hojas glass',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final meals = FakeMealsRepository()
+          ..stored.add(
+            MealEntry(
+              id: 'm1',
+              mealType: MealType.lunch,
+              eatenAt: DateTime.now(),
+              items: const [_arroz],
+            ),
+          );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: fitTrackDarkTheme,
+            home: MealsPage(
+              mealsRepository: meals,
+              foodsRepository: FakeFoodSearchRepository(),
+              connectivityService: FakeConnectivityService(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        Material sheetMaterial() => tester.widget<Material>(
+          find
+              .descendant(
+                of: find.byType(BottomSheet),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+
+        await tester.tap(find.byKey(const Key('item-menu-m1-0')));
+        await tester.pumpAndSettle();
+        final menu = sheetMaterial();
+        expect(menu.color, AppColors.bgMid);
+        final shape = menu.shape as RoundedRectangleBorder?;
+        expect(shape?.side.color, AppColors.glassBorder);
+        expect(shape?.side.width, 1);
+        expect(find.text('Arroz'), findsWidgets);
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+
+        // Referencia: la hoja «Cámara / Galería» de Progreso.
+        final context = tester.element(find.byType(MealsPage));
+        unawaited(showPhotoSourceSheet(context));
+        await tester.pumpAndSettle();
+        final photo = sheetMaterial();
+        expect(menu.color, photo.color);
+        expect(menu.shape, photo.shape);
+        expect(menu.elevation, photo.elevation);
+      },
+    );
 
     testWidgets('los totales usan formato es-MX', (tester) async {
       final meals = FakeMealsRepository();

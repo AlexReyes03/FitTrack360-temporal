@@ -217,6 +217,41 @@ void main() {
       expect(theme.snackBarTheme.behavior, SnackBarBehavior.floating);
     });
 
+    testWidgets('con AppSnackBarInsets deja libre el alto de la barra', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        dsHarness(
+          AppSnackBarInsets(
+            bottomObstruction: () => 80,
+            child: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showAppSnackBar(context, message: 'Hola'),
+                child: const Text('ABRIR'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('ABRIR'));
+      await tester.pumpAndSettle();
+
+      final snack = tester.widget<SnackBar>(find.byType(SnackBar));
+      expect((snack.margin! as EdgeInsets).bottom, greaterThanOrEqualTo(80));
+    });
+
+    testWidgets('sin barra conserva el margen por defecto del tema', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        dsLauncher((context) => showAppSnackBar(context, message: 'Hola')),
+      );
+      await tester.tap(find.text('ABRIR'));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<SnackBar>(find.byType(SnackBar)).margin, isNull);
+    });
+
     testWidgets('variante danger con acción', (tester) async {
       var retries = 0;
       await tester.pumpWidget(

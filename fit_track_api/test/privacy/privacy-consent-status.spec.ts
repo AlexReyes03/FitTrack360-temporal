@@ -1,5 +1,6 @@
 import { UnauthorizedException } from '@nestjs/common';
 import type { FirebaseTokenVerifier } from '../../src/auth/firebase-token.verifier';
+import type { IdentityDeletionService } from '../../src/auth/identity-deletion.service';
 import { MePrivacyController } from '../../src/privacy/privacy.controller';
 import {
   NOTICE_VERSION,
@@ -41,6 +42,7 @@ describe('Privacidad: consulta del consentimiento registrado', () => {
       db as unknown as PrismaService,
       {} as StorageService,
       {} as FirebaseTokenVerifier,
+      {} as IdentityDeletionService,
     );
     return { service, queries };
   }

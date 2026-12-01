@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AUD-13: en Android 12+ allowBackup="false" ya no bloquea la transferencia
+     dispositivo a dispositivo (D2D). Estas reglas excluyen todos los dominios de
+     la copia en la nube y de la transferencia, así los tokens de sesión
+     (flutter_secure_storage), las preferencias y las bases locales no salen del
+     dispositivo. Tras restaurar o migrar, el usuario vuelve a iniciar sesión. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+    </device-transfer>
+</data-extraction-rules>

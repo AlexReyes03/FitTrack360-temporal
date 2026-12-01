@@ -71,6 +71,21 @@ describe('HttpExceptionFilter: mensajes en español (UX-05 #225)', () => {
     expect(run(exception).body?.message).toBe(message);
   });
 
+  it('responde 429 con código TOO_MANY_REQUESTS (AUD-03)', () => {
+    const out = run(
+      new HttpException(
+        'ThrottlerException: Too Many Requests',
+        HttpStatus.TOO_MANY_REQUESTS,
+      ),
+    );
+    expect(out.status).toBe(429);
+    expect(out.body).toEqual({
+      code: 'TOO_MANY_REQUESTS',
+      message: 'Demasiadas solicitudes, espera un momento',
+      requestId: 'req-1',
+    });
+  });
+
   it('traduce los errores de whitelist de class-validator', () => {
     const out = run(
       new BadRequestException({

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -19,6 +20,7 @@ import '../../../design_system/tokens/app_typography.dart';
 import '../../../design_system/widgets/app_background.dart';
 import '../../../design_system/widgets/ds_text_field.dart';
 import '../../auth/data/logout_service.dart';
+import '../../home/presentation/widgets/app_shell_tab_scope.dart';
 import '../../home/presentation/widgets/home_navigation_shell.dart';
 import '../../notifications/data/push_device_lifecycle_service.dart';
 import '../../notifications/presentation/notifications_scope.dart';
@@ -105,6 +107,9 @@ class _ProfilePageState extends State<ProfilePage> {
   /// Ya se confirmó descartar los cambios: el siguiente pop no pregunta.
   bool _leaving = false;
 
+  ValueListenable<int>? _shellTab;
+  int? _lastShellTab;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -129,6 +134,22 @@ class _ProfilePageState extends State<ProfilePage> {
     );
     unawaited(_vm.load());
     _vm.addListener(_onChange);
+    final shellTab = _shellTab = AppShellTabScope.maybeOf(context);
+    if (shellTab != null) {
+      _lastShellTab = shellTab.value;
+      shellTab.addListener(_onShellTabChanged);
+    }
+  }
+
+  /// El shell conserva Perfil montado: al volver desde otra pestaña (donde se
+  /// pudo registrar o eliminar una sesión) se refresca el contador.
+  void _onShellTabChanged() {
+    final tab = _shellTab?.value;
+    final previous = _lastShellTab;
+    _lastShellTab = tab;
+    if (tab == appShellProfileTabIndex && previous != appShellProfileTabIndex) {
+      unawaited(_vm.refreshWorkoutCount());
+    }
   }
 
   void _onChange() {
@@ -170,6 +191,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   void dispose() {
+    _shellTab?.removeListener(_onShellTabChanged);
     if (_initialized) {
       _vm.removeListener(_onChange);
       _vm.dispose();

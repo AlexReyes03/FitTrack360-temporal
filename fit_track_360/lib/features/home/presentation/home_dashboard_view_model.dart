@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/async_state.dart';
+import '../../../core/format/app_format.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/units/units_preference.dart';
 import '../domain/dashboard_repository.dart';
@@ -132,7 +133,7 @@ class HomeDashboardViewModel extends ChangeNotifier {
     if (session == null) {
       _session = const AsyncEmpty();
     } else {
-      _session = AsyncData(_mapSession(session));
+      _session = AsyncData(_mapSession(session, _now()));
     }
 
     final metric = _latestMetric = today.latestMetric;
@@ -261,11 +262,11 @@ class HomeDashboardViewModel extends ChangeNotifier {
     if (snapshot.steps == 0) {
       return since == null
           ? 'Todavía no se registran pasos en el día de hoy.'
-          : 'Todavía no se registran pasos desde las ${_hhmm(since)}.';
+          : 'Todavía no se registran pasos desde las ${AppFormat.time(since)}.';
     }
     return since == null
         ? 'Meta diaria de actividad'
-        : 'Contados desde las ${_hhmm(since)} de hoy';
+        : 'Contados desde las ${AppFormat.time(since)} de hoy';
   }
 
   static DashboardNutritionData _mapNutrition(DayNutrition nutrition) {
@@ -281,16 +282,14 @@ class HomeDashboardViewModel extends ChangeNotifier {
     );
   }
 
-  static DashboardSessionData _mapSession(DaySession session) {
+  static DashboardSessionData _mapSession(DaySession session, DateTime now) {
     final started = session.startedAt.toLocal();
     final notes = session.notes?.trim();
     final title = (notes != null && notes.isNotEmpty)
         ? notes
         : (session.isToday ? 'Sesión de hoy' : 'Última sesión');
 
-    final relativeDate = session.isToday
-        ? 'Hoy · ${_hhmm(started)}'
-        : _formatDayMonth(started);
+    final relativeDate = _relativeDateTime(started, now);
 
     // El tracker solo persiste la sesión al finalizar, así que una sesión del
     // API nunca está activa: sin `endedAt` es un registro sin duración (p. ej.
@@ -318,7 +317,7 @@ class HomeDashboardViewModel extends ChangeNotifier {
           trimZero: true,
         ),
         unit: _units.value.weightSymbol,
-        recordedAtLabel: _relativeDayLabel(measured, now),
+        recordedAtLabel: _relativeDateTime(measured, now),
         deltaLabel: 'Último registro corporal',
       );
     }
@@ -326,14 +325,14 @@ class HomeDashboardViewModel extends ChangeNotifier {
       return DashboardMetricData(
         weightValue: _oneDecimal(metric.bodyFatPercent!),
         unit: '%',
-        recordedAtLabel: _relativeDayLabel(measured, now),
+        recordedAtLabel: _relativeDateTime(measured, now),
         deltaLabel: 'Grasa corporal registrada',
       );
     }
     return DashboardMetricData(
       weightValue: _oneDecimal(metric.waistCm!),
       unit: 'cm',
-      recordedAtLabel: _relativeDayLabel(measured, now),
+      recordedAtLabel: _relativeDateTime(measured, now),
       deltaLabel: 'Cintura registrada',
     );
   }
@@ -343,41 +342,12 @@ class HomeDashboardViewModel extends ChangeNotifier {
     return fixed.endsWith('.0') ? fixed.substring(0, fixed.length - 2) : fixed;
   }
 
-  static String _hhmm(DateTime local) {
-    final h = local.hour.toString().padLeft(2, '0');
-    final m = local.minute.toString().padLeft(2, '0');
-    return '$h:$m';
-  }
-
-  static String _formatDayMonth(DateTime local) {
-    const months = [
-      'ene',
-      'feb',
-      'mar',
-      'abr',
-      'may',
-      'jun',
-      'jul',
-      'ago',
-      'sep',
-      'oct',
-      'nov',
-      'dic',
-    ];
-    return '${local.day} ${months[local.month - 1]} · ${_hhmm(local)}';
-  }
-
-  static String _relativeDayLabel(DateTime measured, DateTime now) {
-    final mDay = DateTime(measured.year, measured.month, measured.day);
-    final nDay = DateTime(now.year, now.month, now.day);
-    final diff = nDay.difference(mDay).inDays;
-    if (diff == 0) return 'Hoy · ${_formatDayMonth(measured)}';
-    if (diff == 1) return 'Ayer · ${_formatDayMonth(measured)}';
-    if (diff > 1 && diff < 7) {
-      return 'Hace $diff días · ${_formatDayMonth(measured)}';
-    }
-    return _formatDayMonth(measured);
-  }
+  /// Formato único de fecha relativa de Inicio (QA-07, #294) para la sesión
+  /// y la última métrica: «Hoy · 23:16», «Ayer · 7:05», «Hace 3 días · 8:00»
+  /// y, pasada una semana, «10 nov 2026 · 18:30». Día y hora salen de
+  /// [AppFormat] (glosario de copy).
+  static String _relativeDateTime(DateTime value, DateTime now) =>
+      '${AppFormat.relativeDay(value, now: now)} · ${AppFormat.time(value)}';
 
   /// Cambió kg/lb en Perfil: se vuelve a formatear sin pedir datos al API.
   void _onUnitsChanged() {

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/async_state.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/widgets/remote_state_views.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_spacing.dart';
@@ -96,16 +97,20 @@ class _RoutinesPageState extends State<RoutinesPage> {
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            _state.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.all(AppSpacing.lg),
-                child: Center(
-                  child: CircularProgressIndicator(
-                    color: AppColors.accentWhite,
-                  ),
-                ),
-              ),
-              data: (routines) => Column(
+            // Estados remotos con las vistas comunes del DS (UX-03, QA-07).
+            AsyncStateView<List<RoutineSummary>>(
+              state: _state,
+              loadingMessage: 'Cargando rutinas…',
+              emptyTitle: 'Aún no tienes rutinas',
+              emptyMessage:
+                  'Cuando tengas rutinas guardadas aparecerán aquí para '
+                  'entrenarlas.',
+              emptyIcon: Icons.list_alt_rounded,
+              emptyActionLabel: 'Actualizar',
+              onEmptyAction: _load,
+              errorBuilder: (error, _) =>
+                  RemoteErrorView(message: _message(error), onRetry: _load),
+              dataBuilder: (routines) => Column(
                 children: [
                   for (final routine in routines)
                     Padding(
@@ -119,68 +124,10 @@ class _RoutinesPageState extends State<RoutinesPage> {
                     ),
                 ],
               ),
-              error: (error, _) =>
-                  _ErrorView(message: _message(error), onRetry: _load),
-              empty: () => _EmptyView(onRetry: _load),
             ),
           ],
         ),
       ),
-    );
-  }
-}
-
-class _ErrorView extends StatelessWidget {
-  const _ErrorView({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          message,
-          style: AppTypography.body.copyWith(color: AppColors.dangerText),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        TextButton(
-          onPressed: onRetry,
-          child: const Text(
-            'Reintentar',
-            style: TextStyle(color: AppColors.textSecondary),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _EmptyView extends StatelessWidget {
-  const _EmptyView({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Aún no tienes rutinas.',
-          style: AppTypography.body.copyWith(color: AppColors.textSecondary),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        TextButton(
-          onPressed: onRetry,
-          child: const Text(
-            'Actualizar',
-            style: TextStyle(color: AppColors.textSecondary),
-          ),
-        ),
-      ],
     );
   }
 }

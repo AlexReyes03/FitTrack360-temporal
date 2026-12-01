@@ -1,12 +1,15 @@
+import { jest } from '@jest/globals';
 import {
   BadRequestException,
   ForbiddenException,
   HttpException,
   HttpStatus,
+  Logger,
   NotFoundException,
   UnauthorizedException,
   type ArgumentsHost,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import {
   HttpExceptionFilter,
   translateDefaultMessage,
@@ -113,5 +116,106 @@ describe('HttpExceptionFilter: mensajes en español (UX-05 #225)', () => {
     expect(translateDefaultMessage('Internal server error')).toBe(
       'Error interno del servidor',
     );
+  });
+});
+
+/** Error real del cliente de Prisma, como lo lanza una consulta fallida. */
+function prismaError(
+  code: string,
+  meta?: Record<string, unknown>,
+): Prisma.PrismaClientKnownRequestError {
+  return new Prisma.PrismaClientKnownRequestError(
+    `Invalid \`prisma.routine.delete()\` invocation: tabla "Routine" (${code})`,
+    { code, clientVersion: '6.19.3', meta },
+  );
+}
+
+describe('HttpExceptionFilter: errores conocidos de Prisma (AUD-12 #272)', () => {
+  let logError: jest.SpiedFunction<Logger['error']>;
+
+  beforeEach(() => {
+    logError = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    logError.mockRestore();
+  });
+
+  it('P2025 (registro no encontrado) responde 404 NOT_FOUND', () => {
+    const out = run(
+      prismaError('P2025', { modelName: 'Routine', cause: 'Record not found' }),
+    );
+    expect(out.status).toBe(404);
+    expect(out.body).toEqual({
+      code: 'NOT_FOUND',
+      message: 'Recurso no encontrado',
+      requestId: 'req-1',
+    });
+    expect(logError).not.toHaveBeenCalled();
+  });
+
+  it('P2002 (valor único duplicado) responde 409 CONFLICT sin nombrar columnas', () => {
+    const out = run(
+      prismaError('P2002', { modelName: 'User', target: ['username'] }),
+    );
+    expect(out.status).toBe(409);
+    expect(out.body).toEqual({
+      code: 'CONFLICT',
+      message: 'Ya existe un registro con esos datos',
+      requestId: 'req-1',
+    });
+    expect(JSON.stringify(out.body)).not.toMatch(/username|User|P2002/);
+    expect(logError).not.toHaveBeenCalled();
+  });
+
+  it('P2003 (llave foránea) responde 409 CONFLICT sin nombrar la relación', () => {
+    const out = run(
+      prismaError('P2003', { field_name: 'RoutineExercise_exerciseId_fkey' }),
+    );
+    expect(out.status).toBe(409);
+    expect(out.body).toEqual({
+      code: 'CONFLICT',
+      message: 'La operación entra en conflicto con datos relacionados',
+      requestId: 'req-1',
+    });
+    expect(logError).not.toHaveBeenCalled();
+  });
+
+  it('otro código de Prisma (P2010) sigue en 500 sin detalles internos y se registra', () => {
+    const out = run(
+      prismaError('P2010', { code: '42P01', message: 'Routine' }),
+    );
+    expect(out.status).toBe(500);
+    expect(out.body).toEqual({
+      code: 'INTERNAL_ERROR',
+      message: 'Error interno del servidor',
+      requestId: 'req-1',
+    });
+    expect(JSON.stringify(out.body)).not.toMatch(/P2010|Routine|prisma/i);
+    expect(logError).toHaveBeenCalledTimes(1);
+    expect(String(logError.mock.calls[0][0])).toContain('req-1');
+  });
+
+  it('reconoce el error por nombre y código aunque venga de otra instancia del cliente', () => {
+    const foreign = Object.assign(new Error('No record was found'), {
+      name: 'PrismaClientKnownRequestError',
+      code: 'P2025',
+      clientVersion: '6.19.3',
+    });
+    expect(foreign instanceof Prisma.PrismaClientKnownRequestError).toBe(false);
+    expect(run(foreign).status).toBe(404);
+  });
+
+  it('no confunde un error cualquiera con propiedad code con uno de Prisma', () => {
+    const out = run(Object.assign(new Error('ENOENT'), { code: 'P2025' }));
+    expect(out.status).toBe(500);
+    expect(logError).toHaveBeenCalledTimes(1);
+  });
+
+  it('las HttpException 4xx no se registran como error del servidor', () => {
+    run(new NotFoundException('Rutina no encontrada'));
+    expect(logError).not.toHaveBeenCalled();
   });
 });

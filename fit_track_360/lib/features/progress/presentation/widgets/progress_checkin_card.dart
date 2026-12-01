@@ -83,6 +83,11 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
   String? _bodyFatError;
   String? _waistError;
 
+  /// Anclas para desplazar la pantalla al primer campo con error (QA-07).
+  final _weightKey = GlobalKey();
+  final _bodyFatKey = GlobalKey();
+  final _waistKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -157,6 +162,7 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
         bodyFatValidation.error != null ||
         waistValidation.error != null) {
       widget.onEdited?.call();
+      _revealFirstError();
       return;
     }
 
@@ -169,6 +175,27 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
         hasPhotoSelected: widget.selectedPhotoLabel != null,
       ),
     );
+  }
+
+  /// El error puede quedar fuera de la vista si el usuario bajó hasta el
+  /// botón: tras pintar los mensajes, desplaza al primer campo inválido en el
+  /// orden visual (peso, grasa, cintura).
+  void _revealFirstError() {
+    final target = _weightError != null
+        ? _weightKey
+        : _bodyFatError != null
+        ? _bodyFatKey
+        : _waistKey;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final fieldContext = target.currentContext;
+      if (!mounted || fieldContext == null) return;
+      Scrollable.ensureVisible(
+        fieldContext,
+        alignment: 0.2,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOutCubic,
+      );
+    });
   }
 
   @override
@@ -187,62 +214,73 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DsTextField(
-            key: const Key('checkin-weight-field'),
-            controller: _weightController,
-            label: 'Peso corporal (${widget.units.weightSymbol})',
-            hint: 'Ej. ${widget.units.weightNumber(74.2)}',
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            enabled: !widget.isSubmitting,
-            errorText: _weightError,
-            onChanged: (_) {
-              widget.onEdited?.call();
-              if (_weightError != null) {
-                setState(() => _weightError = null);
-              }
-            },
+          KeyedSubtree(
+            key: _weightKey,
+            child: DsTextField(
+              key: const Key('checkin-weight-field'),
+              controller: _weightController,
+              label: 'Peso corporal (${widget.units.weightSymbol})',
+              hint: 'Ej. ${widget.units.weightNumber(74.2)}',
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              enabled: !widget.isSubmitting,
+              errorText: _weightError,
+              onChanged: (_) {
+                widget.onEdited?.call();
+                if (_weightError != null) {
+                  setState(() => _weightError = null);
+                }
+              },
+            ),
           ),
           const SizedBox(height: 14),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: DsTextField(
-                  key: const Key('checkin-body-fat-field'),
-                  controller: _bodyFatController,
-                  label: '% grasa corporal (opcional)',
-                  hint: 'Ej. 18.5',
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+                child: KeyedSubtree(
+                  key: _bodyFatKey,
+                  child: DsTextField(
+                    key: const Key('checkin-body-fat-field'),
+                    controller: _bodyFatController,
+                    label: '% grasa corporal (opcional)',
+                    hint: 'Ej. 18.5',
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    enabled: !widget.isSubmitting,
+                    errorText: _bodyFatError,
+                    onChanged: (_) {
+                      widget.onEdited?.call();
+                      if (_bodyFatError != null) {
+                        setState(() => _bodyFatError = null);
+                      }
+                    },
                   ),
-                  enabled: !widget.isSubmitting,
-                  errorText: _bodyFatError,
-                  onChanged: (_) {
-                    widget.onEdited?.call();
-                    if (_bodyFatError != null) {
-                      setState(() => _bodyFatError = null);
-                    }
-                  },
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
-                child: DsTextField(
-                  key: const Key('checkin-waist-field'),
-                  controller: _waistController,
-                  label: 'Cintura en cm (opcional)',
-                  hint: 'Ej. 82.0',
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+                child: KeyedSubtree(
+                  key: _waistKey,
+                  child: DsTextField(
+                    key: const Key('checkin-waist-field'),
+                    controller: _waistController,
+                    label: 'Cintura en cm (opcional)',
+                    hint: 'Ej. 82.0',
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    enabled: !widget.isSubmitting,
+                    errorText: _waistError,
+                    onChanged: (_) {
+                      widget.onEdited?.call();
+                      if (_waistError != null) {
+                        setState(() => _waistError = null);
+                      }
+                    },
                   ),
-                  enabled: !widget.isSubmitting,
-                  errorText: _waistError,
-                  onChanged: (_) {
-                    widget.onEdited?.call();
-                    if (_waistError != null) {
-                      setState(() => _waistError = null);
-                    }
-                  },
                 ),
               ),
             ],

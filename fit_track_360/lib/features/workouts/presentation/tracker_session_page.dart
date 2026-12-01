@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/widgets/guarded_pop_scope.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/components/primary_button.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
@@ -220,11 +221,9 @@ class _TrackerSessionPageState extends State<TrackerSessionPage> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope<Object?>(
+    return GuardedPopScope(
       canPop: _leaving || _viewModel == null,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _requestExit();
-      },
+      onBlockedPop: _requestExit,
       child: _viewModel == null ? _chooseExercise() : _tracker(_viewModel!),
     );
   }

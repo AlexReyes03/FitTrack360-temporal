@@ -52,6 +52,14 @@ abstract final class AppFormat {
   /// «12.5 g».
   static String grams(num value) => '${number(value)} g';
 
+  /// Cantidad con su sustantivo en singular solo para 1: «1 serie»,
+  /// «2 series», «0 series». Es la única regla de plural del copy.
+  static String count(num value, String singular, String plural) =>
+      '${number(value)} ${value == 1 ? singular : plural}';
+
+  /// «1 serie», «2 series» (glosario: «serie», no «set»).
+  static String sets(int value) => count(value, 'serie', 'series');
+
   /// «8,450 / 10,000 pasos».
   static String progress(num current, num goal, {required String unit}) =>
       '${number(current)} / ${number(goal)} $unit';
@@ -105,6 +113,11 @@ abstract final class AppFormat {
     if (days > 1 && days <= 7) return 'Hace $days días';
     return longDate(local);
   }
+
+  /// Día relativo y hora: «Hoy · 3:39», «Ayer · 18:30» y, pasada una semana,
+  /// «10 nov 2026 · 7:05». Formato único de Inicio y del historial de Entrenos.
+  static String relativeDateTime(DateTime value, {DateTime? now}) =>
+      '${relativeDay(value, now: now)} · ${time(value)}';
 
   static String _two(int value) => value.toString().padLeft(2, '0');
 }

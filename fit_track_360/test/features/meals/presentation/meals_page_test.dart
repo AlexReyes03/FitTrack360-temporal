@@ -241,7 +241,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(meals.stored, isEmpty);
-      expect(find.textContaining('Revisa'), findsOneWidget);
+      // El error va en el campo de Grasa (QA-02).
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('manual-fat')),
+          matching: find.text(
+            'Escribe un número válido, por ejemplo 150 o 12.5.',
+          ),
+        ),
+        findsOneWidget,
+      );
 
       // Vacío sí significa 0: corregido el valor, se agrega.
       await tester.enterText(field('manual-fat'), '');
@@ -566,23 +575,20 @@ void main() {
     await tester.enterText(_field('edit-name'), '');
     await tester.tap(find.text('Guardar cambios'));
     await tester.pumpAndSettle();
-    expect(find.text('Escribe el nombre del alimento'), findsOneWidget);
+    expect(find.text('Escribe el nombre del alimento.'), findsOneWidget);
 
     await tester.enterText(_field('edit-name'), 'Arroz');
     await tester.enterText(_field('edit-portion'), '0');
     await tester.tap(find.text('Guardar cambios'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('La porción debe ser un número mayor que cero'),
-      findsOneWidget,
-    );
+    expect(find.text('La porción debe ser mayor que cero.'), findsOneWidget);
 
     await tester.enterText(_field('edit-portion'), '150');
     await tester.enterText(_field('edit-kcal'), '-1');
     await tester.tap(find.text('Guardar cambios'));
     await tester.pumpAndSettle();
     expect(
-      find.text('Las calorías deben ser un número no negativo'),
+      find.text('Escribe un número mayor o igual a cero.'),
       findsOneWidget,
     );
     expect(meals.updates, isEmpty);

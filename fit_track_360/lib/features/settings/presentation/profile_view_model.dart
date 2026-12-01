@@ -168,6 +168,28 @@ class ProfileViewModel extends ChangeNotifier {
     _notify();
   }
 
+  /// Vuelve a leer solo el resumen de sesiones (QA-07, #294).
+  ///
+  /// Registrar o eliminar una sesión ocurre en otra pestaña; Perfil lo llama
+  /// al volver a su pestaña. No pasa por loading ni toca [state], así que el
+  /// formulario con cambios sin guardar se conserva. Si falla, se queda el
+  /// último contador conocido.
+  Future<void> refreshWorkoutCount() async {
+    if (profile == null) return;
+    try {
+      final result = await _repository.fetchProfile();
+      final count = result?.workoutCount;
+      if (count == workoutCount) return;
+      workoutCount = count;
+      _notify();
+    } on SessionExpiredException {
+      sessionExpired = true;
+      _notify();
+    } catch (_) {
+      // Best-effort: el contador anterior sigue siendo válido.
+    }
+  }
+
   Future<bool> _safe(Future<bool> Function() check) async {
     try {
       return await check();

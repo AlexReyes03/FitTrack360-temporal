@@ -9,3 +9,7 @@ flutter run --dart-define-from-file=env/example.json
 ```
 
 Para otra URL, copia el example a `env/local.json` (no se versiona) y pásalo con `--dart-define-from-file=env/local.json`. Sin API keys; HTTPS queda para cuando el API esté en la nube.
+
+## Build de release de Android
+
+La firma de release se lee de `android/key.properties` (no se versiona; plantilla en `android/key.properties.example`). Sin ese archivo la build release falla a propósito. Cómo crear el keystore y construir el AAB: [docs/android-release.md](docs/android-release.md).

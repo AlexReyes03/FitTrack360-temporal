@@ -68,6 +68,26 @@
 - La casilla de consentimiento no debe aparecer marcada por defecto. La versión del aviso se envía actualmente como `privacyNoticeVersion: '1'` en el registro.
 - El aviso exige consentimiento expreso e independiente para datos personales sensibles. Esta casilla no debe interpretarse como consentimiento para datos de salud, medidas corporales o fotografías; ese consentimiento debe solicitarse cuando el usuario decida proporcionarlos.
 
+## Verificación de correo (AUD-02)
+
+Pantalla `/verificar-correo`. Se llega tras crear la cuenta con correo y contraseña o al iniciar sesión con un correo sin verificar.
+
+| Clave | Texto en español |
+| --- | --- |
+| `verifyEmail.title` | Verifica tu correo |
+| `verifyEmail.subtitle` | Un paso más para proteger tu cuenta. |
+| `verifyEmail.sentTo` | Te enviamos un enlace a {correo}. Ábrelo para verificar tu correo y después vuelve aquí. |
+| `verifyEmail.pendingFor` | Tu correo {correo} aún no está verificado. Abre el enlace que te enviamos o pide uno nuevo. |
+| `verifyEmail.spamHint` | Si no lo encuentras, revisa la carpeta de spam o de correo no deseado. |
+| `verifyEmail.confirmButton` | Ya lo verifiqué |
+| `verifyEmail.confirming` | Comprobando… |
+| `verifyEmail.resendButton` | Reenviar correo |
+| `verifyEmail.resendIn` | Reenviar en {segundos} s |
+| `verifyEmail.resent` | Te enviamos un nuevo correo de verificación. |
+| `verifyEmail.useAnotherAccount` | Usar otra cuenta |
+| `verifyEmail.error.notVerifiedYet` | Todavía no vemos tu correo verificado. Abre el enlace que te enviamos e inténtalo de nuevo. |
+| `verifyEmail.error.resendGeneric` | No pudimos reenviar el correo. Inténtalo de nuevo. |
+
 ## Recuperación de contraseña
 
 > **Pendiente de integración:** no existe una pantalla de recuperación en `fit_track_360/`. Los textos siguientes son la propuesta para cuando se implemente el flujo.

@@ -67,6 +67,44 @@ void main() {
     });
   });
 
+  group('captura de series (texto editable en la unidad elegida)', () {
+    test('weightInput muestra hasta 2 decimales y sin ceros sobrantes', () {
+      expect(metric.weightInput(60), '60');
+      expect(metric.weightInput(62.5), '62.5');
+      expect(metric.weightInput(62.25), '62.25');
+      expect(metric.weightInput(0), '0');
+      expect(imperial.weightInput(60), '132.28');
+      expect(imperial.weightInput(45.359237), '100');
+    });
+
+    test('ida y vuelta sin pérdida para todo kg guardado con 2 decimales', () {
+      for (var cents = 0; cents <= 100000; cents += 7) {
+        final kg = cents / 100;
+        for (final units in [metric, imperial]) {
+          expect(
+            units.parseWeightToKg(units.weightInput(kg)),
+            kg,
+            reason: '$kg kg con ${units.weightSymbol}',
+          );
+        }
+      }
+    });
+
+    test('incremento del stepper según la unidad', () {
+      expect(metric.weightStep, 2.5);
+      expect(imperial.weightStep, 5);
+    });
+
+    test('máximo capturable en la unidad elegida, sin pasarse del límite', () {
+      expect(metric.maxWeightInput(1000), 1000);
+      expect(imperial.maxWeightInput(1000), 2204);
+      expect(
+        imperial.weightToKg(imperial.maxWeightInput(1000).toDouble()),
+        lessThanOrEqualTo(1000),
+      );
+    });
+  });
+
   group('formato de peso', () {
     test('1 decimal con símbolo de la unidad', () {
       expect(metric.formatWeight(70.5), '70.5 kg');

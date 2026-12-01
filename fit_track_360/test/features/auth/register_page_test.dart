@@ -7,6 +7,7 @@ import 'package:fit_track_360/features/auth/presentation/register_page.dart';
 import 'package:fit_track_360/features/auth/presentation/widgets/auth_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fit_track_360/features/auth/domain/email_verification.dart';
 import 'package:go_router/go_router.dart';
 
 import 'support/fake_auth_service.dart';
@@ -30,6 +31,11 @@ Future<void> _pumpRegister(WidgetTester tester, FakeAuthService auth) async {
       GoRoute(
         path: '/login',
         builder: (context, state) => const Scaffold(body: Text('LOGIN')),
+      ),
+      GoRoute(
+        path: appVerifyEmailPath,
+        builder: (context, state) =>
+            Scaffold(body: Text('VERIFICAR:${state.extra}')),
       ),
     ],
   );
@@ -269,5 +275,23 @@ void main() {
     // Orden: nombre, usuario, correo, contraseña, confirmación.
     expect(hints[1], [AutofillHints.username]);
     expect(hints[2], [AutofillHints.email]);
+  });
+
+  testWidgets('AUD-02: tras crear la cuenta lleva a «Verifica tu correo»', (
+    tester,
+  ) async {
+    final auth = FakeAuthService()
+      ..registerError = const EmailVerificationRequiredException(
+        email: 'ana@test.com',
+      );
+    await _pumpRegister(tester, auth);
+    await _fillAll(tester);
+    await _acceptConsent(tester);
+    await _tapSubmit(tester);
+    await tester.pumpAndSettle();
+
+    expect(auth.registerCalls, 1);
+    expect(find.text('VERIFICAR:true'), findsOneWidget);
+    expect(find.text('HOME'), findsNothing);
   });
 }

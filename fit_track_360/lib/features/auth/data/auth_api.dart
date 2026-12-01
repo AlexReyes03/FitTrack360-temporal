@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../domain/email_verification.dart';
+
 const apiBaseUrl = String.fromEnvironment(
   'API_BASE_URL',
   defaultValue: 'http://10.0.2.2:3000',
@@ -97,6 +99,19 @@ String? rawApiMessage(http.Response response) {
   return null;
 }
 
+/// `code` del cuerpo de error de Nest (`EMAIL_NOT_VERIFIED`, `UNAUTHORIZED`…).
+/// Solo para clasificar; nunca se muestra.
+String? rawApiCode(http.Response response) {
+  try {
+    final body = jsonDecode(utf8.decode(response.bodyBytes));
+    final code = body is Map<String, dynamic> ? body['code'] : null;
+    if (code is String && code.trim().isNotEmpty) return code;
+  } catch (_) {
+    // Sin JSON útil.
+  }
+  return null;
+}
+
 /// Mensaje en español para mostrar a la persona usuaria ante una respuesta
 /// de error de la API. Decide por status HTTP; solo conserva el texto del
 /// backend cuando ya es una oración en español pensada para la UI (sin
@@ -177,6 +192,7 @@ Future<AuthUser> syncRegister({
       apiErrorMessage(response),
       statusCode: response.statusCode,
       serverMessage: rawApiMessage(response),
+      errorCode: rawApiCode(response),
     );
   }
   return AuthUser.fromJson(_decodeBody(response));
@@ -193,6 +209,7 @@ Future<AuthUser> syncSession({required String idToken}) async {
       apiErrorMessage(response),
       statusCode: response.statusCode,
       serverMessage: rawApiMessage(response),
+      errorCode: rawApiCode(response),
     );
   }
   return AuthUser.fromJson(_decodeBody(response));
@@ -229,7 +246,15 @@ class AuthApiException implements Exception {
   /// Texto crudo del backend, solo para clasificar el error (no se muestra).
   final String? serverMessage;
 
-  const AuthApiException(this.message, {this.statusCode, this.serverMessage});
+  /// `code` del cuerpo de error de Nest, solo para clasificar (AUD-02).
+  final String? errorCode;
+
+  const AuthApiException(
+    this.message, {
+    this.statusCode,
+    this.serverMessage,
+    this.errorCode,
+  });
 
   @override
   String toString() => message;
@@ -240,6 +265,10 @@ class AuthApiException implements Exception {
 enum AuthApiFailure {
   /// 401 de session: el UID de Firebase no tiene User en Postgres.
   notSynced,
+
+  /// 401 `EMAIL_NOT_VERIFIED` (AUD-02): el correo del token no está
+  /// verificado. La app lleva a «Verifica tu correo».
+  emailNotVerified,
 
   /// 401 por token inválido/expirado u otra causa de sesión.
   invalidSession,
@@ -270,6 +299,9 @@ AuthApiFailure classifyAuthApiFailure(AuthApiException error) {
   );
   switch (error.statusCode) {
     case 401:
+      if (error.errorCode == emailNotVerifiedCode) {
+        return AuthApiFailure.emailNotVerified;
+      }
       return message.contains('no sincronizado')
           ? AuthApiFailure.notSynced
           : AuthApiFailure.invalidSession;

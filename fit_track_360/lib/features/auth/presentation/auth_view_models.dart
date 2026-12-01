@@ -6,6 +6,7 @@ import '../data/firebase_auth_service.dart';
 import '../data/google_auth_gateway.dart';
 import '../domain/auth_messages.dart';
 import '../domain/auth_validators.dart';
+import '../domain/email_verification.dart';
 import 'auth_error_messages.dart';
 
 /// Versión del aviso de privacidad que acepta el registro.
@@ -25,6 +26,11 @@ abstract class AuthFormViewModel<T> extends ChangeNotifier {
   AsyncState<T> _state = const AsyncEmpty();
   bool _googleLoading = false;
   bool _disposed = false;
+  bool _emailVerificationRequired = false;
+
+  /// El último envío terminó con la sesión abierta pero el correo sin
+  /// verificar (AUD-02): la vista navega a «Verifica tu correo».
+  bool get emailVerificationRequired => _emailVerificationRequired;
 
   AsyncState<T> get state => _state;
   bool get isSubmitting => _state.isLoading;
@@ -56,11 +62,16 @@ abstract class AuthFormViewModel<T> extends ChangeNotifier {
   @protected
   Future<bool> run(Future<T> Function() action) async {
     if (isBusy) return false;
+    _emailVerificationRequired = false;
     setState(const AsyncLoading());
     try {
       final result = await action();
       setState(AsyncData<T>(result));
       return true;
+    } on EmailVerificationRequiredException {
+      _emailVerificationRequired = true;
+      setState(const AsyncEmpty());
+      return false;
     } catch (error) {
       showError(describeAuthError(error, flow));
       return false;

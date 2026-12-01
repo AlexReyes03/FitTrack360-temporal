@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../data/auth_api.dart';
 import '../data/google_auth_gateway.dart';
 import '../domain/auth_messages.dart';
+import '../domain/email_verification.dart';
 
 /// Traduce cualquier error de autenticación a un mensaje en español listo
 /// para la UI. Nunca devuelve el texto técnico del error.
@@ -19,6 +20,9 @@ import '../domain/auth_messages.dart';
 /// - Errores de red o tiempo de espera: [AuthMessages.network].
 /// - Cualquier otro: el genérico del [flow].
 String describeAuthError(Object error, AuthFlow flow) {
+  if (error is EmailVerificationRequiredException) {
+    return AuthMessages.emailNotVerifiedYet;
+  }
   if (error is AuthApiException) {
     if (error.statusCode == null) return error.message;
     return _describeApiFailure(error, flow);
@@ -34,6 +38,8 @@ String _describeApiFailure(AuthApiException error, AuthFlow flow) {
   switch (classifyAuthApiFailure(error)) {
     case AuthApiFailure.notSynced:
       return AuthMessages.accountNotSynced;
+    case AuthApiFailure.emailNotVerified:
+      return AuthMessages.emailNotVerifiedYet;
     case AuthApiFailure.invalidSession:
       return AuthMessages.sessionInvalid;
     case AuthApiFailure.emailTaken:

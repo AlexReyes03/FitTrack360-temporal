@@ -32,8 +32,16 @@ Sesiones de entrenamiento, tracker en vivo e historial (data/domain/presentation
   y carga incremental al llegar al final de la lista.
 - Etiquetas e imagen del ejercicio en el tracker usan `exercise_labels.dart` y
   `ExerciseMediaView` del catálogo.
-- `PopScope` con «¿Descartar cambios?» en el formulario y «¿Descartar la
-  sesión?» en el tracker activo, también con el gesto de volver del sistema.
+- `GuardedPopScope` (`core/widgets`) con «¿Descartar cambios?» en el
+  formulario y «¿Descartar la sesión?» en el tracker activo, también con el
+  botón atrás del sistema y con el gesto de borde de iOS (QA-01): con
+  `PopScope(canPop: false)` Flutter desactiva ese gesto y no avisaba nada.
+- Un registro pasado necesita al menos un ejercicio con una serie; el error
+  aparece debajo de «Ejercicios» (QA-01).
+- El detalle muestra «Eliminar sesión» junto a Editar/Compartir, con
+  confirmación `showGlassConfirmDialog` destructiva y `DELETE /workouts/:id`
+  vía `WorkoutsRepository.delete`; también muestra la «Ubicación» (zona manual
+  o GPS aproximado) si se capturó.
 - QA en iPhone (393 pt): el título «Entrenamientos» se reduce con
   `FittedBox` en vez de partirse; el botón «Siguiente» es corto y anuncia
   «Siguiente ejercicio». `TrackerGlassButton` se anuncia como botón y mide al

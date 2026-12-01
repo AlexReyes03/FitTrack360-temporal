@@ -1,7 +1,8 @@
 import '../data/workout_session.dart';
 
 /// Resumen derivado de una sesión guardada: duración, volumen, series,
-/// ejercicios (en orden de aparición, con su número de series) y notas.
+/// ejercicios (en orden de aparición, con su número de series), notas y la
+/// ubicación capturada (zona manual o GPS aproximado).
 class WorkoutSummary {
   final DateTime startedAt;
 
@@ -13,6 +14,9 @@ class WorkoutSummary {
   final Map<String, int> setsPerExercise;
   final String? notes;
 
+  /// Zona manual o ubicación aproximada; null si no se capturó.
+  final String? location;
+
   const WorkoutSummary({
     required this.startedAt,
     required this.duration,
@@ -21,6 +25,7 @@ class WorkoutSummary {
     required this.exercises,
     required this.setsPerExercise,
     required this.notes,
+    this.location,
   });
 
   factory WorkoutSummary.of(WorkoutSession session) {
@@ -42,7 +47,13 @@ class WorkoutSummary {
       exercises: List.unmodifiable(setsPerExercise.keys),
       setsPerExercise: Map.unmodifiable(setsPerExercise),
       notes: session.notes,
+      location: _locationOf(session),
     );
+  }
+
+  static String? _locationOf(WorkoutSession session) {
+    final value = session.location?.trim();
+    return value == null || value.isEmpty ? null : value;
   }
 
   /// Una duración nunca es negativa: si el fin quedó antes del inicio (dato

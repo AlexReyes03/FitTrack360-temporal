@@ -20,6 +20,7 @@ import {
   type FirebaseTokenVerifier,
   type VerifiedFirebaseToken,
 } from './firebase-token.verifier';
+import { IdentityDeletionService } from './identity-deletion.service';
 
 @Injectable()
 export class AuthService {
@@ -29,11 +30,17 @@ export class AuthService {
     private readonly prisma: PrismaService,
     @Inject(FIREBASE_TOKEN_VERIFIER)
     private readonly verifier: FirebaseTokenVerifier,
+    private readonly identityDeletion: IdentityDeletionService,
     @Optional()
     private readonly notificationEvents?: NotificationEventsService,
   ) {}
 
-  /** Crea el User de Postgres ligado al UID del ID token. */
+  /**
+   * Crea el User de Postgres ligado al UID del ID token. Una identidad
+   * huérfana (su perfil se eliminó y Firebase no borró la identidad) puede
+   * volver a crear su perfil: el consentimiento nuevo cancela el borrado
+   * pendiente de esa identidad (QA-06).
+   */
   async register(idToken: string, dto: RegisterDto): Promise<AuthUserDto> {
     const verified = await this.verify(idToken);
 
@@ -80,6 +87,7 @@ export class AuthService {
       throw error;
     }
 
+    await this.identityDeletion.cancel(verified.uid);
     return this.toDto(user);
   }
 
@@ -89,6 +97,11 @@ export class AuthService {
    * por correo; AUTH-02). No crea filas aquí: el alta va por `register`.
    * Dispara una notificación de seguridad NEW_LOGIN si el acceso/dispositivo
    * no se ha visto en la ventana activa, sin propagar fallos de notificación.
+   *
+   * QA-06: si la identidad quedó marcada para borrado tras eliminar la cuenta,
+   * se reintenta aquí. Si Firebase la borra responde 401 «Cuenta eliminada»;
+   * si vuelve a fallar responde 401 «Usuario no sincronizado» y la app ofrece
+   * crear el perfil de nuevo.
    */
   async session(
     idToken: string,
@@ -102,6 +115,12 @@ export class AuthService {
       const dto = this.toDto(user);
       await this.safeNotifyNewLogin(user.id, context);
       return dto;
+    }
+
+    if (
+      (await this.identityDeletion.retryIfPending(verified.uid)) === 'completed'
+    ) {
+      throw new UnauthorizedException('Cuenta eliminada');
     }
 
     const byEmail = await this.prisma.user.findUnique({

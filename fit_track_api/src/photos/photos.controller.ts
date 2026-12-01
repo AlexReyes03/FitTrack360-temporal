@@ -36,6 +36,7 @@ import {
   JwtAuthGuard,
   type AuthenticatedRequest,
 } from '../auth/jwt-auth.guard';
+import { UploadUserRateLimit } from '../common/rate-limit/rate-limit.module';
 import { PhotoResponseDto } from './dto/photo-response.dto';
 import { PhotoUploadDto } from './dto/photo-upload.dto';
 import { PhotosService } from './photos.service';
@@ -53,6 +54,7 @@ export class PhotosController {
   }
 
   @Post()
+  @UploadUserRateLimit()
   @ApiOperation({
     summary:
       'Sube una foto JPEG, PNG o WebP reencodada sin EXIF, opcionalmente ligada a meal o métrica',

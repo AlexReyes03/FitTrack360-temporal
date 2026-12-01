@@ -191,7 +191,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Rutinas'), findsOneWidget);
-    expect(find.text('Aún no tienes rutinas.'), findsOneWidget);
+    expect(find.text('Aún no tienes rutinas'), findsOneWidget);
   });
 
   testWidgets('recarga al cambiar de rutina y descarta la respuesta anterior', (

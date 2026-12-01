@@ -4,11 +4,15 @@ import 'package:flutter/widgets.dart';
 /// Índice de la rama Inicio en `StatefulShellRoute` (ver `appShellDestinations`).
 const int appShellHomeTabIndex = 0;
 
+/// Índice de la rama Perfil en `StatefulShellRoute` (ver `appShellDestinations`).
+const int appShellProfileTabIndex = 5;
+
 /// Expone la pestaña activa del shell persistente.
 ///
 /// `StatefulShellRoute` conserva el estado de cada rama, así que una vista no
 /// se reconstruye al volver a ella. Con este scope, Inicio sabe cuándo el
-/// usuario regresa desde otra pestaña y recarga su resumen.
+/// usuario regresa desde otra pestaña y recarga su resumen; Perfil, para
+/// refrescar el contador de sesiones (QA-07, #294).
 class AppShellTabScope extends InheritedWidget {
   const AppShellTabScope({
     super.key,

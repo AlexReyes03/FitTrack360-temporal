@@ -34,6 +34,8 @@ String _describeApiFailure(AuthApiException error, AuthFlow flow) {
   switch (classifyAuthApiFailure(error)) {
     case AuthApiFailure.notSynced:
       return AuthMessages.accountNotSynced;
+    case AuthApiFailure.accountDeleted:
+      return AuthMessages.accountDeleted;
     case AuthApiFailure.invalidSession:
       return AuthMessages.sessionInvalid;
     case AuthApiFailure.emailTaken:

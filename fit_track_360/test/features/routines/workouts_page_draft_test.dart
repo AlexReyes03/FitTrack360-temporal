@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:fit_track_360/core/network/api_client.dart';
 import 'package:fit_track_360/core/session_storage.dart';
+import 'package:fit_track_360/features/exercises/data/exercises_api.dart';
 import 'package:fit_track_360/features/workouts/data/workout_session.dart';
 import 'package:fit_track_360/features/workouts/data/workouts_api.dart';
 import 'package:fit_track_360/features/workouts/domain/workout_session_draft.dart';
@@ -334,17 +335,35 @@ void main() {
   ) async {
     var created = false;
     final client = MockClient((request) async {
+      if (request.url.path.endsWith('/exercises')) {
+        return _json({
+          'items': [
+            {
+              'id': 'ej-a',
+              'name': 'Sentadilla',
+              'bodyPart': 'upper legs',
+              'equipment': 'body weight',
+              'target': 'quads',
+              'attribution': 'Gym Visual',
+            },
+          ],
+          'total': 1,
+          'page': 1,
+          'pageSize': 20,
+        }, 200);
+      }
       if (request.method == 'POST') {
         created = true;
         return _json(_createdJson, 201);
       }
       return _json(created ? [_createdJson] : <Object>[], 200);
     });
-    final api = WorkoutsApi(ApiClient(storage: _Storage(), httpClient: client));
+    final apiClient = ApiClient(storage: _Storage(), httpClient: client);
     await tester.pumpWidget(
       MaterialApp(
         home: WorkoutsPage(
-          api: api,
+          api: WorkoutsApi(apiClient),
+          exercisesApi: ExercisesApi(apiClient),
           connectivityService: FakeConnectivityService(),
         ),
       ),
@@ -355,6 +374,16 @@ void main() {
     await tester.tap(find.text('Nuevo'));
     await tester.pumpAndSettle();
     expect(find.text('Registrar entrenamiento pasado'), findsOneWidget);
+    // QA-01: un registro pasado necesita al menos un ejercicio con serie.
+    await tester.scrollUntilVisible(
+      find.text('Agregar ejercicio'),
+      300,
+      scrollable: _formScrollable(),
+    );
+    await tester.tap(find.text('Agregar ejercicio'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sentadilla'));
+    await tester.pumpAndSettle();
     await _tapSave(tester);
 
     expect(find.text('Hecha desde la rutina'), findsOneWidget);

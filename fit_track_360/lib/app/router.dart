@@ -88,7 +88,9 @@ List<RouteBase> buildAppRoutes() {
     GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
     GoRoute(
       path: '/register',
-      builder: (context, state) => const RegisterPage(),
+      builder: (context, state) => RegisterPage(
+        initialEmail: state.extra is String ? state.extra as String : null,
+      ),
     ),
     GoRoute(
       path: '/forgot-password',

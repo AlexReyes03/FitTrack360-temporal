@@ -439,6 +439,17 @@ class _ProfilePageState extends State<ProfilePage> {
                           onEmptyAction: _vm.load,
                           dataBuilder: (_) => const SizedBox.shrink(),
                         ),
+                        // QA-11: sin perfil (p. ej. sin red) también se
+                        // puede cerrar sesión.
+                        if (!_vm.state.isLoading) ...[
+                          const SizedBox(height: 24),
+                          PrimaryButton(
+                            key: const Key('profile-error-logout-button'),
+                            label: _loggingOut ? 'Cerrando…' : 'Cerrar sesión',
+                            variant: PrimaryButtonVariant.destructive,
+                            onPressed: _loggingOut ? null : _logout,
+                          ),
+                        ],
                       ],
                     ),
             ),

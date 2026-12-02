@@ -83,31 +83,37 @@ class GlassSheetAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = destructive ? AppColors.dangerText : AppColors.textPrimary;
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadii.option),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-            child: Row(
-              children: [
-                if (icon != null) ...[
-                  Icon(icon, color: color, size: 22),
-                  const SizedBox(width: AppSpacing.sm),
-                ],
-                Expanded(
-                  child: Text(
-                    label,
-                    style: AppTypography.cardTitle.copyWith(
-                      color: color,
-                      fontWeight: FontWeight.w600,
+    // Se anuncia como botón («Cámara», «Editar»…), no como texto (QA-11).
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: onTap != null,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadii.option),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+              child: Row(
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, color: color, size: 22),
+                    const SizedBox(width: AppSpacing.sm),
+                  ],
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: AppTypography.cardTitle.copyWith(
+                        color: color,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

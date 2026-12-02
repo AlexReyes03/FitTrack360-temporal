@@ -166,6 +166,27 @@ void main() {
       expect(find.byKey(const Key('profile-name')), findsOneWidget);
     });
 
+    testWidgets('QA-11: sin red también deja cerrar sesión con confirmación', (
+      tester,
+    ) async {
+      final deps = _Deps(online: false);
+      deps.repository.fetchError = Exception('sin red');
+      await _pump(tester, deps);
+      expect(find.text('No pudimos cargar tu perfil.'), findsOneWidget);
+      expect(find.text('Reintentar'), findsWidgets);
+
+      final logout = find.byKey(const Key('profile-error-logout-button'));
+      expect(logout, findsOneWidget);
+      await tester.tap(logout);
+      await tester.pumpAndSettle();
+      expect(find.text('¿Cerrar sesión?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('logout-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(deps.storage.accessToken, isNull);
+      expect(find.text('login'), findsOneWidget);
+    });
+
     testWidgets('vacío cuando el API no devuelve perfil', (tester) async {
       final deps = _Deps(repository: FakeProfileRepository()..profile = null);
       await _pump(tester, deps);

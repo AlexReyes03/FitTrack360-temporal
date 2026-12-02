@@ -100,8 +100,8 @@ void main() {
 
         final text = sharer.calls.single.text;
         expect(text, contains('Fecha:'));
-        expect(text, contains('Duración: 1 h 0 min'));
-        expect(text, contains('Volumen: 1600 kg'));
+        expect(text, contains('Duración: 1 h'));
+        expect(text, contains('Volumen: 1,600 kg'));
         expect(text, contains('Series: 3'));
         expect(text, contains('- Sentadilla: 2 series'));
         expect(text, contains('- Press banca: 1 serie'));

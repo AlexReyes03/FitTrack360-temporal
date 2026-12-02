@@ -2,6 +2,7 @@ import {
   readRateLimitSettings,
   resolveTrustProxy,
 } from '../common/rate-limit/rate-limit.config';
+import { assertValidRequestTimeoutMs } from '../gateway/request-timeout.middleware';
 import { resolveApiPort } from './port';
 
 export type AppEnv = Record<string, unknown>;
@@ -95,6 +96,11 @@ export function validateEnv(env: AppEnv): AppEnv {
   requireNonEmpty(env, 'DATABASE_URL');
   resolveApiPort(typeof env.PORT === 'string' ? env.PORT : undefined);
   readRateLimitSettings(env);
+  assertValidRequestTimeoutMs(
+    typeof env.REQUEST_TIMEOUT_MS === 'string'
+      ? env.REQUEST_TIMEOUT_MS
+      : undefined,
+  );
   resolveTrustProxy(
     typeof env.TRUST_PROXY === 'string' ? env.TRUST_PROXY : undefined,
   );

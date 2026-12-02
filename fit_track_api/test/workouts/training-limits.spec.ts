@@ -180,6 +180,43 @@ describe('Cotas de entrenamientos (AUD-08)', () => {
       ).toEqual([]);
     });
 
+    it('acepta la posición máxima exacta (1000)', async () => {
+      for (const cls of [CreateRoutineDto, UpdateRoutineDto]) {
+        expect(
+          await errorsOf(cls, {
+            name: 'A',
+            exercises: [{ ...baseEntry, position: 1000 }],
+          }),
+        ).toEqual([]);
+      }
+    });
+
+    it('rechaza un nombre de 121 caracteres', async () => {
+      for (const cls of [CreateRoutineDto, UpdateRoutineDto]) {
+        expect(
+          await errorsOf(cls, {
+            name: 'R'.repeat(121),
+            exercises: [baseEntry],
+          }),
+        ).toContain('name');
+      }
+    });
+
+    it('rechaza más de 100 ejercicios', async () => {
+      const exercises = Array.from({ length: 101 }, (_, index) => ({
+        ...baseEntry,
+        position: index + 1,
+      }));
+      for (const cls of [CreateRoutineDto, UpdateRoutineDto]) {
+        expect(
+          await errorsOf(cls, {
+            name: 'A',
+            exercises,
+          }),
+        ).toContain('exercises');
+      }
+    });
+
     it.each([
       ['exercises.0.position', { position: 1001 }],
       ['exercises.0.position', { position: 2_147_483_648 }],
@@ -212,6 +249,36 @@ describe('Cotas de entrenamientos (AUD-08)', () => {
       expect(
         await errorsOf(UpdateBodyMetricDto, { weightKg: 500, waistCm: 300 }),
       ).toEqual([]);
+    });
+
+    it('acepta bodyFatPercent en el límite', async () => {
+      expect(
+        await errorsOf(CreateBodyMetricDto, {
+          measuredAt,
+          weightKg: 72,
+          bodyFatPercent: BODY_METRIC_LIMITS.maxBodyFatPercent,
+        }),
+      ).toEqual([]);
+      expect(
+        await errorsOf(UpdateBodyMetricDto, {
+          bodyFatPercent: BODY_METRIC_LIMITS.maxBodyFatPercent,
+        }),
+      ).toEqual([]);
+    });
+
+    it('rechaza bodyFatPercent por encima del límite', async () => {
+      expect(
+        await errorsOf(CreateBodyMetricDto, {
+          measuredAt,
+          weightKg: 72,
+          bodyFatPercent: BODY_METRIC_LIMITS.maxBodyFatPercent + 0.1,
+        }),
+      ).toContain('bodyFatPercent');
+      expect(
+        await errorsOf(UpdateBodyMetricDto, {
+          bodyFatPercent: BODY_METRIC_LIMITS.maxBodyFatPercent + 0.1,
+        }),
+      ).toContain('bodyFatPercent');
     });
 
     it('rechaza peso y cintura por encima del límite', async () => {

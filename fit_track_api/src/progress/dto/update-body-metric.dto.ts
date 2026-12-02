@@ -48,7 +48,7 @@ export class UpdateBodyMetricDto {
     description: 'Porcentaje de grasa corporal (mayor o igual a 0, máximo 100)',
     example: 17.9,
     minimum: 0,
-    maximum: 100,
+    maximum: BODY_METRIC_LIMITS.maxBodyFatPercent,
     nullable: true,
     type: Number,
   })
@@ -58,7 +58,9 @@ export class UpdateBodyMetricDto {
     { message: 'bodyFatPercent debe ser un número válido' },
   )
   @Min(0, { message: 'bodyFatPercent debe ser mayor o igual a 0' })
-  @Max(100, { message: 'bodyFatPercent no puede exceder 100' })
+  @Max(BODY_METRIC_LIMITS.maxBodyFatPercent, {
+    message: `bodyFatPercent no puede exceder ${BODY_METRIC_LIMITS.maxBodyFatPercent}`,
+  })
   bodyFatPercent?: number | null;
 
   @ApiPropertyOptional({

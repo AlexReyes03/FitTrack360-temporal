@@ -64,6 +64,16 @@ void _expectFullyVisible(WidgetTester tester, Finder finder) {
   expect(rect.bottom, lessThanOrEqualTo(screen.height));
 }
 
+const _ios = TargetPlatformVariant(<TargetPlatform>{TargetPlatform.iOS});
+
+/// Desliza desde el borde izquierdo, como el gesto de volver de iOS (QA-08).
+/// Recorre el 80 % del ancho para que el gesto nativo complete la salida.
+Future<void> _edgeSwipe(WidgetTester tester) async {
+  final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+  await tester.dragFrom(const Offset(5, 300), Offset(width * 0.8, 0));
+  await tester.pumpAndSettle();
+}
+
 // ---------------------------------------------------------------------------
 // Edición de un alimento
 // ---------------------------------------------------------------------------
@@ -359,6 +369,52 @@ void main() {
       expect(host.saved, isEmpty);
     });
 
+    testWidgets('sin cambios, el pop del sistema regresa sin preguntar', (
+      tester,
+    ) async {
+      final host = await _pumpEdit(tester);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text('¿Descartar cambios?'), findsNothing);
+      expect(host.closed, isTrue);
+    });
+
+    testWidgets('iOS: con cambios, el gesto de borde pregunta (QA-08)', (
+      tester,
+    ) async {
+      final host = await _pumpEdit(tester);
+
+      await _enter(tester, 'edit-name', 'Arroz rojo');
+      await tester.pump();
+      await _edgeSwipe(tester);
+
+      expect(find.byType(GlassDialog), findsOneWidget);
+      expect(find.text('¿Descartar cambios?'), findsOneWidget);
+      await tester.tap(find.text('Seguir editando'));
+      await tester.pumpAndSettle();
+      expect(find.text('Editar alimento'), findsOneWidget);
+      expect(host.closed, isFalse);
+
+      await _edgeSwipe(tester);
+      await tester.tap(find.widgetWithText(PrimaryButton, 'Descartar'));
+      await tester.pumpAndSettle();
+      expect(host.closed, isTrue);
+      expect(host.saved, isEmpty);
+    }, variant: _ios);
+
+    testWidgets('iOS: sin cambios, el gesto de borde regresa (QA-08)', (
+      tester,
+    ) async {
+      final host = await _pumpEdit(tester);
+
+      await _edgeSwipe(tester);
+
+      expect(find.text('¿Descartar cambios?'), findsNothing);
+      expect(host.closed, isTrue);
+    }, variant: _ios);
+
     testWidgets('al guardar no pregunta por descartar', (tester) async {
       final host = await _pumpEdit(tester);
 
@@ -508,6 +564,56 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(FoodSearchPage), findsNothing);
     });
+
+    testWidgets('sin capturar nada, el pop del sistema regresa', (
+      tester,
+    ) async {
+      await _pumpSearch(tester);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text('¿Descartar cambios?'), findsNothing);
+      expect(find.byType(FoodSearchPage), findsNothing);
+      expect(find.text('abrir'), findsOneWidget);
+    });
+
+    testWidgets(
+      'iOS: con datos capturados, el gesto de borde pregunta (QA-08)',
+      (tester) async {
+        final host = await _pumpSearch(tester);
+
+        await _fillManual(tester, kcal: '120');
+        await _edgeSwipe(tester);
+
+        expect(find.byType(GlassDialog), findsOneWidget);
+        expect(find.text('¿Descartar cambios?'), findsOneWidget);
+        await tester.tap(find.text('Seguir editando'));
+        await tester.pumpAndSettle();
+        expect(find.byType(FoodSearchPage), findsOneWidget);
+        expect(find.text('120'), findsOneWidget);
+
+        await _edgeSwipe(tester);
+        await tester.tap(find.widgetWithText(PrimaryButton, 'Descartar'));
+        await tester.pumpAndSettle();
+        expect(find.byType(FoodSearchPage), findsNothing);
+        expect(find.text('abrir'), findsOneWidget);
+        expect(host.added, isEmpty);
+      },
+      variant: _ios,
+    );
+
+    testWidgets('iOS: sin capturar nada, el gesto de borde regresa (QA-08)', (
+      tester,
+    ) async {
+      await _pumpSearch(tester);
+
+      await _edgeSwipe(tester);
+
+      expect(find.text('¿Descartar cambios?'), findsNothing);
+      expect(find.byType(FoodSearchPage), findsNothing);
+      expect(find.text('abrir'), findsOneWidget);
+    }, variant: _ios);
   });
 
   group('Comidas', () {

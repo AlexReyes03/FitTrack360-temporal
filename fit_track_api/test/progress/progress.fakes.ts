@@ -15,6 +15,34 @@ const matchesOwner = (rowUserId: string, userId: string | undefined): boolean =>
 const matchesRange = (value: Date, range: DateFilter | undefined): boolean =>
   (!range?.gte || value >= range.gte) && (!range?.lte || value <= range.lte);
 
+type SortDirection = 'asc' | 'desc';
+type MetricOrderBy =
+  | { measuredAt?: SortDirection; id?: SortDirection }
+  | Array<{ measuredAt?: SortDirection; id?: SortDirection }>;
+
+/**
+ * Reproduce el `orderBy` de Prisma (objeto o lista de criterios). Sin
+ * criterios ordena por `measuredAt` descendente, como hacía el fake original.
+ */
+const compareMetrics =
+  (orderBy: MetricOrderBy | undefined) =>
+  (a: BodyMetric, b: BodyMetric): number => {
+    const criteria = Array.isArray(orderBy)
+      ? orderBy
+      : [orderBy ?? { measuredAt: 'desc' as const }];
+    for (const criterion of criteria) {
+      if (criterion.measuredAt) {
+        const diff = a.measuredAt.getTime() - b.measuredAt.getTime();
+        if (diff !== 0) return criterion.measuredAt === 'asc' ? diff : -diff;
+      }
+      if (criterion.id && a.id !== b.id) {
+        const diff = a.id < b.id ? -1 : 1;
+        return criterion.id === 'asc' ? diff : -diff;
+      }
+    }
+    return 0;
+  };
+
 export function createProgressStore(seed: {
   users: FakeUser[];
   metrics?: BodyMetric[];
@@ -60,7 +88,7 @@ export function createProgressStore(seed: {
         take,
       }: {
         where?: { userId?: string; measuredAt?: DateFilter };
-        orderBy?: { measuredAt: 'asc' | 'desc' };
+        orderBy?: MetricOrderBy;
         take?: number;
       }): Promise<BodyMetric[]> => {
         const sorted = metrics
@@ -69,11 +97,7 @@ export function createProgressStore(seed: {
               matchesOwner(m.userId, where?.userId) &&
               matchesRange(m.measuredAt, where?.measuredAt),
           )
-          .sort((a, b) =>
-            orderBy?.measuredAt === 'asc'
-              ? a.measuredAt.getTime() - b.measuredAt.getTime()
-              : b.measuredAt.getTime() - a.measuredAt.getTime(),
-          );
+          .sort(compareMetrics(orderBy));
         const limited = take !== undefined ? sorted.slice(0, take) : sorted;
         return Promise.resolve(limited.map((m) => ({ ...m })));
       },
@@ -83,7 +107,7 @@ export function createProgressStore(seed: {
         orderBy,
       }: {
         where?: { id?: string; userId?: string; measuredAt?: DateFilter };
-        orderBy?: { measuredAt: 'asc' | 'desc' };
+        orderBy?: MetricOrderBy;
       }): Promise<BodyMetric | null> => {
         const result = metrics
           .filter(
@@ -92,11 +116,7 @@ export function createProgressStore(seed: {
               matchesOwner(m.userId, where?.userId) &&
               matchesRange(m.measuredAt, where?.measuredAt),
           )
-          .sort((a, b) =>
-            orderBy?.measuredAt === 'asc'
-              ? a.measuredAt.getTime() - b.measuredAt.getTime()
-              : b.measuredAt.getTime() - a.measuredAt.getTime(),
-          );
+          .sort(compareMetrics(orderBy));
         return Promise.resolve(result[0] ? { ...result[0] } : null);
       },
 

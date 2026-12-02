@@ -92,8 +92,10 @@ $ pnpm run start:prod
 # unit tests
 $ pnpm run test
 
-# e2e tests
-$ pnpm run test:e2e
+# e2e (test/e2e/*.e2e-spec.ts): AppModule completo contra un Postgres real
+# con migraciones aplicadas; requiere DATABASE_URL y FIREBASE_AUTH_MODE=mock.
+# En CI los corre el job «Backend e2e (fit_track_api)».
+$ pnpm exec prisma migrate deploy && pnpm run test:e2e
 
 # test coverage
 $ pnpm run test:cov

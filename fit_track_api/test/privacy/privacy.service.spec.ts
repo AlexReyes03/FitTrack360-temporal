@@ -17,12 +17,60 @@ import {
   firebaseError,
 } from '../auth/identity-deletion.fakes';
 
+/** Campos de primer nivel que la exportación ARCO puede pedir a Prisma. */
+const EXPORT_ALLOWED_FIELDS = [
+  'id',
+  'email',
+  'username',
+  'displayName',
+  'privacyConsentAt',
+  'privacyNoticeVersion',
+  'createdAt',
+  'updatedAt',
+  'settings',
+  'workoutSessions',
+  'routines',
+  'mealLogs',
+  'bodyMetrics',
+  'photos',
+] as const;
+
+/** Metadatos de foto exportables (sin `storageKey` ni `userId`). */
+const EXPORT_ALLOWED_PHOTO_FIELDS = [
+  'id',
+  'mimeType',
+  'sizeBytes',
+  'width',
+  'height',
+  'mealId',
+  'metricId',
+  'createdAt',
+] as const;
+
+/** Nombres que nunca deben aparecer en el `select` de la exportación. */
+const FORBIDDEN_EXPORT_FIELDS = [
+  'passwordHash',
+  'firebaseUid',
+  'refreshTokens',
+  'passwordResetCodes',
+  'deviceTokens',
+  'storageKey',
+  'userId',
+] as const;
+
+function exportPhotoSelect(select: Record<string, unknown>) {
+  const photos = select.photos as { select?: Record<string, unknown> };
+  expect(photos.select).toBeDefined();
+  return photos.select ?? {};
+}
+
 describe('Privacidad', () => {
   function setup(
     failIdentity: false | true | 'user-not-found' = false,
     failDb = false,
   ) {
     const calls: string[] = [];
+    const exportSelects: Record<string, unknown>[] = [];
     const pending = createPendingIdentityTable();
     const db = {
       pendingIdentityDeletion: {
@@ -41,8 +89,10 @@ describe('Privacidad', () => {
         },
       },
       user: {
-        findUnique: ({ select }: { select?: Record<string, unknown> }) =>
-          Promise.resolve(
+        findUnique: ({ select }: { select?: Record<string, unknown> }) => {
+          // La exportación es la única lectura que selecciona `email`.
+          if (select?.email) exportSelects.push(select);
+          return Promise.resolve(
             !select
               ? null
               : select.firebaseUid
@@ -56,7 +106,8 @@ describe('Privacidad', () => {
                     photos: [],
                     bodyMetrics: [],
                   },
-          ),
+          );
+        },
         update: ({ data }: { data: unknown }) => {
           calls.push('consent');
           return Promise.resolve(data);
@@ -112,6 +163,7 @@ describe('Privacidad', () => {
       ),
       calls,
       pending,
+      exportSelects,
     };
   }
   it('publica la versión actual sin marcadores y la exige al registrarse', async () => {
@@ -156,8 +208,21 @@ describe('Privacidad', () => {
     expect(result.privacyConsentAt).toBeInstanceOf(Date);
   });
   it('exporta datos legibles sin secretos de autenticación', async () => {
-    const { service } = setup();
+    const { service, exportSelects } = setup();
     const result = await service.exportData('u1', 'u1');
+    // AUD-16: el mock no devuelve secretos, así que la garantía real está en
+    // el `select` que se manda a Prisma. Lista blanca: cualquier campo nuevo
+    // (passwordHash, firebaseUid, tokens…) rompe la prueba hasta revisarlo.
+    expect(exportSelects).toHaveLength(1);
+    expect(Object.keys(exportSelects[0]).sort()).toEqual(
+      [...EXPORT_ALLOWED_FIELDS].sort(),
+    );
+    expect(Object.keys(exportPhotoSelect(exportSelects[0])).sort()).toEqual(
+      [...EXPORT_ALLOWED_PHOTO_FIELDS].sort(),
+    );
+    for (const secret of FORBIDDEN_EXPORT_FIELDS) {
+      expect(JSON.stringify(exportSelects[0])).not.toContain(`"${secret}"`);
+    }
     expect(result.data).toMatchObject({
       id: 'u1',
       email: 'u@example.test',

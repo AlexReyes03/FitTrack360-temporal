@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 class _FakeUser extends Fake implements User {
   int deleteCalls = 0;
   int sendCalls = 0;
+  Object? sendError;
 
   /// Por defecto true: tests QA-06 sobre huérfanos previos (B1).
   @override
@@ -37,6 +38,8 @@ class _FakeUser extends Fake implements User {
   @override
   Future<void> sendEmailVerification([ActionCodeSettings? settings]) async {
     sendCalls++;
+    final error = sendError;
+    if (error != null) throw error;
   }
 
   @override
@@ -136,6 +139,7 @@ void main() {
     auth: auth,
     googleAuth: _NoGoogle(),
     pendingRegistrations: pending,
+    revokeSessionFn: ({required idToken}) async {},
     syncSessionFn: ({required idToken}) async {
       final error = sessionError;
       if (error != null) throw error;
@@ -236,17 +240,19 @@ void main() {
       },
     );
 
-    test('con otra contraseña conserva «Ya existe una cuenta»', () async {
+    test('con otra contraseña dice que ya existe y cómo entrar', () async {
       await expectLater(
         register(password: 'otra-clave'),
         throwsA(
           isA<AuthApiException>().having(
             (e) => e.message,
             'message',
-            AuthMessages.emailAlreadyRegistered,
+            AuthMessages.emailRegisteredSignIn,
           ),
         ),
       );
+      expect(AuthMessages.emailRegisteredSignIn, contains('Ya existe'));
+      expect(AuthMessages.emailRegisteredSignIn, contains('Inicia sesión'));
       expect(registered, isEmpty);
       expect(auth.signedIn, isFalse);
     });
@@ -324,6 +330,62 @@ void main() {
       await expectLater(register(), throwsA(isA<AuthApiException>()));
       expect(auth.signedIn, isFalse);
       expect(auth.user.deleteCalls, 0);
+    });
+  });
+
+  group('QA-11: registro con un correo que existe sin verificar', () {
+    setUp(() => auth.user.emailVerified = false);
+
+    test('lleva a «Verifica tu correo» con la sesión viva y reenvía', () async {
+      final error = await register().then<Object?>(
+        (_) => null,
+        onError: (Object e) => e,
+      );
+
+      expect(error, isA<EmailVerificationRequiredException>());
+      expect(
+        (error! as EmailVerificationRequiredException).email,
+        'ana@test.com',
+      );
+      expect(auth.signedIn, isTrue, reason: 'sesión viva para verificar');
+      expect(auth.user.sendCalls, 1);
+      expect(registered, isEmpty, reason: 'Nest espera la verificación');
+      expect(auth.user.deleteCalls, 0);
+      final saved = await pending.read('uid-ana');
+      expect(saved?.username, 'ana');
+      expect(saved?.displayName, 'Ana');
+      expect(saved?.createdByRegistration, isFalse);
+    });
+
+    test('si Firebase limita el reenvío igual lleva a verificar', () async {
+      auth.user.sendError = FirebaseAuthException(code: 'too-many-requests');
+
+      await expectLater(
+        register(),
+        throwsA(isA<EmailVerificationRequiredException>()),
+      );
+      expect(auth.signedIn, isTrue);
+    });
+
+    test(
+      'al verificar crea el perfil con los datos de este registro',
+      () async {
+        await register().then<Object?>((_) => null, onError: (Object e) => e);
+        auth.user.emailVerified = true;
+
+        expect(await service().completeSignIn(), _profile);
+        expect(registered, ['ana']);
+        expect(await pending.read('uid-ana'), isNull);
+      },
+    );
+
+    test('«Usar otra cuenta» no borra la identidad que ya existía', () async {
+      await register().then<Object?>((_) => null, onError: (Object e) => e);
+
+      await service().useAnotherAccount();
+      expect(auth.user.deleteCalls, 0);
+      expect(auth.signedIn, isFalse);
+      expect(await pending.read('uid-ana'), isNull);
     });
   });
 }

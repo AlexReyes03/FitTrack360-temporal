@@ -39,8 +39,8 @@ void main() {
 
       final text = buildWorkoutShareText(summary);
 
-      expect(text, contains('Duración: 1 h 0 min'));
-      expect(text, contains('Volumen: 1100 kg'));
+      expect(text, contains('Duración: 1 h'));
+      expect(text, contains('Volumen: 1,100 kg'));
       expect(text, contains('Series: 2'));
       expect(text, contains('- Sentadilla: 1 serie'));
       expect(text, contains('- Press banca: 1 serie'));

@@ -9,6 +9,25 @@ class BodyWeightLimits {
   static const double maxKg = 500;
 }
 
+/// Cotas de las medidas opcionales del check-in, iguales a las del API
+/// (`BODY_METRIC_LIMITS` en `fit_track_api/src/common/validation/
+/// training-limits.ts`, AUD-08). Se validan antes de enviar para mostrar el
+/// error en el campo y no el genérico del servidor.
+class BodyMetricLimits {
+  BodyMetricLimits._();
+
+  static const double maxBodyFatPercent = 100;
+  static const double maxWaistCm = 300;
+}
+
+/// Resultado de validar una medida opcional: vacía (`value` y `error` null),
+/// valor limpio o mensaje de error.
+typedef OptionalMetricValidation = ({double? value, String? error});
+
+const String kBodyFatInvalidError = 'Ingresa un valor entre 0 y 100.';
+const String kWaistInvalidError =
+    'Ingresa una cintura mayor a 0 y de hasta 300 cm.';
+
 /// Resultado de validar el peso capturado: valor limpio o mensaje de error.
 class BodyWeightValidation {
   const BodyWeightValidation._({this.weightKg, this.error});
@@ -68,4 +87,33 @@ BodyWeightValidation validateBodyWeightKg(String input) {
     return const BodyWeightValidation._(error: kBodyWeightInvalidError);
   }
   return BodyWeightValidation._(weightKg: value);
+}
+
+/// Grasa corporal opcional: de 0 a 100 %.
+OptionalMetricValidation validateBodyFatPercent(String input) {
+  final value = _parseOptional(input);
+  if (value == null) return (value: null, error: null);
+  if (value.isNaN || value < 0 || value > BodyMetricLimits.maxBodyFatPercent) {
+    return (value: null, error: kBodyFatInvalidError);
+  }
+  return (value: value, error: null);
+}
+
+/// Cintura opcional en cm: mayor a 0 y hasta 300 cm (el API rechaza más).
+OptionalMetricValidation validateWaistCm(String input) {
+  final value = _parseOptional(input);
+  if (value == null) return (value: null, error: null);
+  if (value.isNaN || value <= 0 || value > BodyMetricLimits.maxWaistCm) {
+    return (value: null, error: kWaistInvalidError);
+  }
+  return (value: value, error: null);
+}
+
+/// Null si el campo está vacío; NaN si no es un número decimal válido.
+double? _parseOptional(String input) {
+  final text = input.trim();
+  if (text.isEmpty) return null;
+  if (!_decimal.hasMatch(text)) return double.nan;
+  final value = double.tryParse(text.replaceAll(',', '.'));
+  return value == null || !value.isFinite ? double.nan : value;
 }

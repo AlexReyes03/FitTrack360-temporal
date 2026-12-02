@@ -200,6 +200,6 @@ void main() {
     expect(vm.setItems.first.hasWeightError, isFalse);
     vm.setWeightText(0, '2300');
     expect(vm.setItems.first.hasWeightError, isTrue);
-    expect(vm.setItems.first.errorText, 'Peso: de 0 a 2204 lb');
+    expect(vm.setItems.first.errorText, 'Peso: de 0 a 2204.6 lb');
   });
 }

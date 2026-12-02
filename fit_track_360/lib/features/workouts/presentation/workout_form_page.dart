@@ -15,6 +15,7 @@ import '../../settings/data/profile_api_repository.dart';
 import '../data/workout_session.dart';
 import '../data/workouts_api.dart';
 import '../domain/workout_session_draft.dart';
+import '../domain/workout_limits.dart';
 import 'session_exercise_editor.dart';
 import 'workout_detail_format.dart';
 import 'workout_form_view_model.dart';
@@ -270,6 +271,8 @@ class _WorkoutFormPageState extends State<WorkoutFormPage> {
           controller: _notesController,
           label: 'Notas',
           hint: 'Opcional',
+          maxLength: WorkoutLimits.maxNotesLength,
+          errorText: _vm.notesError,
           enabled: !_vm.saving,
           onChanged: _vm.setNotes,
         ),

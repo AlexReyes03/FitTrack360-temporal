@@ -188,7 +188,43 @@ describe('DashboardService.today (W12-06)', () => {
       endedAt: '2026-11-10T14:00:00.000Z',
       notes: null,
       isToday: true,
+      routineName: null,
+      firstExerciseName: null,
     });
+  });
+
+  it('QA-10: incluye el nombre de la rutina y del primer ejercicio', async () => {
+    const summary = await serviceWith({
+      sessions: [
+        {
+          ...session('hoy', ANA, '2026-11-10T13:00:00Z'),
+          notes: 'x'.repeat(1000),
+          routineName: 'Tren superior',
+          exercises: [
+            { name: 'Bench Press', nameEs: 'Press de banca' },
+            { name: 'Squat', nameEs: 'Sentadilla' },
+          ],
+        },
+      ],
+    }).today(ANA, { date: '2026-11-10', utcOffsetMinutes: 0 }, NOW);
+
+    expect(summary.session?.routineName).toBe('Tren superior');
+    expect(summary.session?.firstExerciseName).toBe('Press de banca');
+    expect(summary.session?.notes).toHaveLength(1000);
+  });
+
+  it('QA-10: sin rutina ni nombre en español usa el nombre original', async () => {
+    const summary = await serviceWith({
+      sessions: [
+        {
+          ...session('libre', ANA, '2026-11-10T13:00:00Z'),
+          exercises: [{ name: 'Deadlift', nameEs: null }],
+        },
+      ],
+    }).today(ANA, { date: '2026-11-10', utcOffsetMinutes: 0 }, NOW);
+
+    expect(summary.session?.routineName).toBeNull();
+    expect(summary.session?.firstExerciseName).toBe('Deadlift');
   });
 
   it('sin sesión hoy no inventa rutina: devuelve la última con isToday false', async () => {

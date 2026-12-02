@@ -53,6 +53,21 @@ export class DaySessionDto {
 
   @ApiProperty({ description: 'true si la sesión empezó en el día consultado' })
   isToday!: boolean;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Nombre de la rutina de la sesión; null si fue libre',
+  })
+  routineName!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'Nombre (en español si existe) del primer ejercicio registrado; null sin series',
+  })
+  firstExerciseName!: string | null;
 }
 
 /** Última métrica corporal (BodyMetric) medida hasta el día consultado. */

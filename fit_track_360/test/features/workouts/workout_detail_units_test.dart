@@ -25,20 +25,20 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('1600 kg'), findsOneWidget);
+      expect(find.text('1,600 kg'), findsOneWidget);
       expect(find.text('Press banca: 10 reps, 60 kg'), findsOneWidget);
 
       // Perfil publica el cambio mientras el detalle sigue abierto.
       units.update(const MeasurementUnits(weight: WeightUnit.lb));
       await tester.pump();
 
-      expect(find.text('1600 kg'), findsNothing);
-      expect(find.text('3528 lb'), findsOneWidget);
+      expect(find.text('1,600 kg'), findsNothing);
+      expect(find.text('3,528 lb'), findsOneWidget);
       expect(find.text('Press banca: 10 reps, 132.3 lb'), findsOneWidget);
 
       units.update(MeasurementUnits.metric);
       await tester.pump();
-      expect(find.text('1600 kg'), findsOneWidget);
+      expect(find.text('1,600 kg'), findsOneWidget);
     },
   );
 
@@ -76,8 +76,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Remo: 8 reps, 220.5 lb'), findsOneWidget);
-      expect(find.text('1764 lb'), findsOneWidget);
-      expect(find.text('1763.7 lb'), findsNothing);
+      expect(find.text('1,764 lb'), findsOneWidget);
+      expect(find.text('1,763.7 lb'), findsNothing);
       // Comparación: 1764 − 1543.5 = +220.5 lb (una serie más de 220.5 lb).
       expect(find.text('+220.5 lb'), findsOneWidget);
     },

@@ -201,7 +201,7 @@ void main() {
       expect(imperial.weightVolume([(100, 8)]), 1764);
       expect(
         imperial.formatWeightVolume(imperial.weightVolume([(100, 8)])),
-        '1764 lb',
+        '1,764 lb',
       );
     });
 

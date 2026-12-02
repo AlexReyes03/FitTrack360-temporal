@@ -62,6 +62,12 @@ class AuthMessages {
       'Acepta el aviso de privacidad para continuar con Google.';
   static const emailAlreadyRegistered =
       'Ya existe una cuenta con este correo electrónico.';
+
+  /// Registro con un correo que ya existe y otra contraseña (QA-11): dice
+  /// qué hacer en vez de dejar a la persona en el formulario.
+  static const emailRegisteredSignIn =
+      'Ya existe una cuenta con este correo electrónico. Inicia sesión o '
+      'toca «¿Olvidaste tu contraseña?» en la pantalla de inicio de sesión.';
   static const usernameAlreadyRegistered =
       'Ese nombre de usuario ya está en uso.';
   static const registerGeneric =

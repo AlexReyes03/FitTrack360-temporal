@@ -126,8 +126,9 @@ class MeasurementUnits {
       _fixed(weightFromKg(kg), decimals, trimZero: trimZero);
 
   /// Peso con símbolo (p. ej. `70.5 kg` o `155.4 lb`).
+  /// Los miles llevan coma, como `AppFormat.number` (QA-11): `1,000,800 kg`.
   String formatWeight(double kg, {int decimals = 1, bool trimZero = false}) =>
-      '${weightNumber(kg, decimals: decimals, trimZero: trimZero)} '
+      '${_groupThousands(weightNumber(kg, decimals: decimals, trimZero: trimZero))} '
       '$weightSymbol';
 
   /// Diferencia de peso con signo (p. ej. `+0.4 kg`, `-2.2 lb`, `0.0 kg`).
@@ -150,9 +151,10 @@ class MeasurementUnits {
   }
 
   /// Volumen ya expresado en la unidad elegida ([weightVolume]) con símbolo:
-  /// 1 decimal y sin «.0» en enteros (`1764 lb`, `62.5 kg`).
+  /// 1 decimal, sin «.0» en enteros y miles con coma como [formatWeight]
+  /// (`1,764 lb`, `62.5 kg`).
   String formatWeightVolume(double volume) =>
-      '${_fixed(volume, 1, trimZero: true)} $weightSymbol';
+      '${_groupThousands(_fixed(volume, 1, trimZero: true))} $weightSymbol';
 
   /// Número de la distancia en la unidad elegida, sin símbolo.
   String distanceNumber(double km, {int decimals = 2}) =>
@@ -183,6 +185,20 @@ class MeasurementUnits {
       return rounded.toStringAsFixed(0);
     }
     return rounded.toStringAsFixed(decimals);
+  }
+
+  /// Coma de miles en la parte entera (glosario es-MX, igual que
+  /// `AppFormat.number`). Solo para mostrar: los campos editables no la
+  /// llevan porque [_parse] lee la coma como punto decimal.
+  static String _groupThousands(String number) {
+    final dot = number.indexOf('.');
+    final integer = dot < 0 ? number : number.substring(0, dot);
+    final rest = dot < 0 ? '' : number.substring(dot);
+    final grouped = integer.replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (_) => ',',
+    );
+    return '$grouped$rest';
   }
 
   static double? _parse(String input) {

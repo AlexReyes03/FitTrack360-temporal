@@ -1,6 +1,6 @@
 # Estado del proyecto — FitTrack360
 
-> **Última actualización:** 2026-11-09 · **Actualizó:** Daniela Carrate (W8-08, W8-09, W8-10 y W9-01)
+> **Última actualización:** 2026-12-01 · **Actualizó:** Daniela Carrate (AUD-15: autenticación alineada con Firebase Auth; antes, 2026-11-09: W8-08, W8-09, W8-10 y W9-01)
 > Actualiza la fecha y tu nombre cada vez que edites. Describe solo lo que está en `main` o en un PR abierto; no adelantes avance.
 
 ## Qué hay
@@ -8,8 +8,8 @@
 Integrado en `main`:
 
 - Monorepo con pnpm, Husky (`pre-commit`, `commit-msg`, `pre-push`) y menú `pnpm dev`. La opción de levantar el API con Docker falla hoy (ver Blockers).
-- API NestJS (`fit_track_api`): Prisma con usuarios y tokens, servicio Postgres en `docker-compose.yml`, `Dockerfile`, endpoints `POST /api/v1/auth/register` y `POST /api/v1/auth/login`.
-- App Flutter (`fit_track_360`): pantallas de login y registro, `SessionStorage` con `flutter_secure_storage`, tokens de color del design system.
+- API NestJS (`fit_track_api`): Prisma con el perfil de usuario vinculado a Firebase por `firebaseUid`, servicio Postgres en `docker-compose.yml`, `Dockerfile`, endpoints `POST /api/v1/auth/register`, `POST /api/v1/auth/session` y `POST /api/v1/auth/logout` que verifican el ID token de Firebase (ver «Autenticación actual»).
+- App Flutter (`fit_track_360`): pantallas de login, registro, verificación de correo y recuperación de contraseña sobre Firebase Auth; `FirebaseSessionStorage` entrega el ID token al cliente HTTP; tokens de color del design system.
 - Árbol de carpetas `core/` y `features/*` (W8-21).
 - `AsyncState<T>` sealed con sus pruebas (W8-22). Todavía no lo usa ninguna pantalla.
 - Banner offline con Reintentar (W8-23). Conectado al shell autenticado en el PR #76 (W9-09).
@@ -28,12 +28,29 @@ W8-08 → W8-09 → W8-10 → W9-01 se abrieron como PRs apilados (#99 → #100 
 
 Según `docs/plans/plan-maestro-fittrack360.md`:
 
-- [ ] F1 completo: logout, restaurar sesión, recuperar contraseña (y refresh de tokens en el API).
+- [ ] F1: verificar en dispositivo registro, login, logout, restauración de sesión y recuperación de contraseña con Firebase Auth (ver «Autenticación actual»). El API ya no emite ni renueva tokens.
 - [ ] Shell de la app: router, tema dark completo y conectar `AsyncState` (F6) y el banner offline (F7) a todas las pantallas que lo necesiten.
 - [ ] F2 en adelante: workouts, meals, progreso, catálogo de ejercicios.
 - [ ] Capacidades P1, P2, P3 y optativas O1, O5, O7, O10 (ver `docs/permisos.md`).
 - [ ] Pruebas mínimas: 8 unitarias, 4 de widget y 1 de integración, con un solo comando.
 - [ ] `docs/planeacion`, `docs/pruebas.md`, `docs/distribucion/`.
+
+## Autenticación actual (Firebase Auth)
+
+> **Corte:** 2026-12-01 (AUD-15). Esta sección sustituye lo que los checklists W8 y W9 de abajo dicen sobre Argon2, JWT propio, rotación de refresh tokens y recuperación con código de 6 dígitos. Ese diseño se retiró en AUTH-01 (migración `20261116030000_firebase_auth_uid`, I-05) y los checklists se conservan solo como historial. AUD-15 quitó los restos: `User.passwordHash` y los modelos `RefreshToken` y `PasswordResetCode` (migración `20261201150000_drop_native_auth_leftovers`), el `MailModule` del API y Mailpit del compose (A-12).
+
+Firebase Auth guarda las contraseñas, emite y renueva el ID token y envía los correos de verificación y de recuperación. El API de NestJS no maneja contraseñas, no emite tokens y no envía correo: verifica el ID token con `firebase-admin` (`FirebaseAuthGuard`) y resuelve el `User` de PostgreSQL por `firebaseUid`.
+
+| Flujo | Cómo funciona hoy | Código |
+| --- | --- | --- |
+| Registro | La app crea la cuenta en Firebase (correo y contraseña, o Google), envía `sendEmailVerification` y, con el correo verificado, llama `POST /api/v1/auth/register` con el ID token como Bearer. Nest exige `email_verified` (AUD-02) y crea el `User` con `firebaseUid`, `privacyConsentAt` y `privacyNoticeVersion`. | `firebase_auth_service.dart`, `auth_api.dart`, `auth.service.ts` |
+| Login | Firebase valida la contraseña o la cuenta de Google. La app llama `POST /api/v1/auth/session` para obtener el perfil. | `firebase_auth_service.dart`, `auth.controller.ts` |
+| Token y renovación | El Bearer es el ID token de Firebase (`getIdToken`). Ante un 401, `ApiClient` fuerza una renovación (`getIdToken(true)`) y reintenta una vez; solo cierra la sesión si Firebase indica que ya no es válida (AUD-04). | `api_client.dart`, `session_storage.dart`, `firebase-auth.guard.ts` |
+| Restauración de sesión | El SDK de Firebase conserva la sesión en el dispositivo. `FirebaseSessionStorage` la expone, y `splash_page.dart` y `router.dart` deciden entre `/app`, `/verificar-correo` y `/login`. | `session_storage.dart`, `router.dart` |
+| Logout | Si hay red, `POST /api/v1/auth/logout` revoca los refresh tokens del UID con `firebase-admin` (`revokeRefreshTokens`). Después la app cierra la sesión de Google y de Firebase (`signOut`), aunque la llamada falle. | `firebase_auth_service.dart`, `firebase-admin.verifier.ts` |
+| Recuperación de contraseña | `ForgotPasswordViewModel` llama `sendPasswordResetEmail`. Firebase envía el enlace y la persona elige la nueva contraseña en la página de Firebase. Si el correo no existe, la app responde igual para no revelar cuentas. El API no participa. | `forgot_password_page.dart`, `auth_view_models.dart` |
+
+Pruebas automatizadas: `fit_track_api/test/auth/` (verificador, guard, servicio y e2e con `FIREBASE_AUTH_MODE=mock`) y `fit_track_360/test/features/auth/` (login, registro, verificación de correo, recuperación, splash y Google).
 
 ## Checklist H2 — F1 + P1
 
@@ -52,6 +69,8 @@ Regla aplicada: `pendiente` = sin implementación o sin evidencia suficiente; `e
 | **Total** | **8** | **0** | **6** | **2** |
 
 ### F1 — Autenticación y sesión
+
+> **Histórico (auth nativa, retirada en AUTH-01).** Lo que sigue describe el API con Argon2, JWT propio, refresh tokens y código de 6 dígitos, que ya no existe. El estado vigente está en «Autenticación actual (Firebase Auth)».
 
 | Requisito | Estado | Observación y evidencia |
 | --- | --- | --- |
@@ -90,7 +109,7 @@ Regla aplicada: `pendiente` = sin implementación o sin evidencia suficiente; `e
 **Bloqueos y riesgos confirmados**
 
 - El destino de nube sigue sin decidir; esto bloquea el criterio de P1 de subir a la nube con acceso restringido al dueño.
-- Mailpit no está en `fit_track_api/docker-compose.yml`; sin SMTP configurado, la recuperación responde 200 pero no envía el código.
+- Mailpit no está en `fit_track_api/docker-compose.yml`; sin SMTP configurado, la recuperación responde 200 pero no envía el código. *(Histórico: desde AUTH-01 la recuperación la envía Firebase Auth; Mailpit se retiró en AUD-15.)*
 - No hay pruebas automatizadas de autenticación ni de P1. Las pruebas existentes del API solo cubren el endpoint raíz y la app solo tiene pruebas de `AsyncState` y del banner offline.
 - P1 no tiene selector de cámara/galería ni compresión cliente; no puede demostrarse todavía.
 - El almacenamiento actual es local y no sustituye el requisito de nube ni una ACL del proveedor.
@@ -117,6 +136,8 @@ Regla aplicada en W9: una casilla solo se marca cuando existe evidencia funciona
 **Cambio respecto de W8:** F1 pasa de 5 a 6 requisitos porque Refresh se verifica como ítem independiente y no como parte de Restore. P1 pasa de 2 pendientes a 3 en progreso porque ya existen selector de cámara/galería, compresión en cliente y subida autenticada. Ningún requisito alcanza `hecho`: sigue faltando la validación de extremo a extremo.
 
 #### F1 — Autenticación y sesión (verificación W9)
+
+> **Histórico (auth nativa, retirada en AUTH-01).** Lo que sigue describe el API con Argon2, JWT propio, refresh tokens y código de 6 dígitos, que ya no existe. El estado vigente está en «Autenticación actual (Firebase Auth)».
 
 - [ ] **Registro remoto** — Estado: `en progreso`.
   - Evidencia: `register_page.dart` envía `POST /api/v1/auth/register` mediante `register()` en `auth_api.dart`; `AuthController.register` delega en `AuthService.register`, que valida duplicados, hashea con Argon2, guarda `privacyConsentAt`/`privacyNoticeVersion` y emite tokens (`auth.service.ts`). `pnpm --dir fit_track_api run test` ejecutó 9 pruebas en verde, incluidas 4 de registro (correo duplicado, usuario duplicado, contraseña hasheada y consentimiento).
@@ -165,7 +186,7 @@ El avance W9 demuestra el **mínimo de P1**: elegir o capturar una foto, reducir
 
 - No hay prueba E2E de F1 contra API y PostgreSQL reales; las pruebas del API usan dobles en memoria y las de Flutter usan `MockClient`.
 - `flutter test` no está en verde: falla `cerrar sesion sin red limpia la sesion y va a login` por desfase entre el texto de la UI (`Cerrar sesión`) y el de la prueba (`Cerrar sesion`).
-- Mailpit no está en `docker-compose.yml`; sin SMTP no se puede demostrar la recepción del código de recuperación.
+- Mailpit no está en `docker-compose.yml`; sin SMTP no se puede demostrar la recepción del código de recuperación. *(Histórico: desde AUTH-01 la recuperación la envía Firebase Auth; Mailpit se retiró en AUD-15.)*
 - No existe prueba de `SplashPage` ni de restauración de sesión con token vencido.
 - P1 no tiene prueba automatizada ni evidencia en dispositivo físico de los tres estados de permiso.
 - El destino de nube y la ACL del proveedor siguen pendientes; el almacenamiento actual es local.
@@ -196,7 +217,7 @@ El avance W9 demuestra el **mínimo de P1**: elegir o capturar una foto, reducir
 | Paso | Responsable | Issue |
 | --- | --- | --- |
 | Llevar a `main` lo de #42–#45 con un PR desde `feat/w8-04-exercise-seed` | Jafet / Alex | #3–#6 |
-| Recuperar el servicio `api` en compose y agregar Mailpit | Miguel | #8 |
+| Recuperar el servicio `api` en compose (hecho en #104; Mailpit se retiró en AUD-15 porque el correo lo envía Firebase) | Miguel | #8 |
 | Unificar credenciales de Postgres entre compose y `.env.example` | Por asignar | Sin issue |
 | Corregir la detección de Postgres del panel `pnpm dev` | Alex | Sin issue |
 | Tokens, componentes base, theme y `env/example.json` | M4ltin | #17–#21 |

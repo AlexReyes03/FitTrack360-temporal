@@ -13,7 +13,7 @@ Este documento describe los servicios externos, APIs de terceros y mecanismos de
 | **I-01** | **Proxy centralizado para APIs de terceros:** Todas las llamadas a servicios externos (ej. USDA FoodData Central) son realizadas exclusivamente por el backend NestJS; la app Flutter nunca contacta directamente a terceros.       | Consumir USDA FDC directamente desde Flutter utilizando la API key en la app móvil.            | Previene la extracción de llaves privadas mediante ingeniería inversa del binario móvil (principio S3), reduce el consumo de datos móviles mediante normalización de payloads y permite cambiar de proveedor sin actualizar la app en tiendas. | 2026-10-22 |
 | **I-02** | **Gestión estricta de secretos en `.env`:** Ningún secreto, token o clave de API se versiona en Git. En el repositorio solo habita `.env.example` con valores de plantilla no funcionales.                                          | Incrustar credenciales de desarrollo o llaves de prueba públicas en el código fuente.          | Evita filtraciones de seguridad y garantiza portabilidad entre entornos locales, de staging y de producción.                                                                                                                                   | 2026-10-22 |
 | **I-03** | **Almacenamiento de medios con abstracción desacoplada:** El manejo de fotos de progreso y comida se programa contra una interfaz `StorageService` implementando driver de disco local en el MVP, extensible a S3/R2 en producción. | Acoplar el código directamente a un SDK propietario como AWS S3 o Cloudinary desde el día uno. | Facilita el desarrollo y pruebas locales sin costos en la nube ni dependencias de internet en los tests de CI.                                                                                                                                 | 2026-10-22 |
-| **I-04** | **Emulación de correo en desarrollo con Mailpit:** SMTP local para correos del producto (histórico de reset Nest). El reset de contraseña de Auth pasa a Firebase Auth.                                                             | Usar credenciales reales de Gmail / SendGrid en las máquinas de los desarrolladores.           | Elimina bloqueos por filtros antispam en flujos SMTP locales.                                                                                                                                                                                  | 2026-10-22 |
+| **I-04** | **(Retirada en AUD-15, 2026-12-01; ver A-12)** ~~Emulación de correo en desarrollo con Mailpit~~: servía al reset de contraseña con código del API nativo. Firebase Auth envía hoy los correos de verificación y recuperación, y el API no envía correo, así que se eliminaron `MailModule`, Nodemailer y Mailpit.                                                             | Usar credenciales reales de Gmail / SendGrid en las máquinas de los desarrolladores.           | Elimina bloqueos por filtros antispam en flujos SMTP locales.                                                                                                                                                                                  | 2026-10-22 |
 | **I-05** | **Identidad con Firebase Auth; dominio en PostgreSQL:** Flutter autentica con Firebase Auth (email/password). Nest verifica el ID token con `firebase-admin` y mapea `firebaseUid` a `User` en Prisma. Sin Firestore. `FIREBASE_AUTH_MODE=mock` (tokens `mock:<uid>:<email>`) solo se acepta en development/test: con `NODE_ENV=production` la API no arranca (AUD-01, 2026-12-01).               | Mantener JWT/Argon2 propios o migrar el dominio a Firestore.                                   | Separa identidad de datos relacionales (D-03); elimina doble sistema de sesión (decisión 1A AUTH-01).                                                                                                                                          | 2026-11-15 |
 | **I-06** | La exportación y eliminación de cuenta operan en la API autenticada; la eliminación prepara archivos, elimina la identidad Firebase y aplica cascadas en PostgreSQL. | Tratar la eliminación como una operación exclusivamente local. | La identidad y los archivos están fuera de PostgreSQL y deben gestionarse junto con los registros. | 2026-11-16 |
 | **I-07** | La cancelación prepara archivos, confirma la cascada PostgreSQL y después solicita el borrado en Firebase, fuera de la transacción. `GET /users/me/export` y `DELETE /users/me` son canónicos; las rutas `/privacy/:userId` correspondientes quedan obsoletas y conservan aislamiento 404. | Mantener una llamada de red dentro de la transacción SQL. | Evita retener locks durante I/O externo. Si Firebase falla tras el commit quedan datos e identidad desincronizados: los archivos se eliminan y la identidad residual requiere limpieza administrativa; no se restauran los datos ya borrados. Si falla SQL, se restauran los archivos y no se toca Firebase. | 2026-11-22 |
@@ -32,7 +32,7 @@ Este documento describe los servicios externos, APIs de terceros y mecanismos de
 | :---: | :------------------ | :------------------------------------------ | :------------------------------------------------------------------------------------------------------- | :--------------: |
 | **1** | **Base de Datos**   | PostgreSQL 16 + Prisma ORM                  | Almacenamiento persistente relacional de usuarios, sesiones, comidas y catálogo de ejercicios.           |      Fase 0      |
 | **2** | **Autenticación**   | Firebase Auth + `firebase-admin`            | Identidad y sesión (ID token); Nest sincroniza `User` por `firebaseUid`.                                 | Fase 1 / AUTH-01 |
-| **3** | **Correo Local**    | Nodemailer + Mailpit                        | Correos locales opcionales; el reset de contraseña lo envía Firebase.                                    |      Fase 1      |
+| **3** | **Correo de cuenta** | Firebase Auth (plantillas de Firebase)     | Verificación de correo y recuperación de contraseña; el API no envía correo (A-12).                      | Fase 1 / AUTH-01 |
 | **4** | **Almacenamiento**  | `StorageService` (Disco local / `uploads/`) | Almacenamiento de fotos de progreso corporal y comidas capturadas por el usuario (P1).                   |     Fase 1–2     |
 | **5** | **Media Estática**  | NestJS Serve-Static (`public/exercises/`)   | Entrega de 1324 imágenes JPG y 1324 GIFs animados de ejercicios Gym Visual bajo `/static/exercises/...`. |     Fase 2–3     |
 | **6** | **API de Terceros** | USDA FoodData Central (FDC)                 | Búsqueda de catálogo nutricional público de alimentos y extracción de calorías y macronutrientes.        |      Fase 3      |
@@ -89,22 +89,13 @@ Para proveer guías visuales animadas de ejecución de ejercicios sin incurrir e
 
 ---
 
-### 4.3 Servicio de Correo Transaccional (Nodemailer y Mailpit)
+### 4.3 Correo de cuenta (Firebase Auth)
 
-- **Propósito:** Envío de códigos numéricos de 6 dígitos para recuperación y reseteo de contraseñas olvidadas (`POST /api/v1/auth/password/forgot`).
-- **Variables de configuración:**
-  ```env
-  SMTP_HOST=127.0.0.1
-  SMTP_PORT=1025
-  SMTP_SECURE=false
-  SMTP_USER=
-  SMTP_PASS=
-  SMTP_FROM=no-reply@fittrack360.local
-  ```
-- **Comportamiento seguro (Privacidad de usuario):**
-  - La API siempre responde HTTP 200 `{ message: 'Si el correo existe, se ha enviado un código' }`, independientemente de si el correo está registrado en la base de datos o si el servidor SMTP está temporalmente inaccesible. Esto mitiga ataques de enumeración de usuarios.
-  - El código de verificación generado se almacena en PostgreSQL hasheado con un tiempo de expiración de 15 minutos (`PasswordResetCode.expiresAt`).
-
+- **Propósito:** verificación del correo al registrarse y recuperación de contraseña. Los envía Firebase Auth con sus plantillas; el API de NestJS no envía correo ni guarda códigos (A-12).
+- **Recuperación de contraseña:** la pantalla «¿Olvidaste tu contraseña?» llama `FirebaseAuth.sendPasswordResetEmail`. Firebase manda un enlace y la persona elige la nueva contraseña en la página de Firebase; la siguiente sesión usa esa contraseña.
+- **Sin enumeración de cuentas:** si Firebase responde `user-not-found` o `invalid-email`, la app muestra el mismo mensaje que cuando el correo existe.
+- **Verificación de correo:** el registro con correo y contraseña llama `sendEmailVerification`, y el API rechaza `/auth/register` y `/auth/session` mientras el ID token no traiga `email_verified: true` (I-13).
+- **Configuración:** plantillas y dominio de envío en la consola de Firebase (Authentication → Templates). No hay variables `SMTP_*`.
 
 ### 4.4 Notificaciones in-app
 

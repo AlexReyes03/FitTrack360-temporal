@@ -22,6 +22,7 @@ import '../domain/app_notification.dart';
 import '../domain/push_deep_link.dart';
 import 'notifications_scope.dart';
 import 'notifications_view_model.dart';
+import 'open_internal_route.dart';
 
 /// Centro de notificaciones en estilo Liquid Glass.
 ///
@@ -174,7 +175,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
     // Misma whitelist que el push: un targetRoute desconocido no navega.
     final route = resolveInternalRoute(await viewModel.openNotification(id));
     if (!mounted || route == null) return;
-    context.push(route);
+    // QA-09: las pestañas del shell se abren con `go`; apilarlas reventaba
+    // la navegación con llaves de página duplicadas.
+    openInternalRoute(context, route);
   }
 
   /// UX-07: deslizar oculta la notificación y ofrece «Deshacer». El borrado
@@ -520,38 +523,46 @@ class _ActionPillButton extends StatelessWidget {
         : AppColors.glassFillSoft;
     final border = destructive ? AppColors.dangerBorder : AppColors.glassBorder;
 
-    return Opacity(
-      opacity: enabled ? 1 : 0.42,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(AppRadii.pill),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadii.pill),
-              color: background,
-              border: Border.all(color: border),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 16, color: foreground),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: foreground,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
+    // H-11: se anuncia como botón (y deshabilitado cuando no aplica).
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      onTap: onPressed,
+      excludeSemantics: true,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.42,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: BorderRadius.circular(AppRadii.pill),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+                color: background,
+                border: Border.all(color: border),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 16, color: foreground),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: foreground,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -750,131 +761,138 @@ class _NotificationCard extends StatelessWidget {
           padding: EdgeInsets.zero,
           child: Material(
             type: MaterialType.transparency,
-            child: InkWell(
-              onTap: onOpen,
-              borderRadius: BorderRadius.circular(AppRadii.card),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: iconBg,
-                        borderRadius: BorderRadius.circular(AppRadii.option),
-                        border: Border.all(color: iconBorder),
+            // H-11: la tarjeta se anuncia como botón; su etiqueta une título,
+            // mensaje y estado. El icono de leída/no leída queda como botón
+            // aparte dentro de ella.
+            child: Semantics(
+              container: true,
+              button: true,
+              child: InkWell(
+                onTap: onOpen,
+                borderRadius: BorderRadius.circular(AppRadii.card),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: iconBg,
+                          borderRadius: BorderRadius.circular(AppRadii.option),
+                          border: Border.all(color: iconBorder),
+                        ),
+                        child: Icon(
+                          _iconForType(notification.type),
+                          color: iconColor,
+                          size: 20,
+                        ),
                       ),
-                      child: Icon(
-                        _iconForType(notification.type),
-                        color: iconColor,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              if (unread) ...[
-                                Container(
-                                  key: Key(
-                                    'notification-unread-dot-${notification.id}',
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                if (unread) ...[
+                                  Container(
+                                    key: Key(
+                                      'notification-unread-dot-${notification.id}',
+                                    ),
+                                    width: 8,
+                                    height: 8,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.accentWhite,
+                                      shape: BoxShape.circle,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Color(0xCCFFFFFF),
+                                          blurRadius: 6,
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  width: 8,
-                                  height: 8,
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.accentWhite,
-                                    shape: BoxShape.circle,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Color(0xCCFFFFFF),
-                                        blurRadius: 6,
-                                      ),
-                                    ],
+                                  const SizedBox(width: 8),
+                                ],
+                                Expanded(
+                                  child: Text(
+                                    notification.title,
+                                    style: TextStyle(
+                                      color: unread
+                                          ? AppColors.textPrimary
+                                          : AppColors.textSecondary,
+                                      fontSize: 15,
+                                      fontWeight: unread
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                    ),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                              ],
-                              Expanded(
-                                child: Text(
-                                  notification.title,
-                                  style: TextStyle(
+                                IconButton(
+                                  tooltip: notification.isRead
+                                      ? 'Marcar como no leída'
+                                      : 'Marcar como leída',
+                                  onPressed: onToggleRead,
+                                  visualDensity: VisualDensity.compact,
+                                  constraints: const BoxConstraints.tightFor(
+                                    width: 32,
+                                    height: 32,
+                                  ),
+                                  padding: EdgeInsets.zero,
+                                  icon: Icon(
+                                    notification.isRead
+                                        ? Icons.mark_email_unread_outlined
+                                        : Icons.mark_email_read_outlined,
+                                    size: 18,
                                     color: unread
-                                        ? AppColors.textPrimary
-                                        : AppColors.textSecondary,
-                                    fontSize: 15,
-                                    fontWeight: unread
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
+                                        ? AppColors.accentWhite
+                                        : AppColors.textMuted,
                                   ),
                                 ),
-                              ),
-                              IconButton(
-                                tooltip: notification.isRead
-                                    ? 'Marcar como no leída'
-                                    : 'Marcar como leída',
-                                onPressed: onToggleRead,
-                                visualDensity: VisualDensity.compact,
-                                constraints: const BoxConstraints.tightFor(
-                                  width: 32,
-                                  height: 32,
-                                ),
-                                padding: EdgeInsets.zero,
-                                icon: Icon(
-                                  notification.isRead
-                                      ? Icons.mark_email_unread_outlined
-                                      : Icons.mark_email_read_outlined,
-                                  size: 18,
-                                  color: unread
-                                      ? AppColors.accentWhite
-                                      : AppColors.textMuted,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            notification.message,
-                            style: TextStyle(
-                              color: unread
-                                  ? AppColors.zinc200
-                                  : AppColors.textSecondary,
-                              fontSize: 13.5,
-                              height: 1.4,
+                              ],
                             ),
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              _MetaPill(
-                                label: notification.type.label,
-                                highlighted: false,
+                            const SizedBox(height: 4),
+                            Text(
+                              notification.message,
+                              style: TextStyle(
+                                color: unread
+                                    ? AppColors.zinc200
+                                    : AppColors.textSecondary,
+                                fontSize: 13.5,
+                                height: 1.4,
                               ),
-                              _MetaPill(
-                                label: unread ? 'Sin leer' : 'Leída',
-                                highlighted: unread,
-                              ),
-                              Text(
-                                _relativeTime(notification.createdAt),
-                                style: const TextStyle(
-                                  color: AppColors.textMuted,
-                                  fontSize: 12,
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                _MetaPill(
+                                  label: notification.type.label,
+                                  highlighted: false,
                                 ),
-                              ),
-                            ],
-                          ),
-                        ],
+                                _MetaPill(
+                                  label: unread ? 'Sin leer' : 'Leída',
+                                  highlighted: unread,
+                                ),
+                                Text(
+                                  _relativeTime(notification.createdAt),
+                                  style: const TextStyle(
+                                    color: AppColors.textMuted,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

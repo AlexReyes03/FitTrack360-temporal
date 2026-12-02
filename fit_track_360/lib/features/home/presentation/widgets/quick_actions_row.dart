@@ -109,12 +109,13 @@ const double _iconBox = 32;
 /// y separación (8).
 const double _cardChrome = _cardPaddingX * 2 + _iconBox + AppSpacing.xs;
 
-final TextStyle _labelStyle = AppTypography.label.copyWith(
+final TextStyle _labelStyle = AppTypography.body.copyWith(
   color: AppColors.textPrimary,
+  fontWeight: FontWeight.w600,
 );
 
-final TextStyle _subtitleStyle = AppTypography.meta.copyWith(
-  fontWeight: FontWeight.w400,
+final TextStyle _subtitleStyle = AppTypography.micro.copyWith(
+  color: AppColors.textSecondary,
 );
 
 /// Cada palabra de los textos cabe completa en [maxWidth]. Si alguna no cabe

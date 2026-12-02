@@ -10,6 +10,8 @@ import 'package:fit_track_360/design_system/components/primary_button.dart';
 import 'package:fit_track_360/design_system/tokens/app_colors.dart';
 import 'package:fit_track_360/design_system/widgets/ds_text_field.dart';
 import 'package:fit_track_360/features/auth/data/logout_service.dart';
+import 'package:fit_track_360/features/home/presentation/widgets/glass_bottom_nav_bar.dart';
+import 'package:fit_track_360/features/home/presentation/widgets/home_navigation_shell.dart';
 import 'package:fit_track_360/features/notifications/domain/app_notification.dart';
 import 'package:fit_track_360/features/notifications/presentation/notifications_scope.dart';
 import 'package:fit_track_360/features/notifications/presentation/notifications_view_model.dart';
@@ -1364,6 +1366,132 @@ void main() {
       expect(find.byType(ProfilePage), findsOneWidget);
     });
 
+    testWidgets('sin cambios, el pop del sistema regresa sin preguntar', (
+      tester,
+    ) async {
+      await _pumpPushed(tester, _Deps());
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text('¿Descartar cambios?'), findsNothing);
+      expect(find.byType(ProfilePage), findsNothing);
+      expect(find.text('inicio'), findsOneWidget);
+    });
+
+    testWidgets(
+      'iOS: con cambios, el gesto de borde pregunta (QA-08)',
+      (tester) async {
+        final deps = _Deps();
+        await _pumpPushed(tester, deps);
+        await tester.enterText(_field('Nombre'), 'Bea');
+        await tester.pump();
+
+        await _edgeSwipe(tester);
+        expect(find.text('¿Descartar cambios?'), findsOneWidget);
+        await tester.tap(find.text('Seguir editando'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfilePage), findsOneWidget);
+        expect(find.text('Bea'), findsOneWidget);
+
+        await _edgeSwipe(tester);
+        await tester.tap(find.text('Descartar'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfilePage), findsNothing);
+        expect(find.text('inicio'), findsOneWidget);
+        expect(deps.repository.updates, isEmpty);
+      },
+      variant: const TargetPlatformVariant(<TargetPlatform>{
+        TargetPlatform.iOS,
+      }),
+    );
+
+    testWidgets(
+      'iOS: sin cambios, el gesto de borde regresa (QA-08)',
+      (tester) async {
+        await _pumpPushed(tester, _Deps());
+
+        await _edgeSwipe(tester);
+
+        expect(find.text('¿Descartar cambios?'), findsNothing);
+        expect(find.byType(ProfilePage), findsNothing);
+        expect(find.text('inicio'), findsOneWidget);
+      },
+      variant: const TargetPlatformVariant(<TargetPlatform>{
+        TargetPlatform.iOS,
+      }),
+    );
+
+    testWidgets(
+      'pestaña raíz: «Descartar» restablece los datos guardados y se queda '
+      'en Perfil (H-04)',
+      (tester) async {
+        final deps = _Deps();
+        final router = await _pumpInShell(tester, deps);
+        await tester.enterText(_field('Nombre'), 'Bea');
+        await tester.pump();
+
+        // Botón atrás del sistema (Android): pregunta antes de salir.
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('¿Descartar cambios?'), findsOneWidget);
+        await tester.tap(find.text('Descartar'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ProfilePage), findsOneWidget);
+        expect(find.text('Bea'), findsNothing);
+        expect(
+          tester.widget<EditableText>(_field('Nombre')).controller.text,
+          'Ana',
+        );
+        expect(deps.repository.updates, isEmpty);
+
+        // Al ir a otra pestaña y volver el formulario sigue sin cambios.
+        router.go('/app');
+        await tester.pumpAndSettle();
+        router.go('/app/perfil');
+        await tester.pumpAndSettle();
+        expect(find.text('Bea'), findsNothing);
+        expect(
+          tester.widget<EditableText>(_field('Nombre')).controller.text,
+          'Ana',
+        );
+
+        // Sin cambios ya no pregunta.
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('¿Descartar cambios?'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'iOS, pestaña raíz: el gesto de borde no navega ni pregunta, con o sin '
+      'cambios (H-04)',
+      (tester) async {
+        final deps = _Deps();
+        await _pumpInShell(tester, deps);
+        await tester.enterText(_field('Nombre'), 'Bea');
+        await tester.pump();
+
+        // El shell centra el contenido: el gesto empieza en el borde
+        // izquierdo de Perfil, no de la ventana.
+        final left = tester.getTopLeft(find.byType(ProfilePage));
+        await tester.dragFrom(
+          left + const Offset(5, 300),
+          const Offset(600, 0),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('¿Descartar cambios?'), findsNothing);
+        expect(find.byType(ProfilePage), findsOneWidget);
+        expect(find.text('Bea'), findsOneWidget);
+        expect(find.text('inicio'), findsNothing);
+      },
+      variant: const TargetPlatformVariant(<TargetPlatform>{
+        TargetPlatform.iOS,
+      }),
+    );
+
     testWidgets('sin cambios o tras guardarlos, «Volver» sale sin preguntar', (
       tester,
     ) async {
@@ -1392,6 +1520,67 @@ Future<void> _logoutAndConfirm(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const Key('logout-confirm')));
   await tester.pumpAndSettle();
+}
+
+/// Desliza desde el borde izquierdo, como el gesto de volver de iOS (QA-08).
+/// Recorre el 80 % del ancho para que el gesto nativo complete la salida.
+Future<void> _edgeSwipe(WidgetTester tester) async {
+  final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+  await tester.dragFrom(const Offset(5, 300), Offset(width * 0.8, 0));
+  await tester.pumpAndSettle();
+}
+
+/// Perfil como pestaña raíz del shell (rama propia, sin nada debajo), igual
+/// que `/app/perfil` en la app. Empieza en Perfil.
+Future<GoRouter> _pumpInShell(WidgetTester tester, _Deps deps) async {
+  tester.view.physicalSize = const Size(1200, 6000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final router = GoRouter(
+    initialLocation: '/app/perfil',
+    routes: [
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) => HomeNavigationShell(
+          body: navigationShell,
+          destinations: const [
+            GlassNavDestination(label: 'Inicio', icon: Icons.home_outlined),
+            GlassNavDestination(label: 'Perfil', icon: Icons.person_outline),
+          ],
+          selectedIndex: navigationShell.currentIndex,
+          onDestinationSelected: navigationShell.goBranch,
+        ),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/app',
+                builder: (context, state) => const Text('inicio'),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/app/perfil',
+                builder: (context, state) => ProfilePage(
+                  repository: deps.repository,
+                  reminderService: deps.reminders,
+                  biometricService: deps.biometrics,
+                  exportSharer: deps.sharer,
+                  connectivityService: deps.connectivity,
+                  pushDeviceService: deps.push,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+  await tester.pumpAndSettle();
+  return router;
 }
 
 /// Perfil abierto con `push` desde otra ruta, para probar «Volver».

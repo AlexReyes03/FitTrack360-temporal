@@ -30,11 +30,15 @@ class RegisterPage extends StatefulWidget {
   final bool googleLoading;
   final FirebaseAuthService? authService;
 
+  /// Correo ya escrito en el login («Crear perfil», QA-11).
+  final String? initialEmail;
+
   const RegisterPage({
     super.key,
     this.onGooglePressed,
     this.googleLoading = false,
     this.authService,
+    this.initialEmail,
   });
 
   @override
@@ -67,6 +71,10 @@ class _RegisterPageState extends State<RegisterPage> {
   @override
   void initState() {
     super.initState();
+    final initialEmail = widget.initialEmail?.trim();
+    if (initialEmail != null && initialEmail.isNotEmpty) {
+      _controller(RegisterField.email).text = initialEmail;
+    }
     _emailFocusNode.addListener(_handleEmailFocus);
     _confirmPasswordFocusNode.addListener(_handleConfirmPasswordFocus);
     _viewModel.addListener(_onViewModelChanged);
@@ -200,7 +208,16 @@ class _RegisterPageState extends State<RegisterPage> {
       autofillHints: autofillHints,
       errorText: _fieldError(field),
       enabled: !_busy,
-      onChanged: (value) => _viewModel.fieldChanged(field, value),
+      onChanged: (value) {
+        _viewModel.fieldChanged(field, value);
+        // QA-11: «Las contraseñas no coinciden» depende de los dos campos;
+        // se recalcula también al editar «Contraseña».
+        if (_confirmPasswordTouched &&
+            (field == RegisterField.password ||
+                field == RegisterField.confirmPassword)) {
+          setState(() {});
+        }
+      },
     );
   }
 

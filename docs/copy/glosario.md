@@ -58,6 +58,7 @@ La fuente única es `AppFormat` (`fit_track_360/lib/core/format/app_format.dart`
 | Progreso hacia una meta | `actual / meta unidad` | `8,450 / 10,000 pasos` |
 | Lo que falta | Nunca «Restan 0» ni negativos. | `Restan 1,700 kcal`, `Meta alcanzada`, `Excedes la meta por 250 kcal` |
 | Unidades | Espacio entre número y unidad, unidad en minúsculas y sin punto. Porcentaje pegado. | `70.5 kg`, `155.4 lb`, `120 g`, `2,150 kcal`, `3.11 km`, `45 min`, `90 s`, `18%` |
+| Duración | Minutos hasta 59; después horas y minutos, sin «0 min». | `45 min`, `1 h`, `1 h 5 min` |
 | Etiqueta de campo con unidad | `Etiqueta (unidad)` | `Peso (kg)`, `Grasa (g)` |
 | Fecha corta (año en curso o contexto que ya lo dice) | `d mmm` | `19 abr` |
 | Fecha larga | `d mmm aaaa` | `19 abr 2026` |

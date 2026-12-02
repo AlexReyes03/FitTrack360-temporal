@@ -97,7 +97,8 @@ class FirebaseAuthService implements EmailVerificationRepository {
   /// (la cuenta se eliminó y el borrado de la identidad quedó pendiente), la
   /// misma contraseña demuestra que es su identidad y se recrea el perfil con
   /// el consentimiento de este registro, en vez de quedar atrapada entre «Ya
-  /// existe una cuenta» y «No encontramos tu perfil».
+  /// existe una cuenta» y «No encontramos tu perfil». Si esa identidad aún
+  /// no verifica su correo, lleva a «Verifica tu correo» (QA-11).
   Future<AuthUser> register({
     required String email,
     required String password,
@@ -235,9 +236,11 @@ class FirebaseAuthService implements EmailVerificationRepository {
   @override
   Future<void> useAnotherAccount() async {
     final user = _auth.currentUser;
-    if (user != null && await _pending.read(user.uid) != null) {
+    final pending = user == null ? null : await _pending.read(user.uid);
+    if (user != null && pending != null && pending.createdByRegistration) {
       // Cuenta creada en este registro y sin perfil: se borra para que el
-      // correo (quizá mal escrito) quede libre.
+      // correo (quizá mal escrito) quede libre. Una identidad que ya existía
+      // (QA-11) no se borra.
       try {
         await user.delete();
       } catch (_) {}
@@ -304,7 +307,18 @@ class FirebaseAuthService implements EmailVerificationRepository {
     try {
       await _auth.signInWithEmailAndPassword(email: email, password: password);
     } on FirebaseAuthException {
-      throw const AuthApiException(AuthMessages.emailAlreadyRegistered);
+      throw const AuthApiException(AuthMessages.emailRegisteredSignIn);
+    }
+
+    final existing = _auth.currentUser;
+    if (existing != null && !existing.emailVerified) {
+      return _resumeUnverifiedRegistration(
+        user: existing,
+        email: email,
+        username: username,
+        displayName: displayName,
+        privacyNoticeVersion: privacyNoticeVersion,
+      );
     }
 
     try {
@@ -348,6 +362,42 @@ class FirebaseAuthService implements EmailVerificationRepository {
       privacyNoticeVersion: privacyNoticeVersion,
       recoverOrphan: false,
     );
+  }
+
+  /// QA-11: el correo ya existe en Firebase sin verificar (p. ej. se registró,
+  /// no verificó y reinstaló la app). Nest rechazaría la sesión con
+  /// `EMAIL_NOT_VERIFIED`, así que en vez de dejar a la persona en el
+  /// registro sin salida se guarda este registro como pendiente, se reenvía
+  /// el correo y se lleva a «Verifica tu correo» con la sesión viva. La
+  /// identidad ya existía: «Usar otra cuenta» no la borra.
+  Future<AuthUser> _resumeUnverifiedRegistration({
+    required User user,
+    required String email,
+    required String username,
+    required String displayName,
+    required String privacyNoticeVersion,
+  }) async {
+    try {
+      await _pending.save(
+        PendingRegistration(
+          uid: user.uid,
+          username: username,
+          displayName: displayName,
+          privacyNoticeVersion: privacyNoticeVersion,
+          createdByRegistration: false,
+        ),
+      );
+    } catch (_) {
+      await _safeSignOut();
+      rethrow;
+    }
+    try {
+      await user.sendEmailVerification();
+    } catch (_) {
+      // P. ej. `too-many-requests` por un envío reciente: la pantalla de
+      // verificación ofrece reenviar cuando pase la espera.
+    }
+    throw EmailVerificationRequiredException(email: user.email ?? email);
   }
 
   Future<void> _safeSignOut() async {

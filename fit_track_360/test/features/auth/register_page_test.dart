@@ -12,13 +12,18 @@ import 'package:go_router/go_router.dart';
 
 import 'support/fake_auth_service.dart';
 
-Future<void> _pumpRegister(WidgetTester tester, FakeAuthService auth) async {
+Future<void> _pumpRegister(
+  WidgetTester tester,
+  FakeAuthService auth, {
+  String? initialEmail,
+}) async {
   final router = GoRouter(
     initialLocation: '/register',
     routes: [
       GoRoute(
         path: '/register',
-        builder: (context, state) => RegisterPage(authService: auth),
+        builder: (context, state) =>
+            RegisterPage(authService: auth, initialEmail: initialEmail),
       ),
       GoRoute(
         path: '/app',
@@ -293,5 +298,42 @@ void main() {
     expect(auth.registerCalls, 1);
     expect(find.text('VERIFICAR:true'), findsOneWidget);
     expect(find.text('HOME'), findsNothing);
+  });
+
+  testWidgets(
+    'QA-11: «Las contraseñas no coinciden» se recalcula al corregir la '
+    'contraseña',
+    (tester) async {
+      await _pumpRegister(tester, FakeAuthService());
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(3), 'Prueba123!x');
+      await tester.enterText(fields.at(4), 'Prueba123!');
+      // Salir del campo de confirmación lo marca como tocado.
+      await tester.showKeyboard(fields.at(4));
+      await tester.showKeyboard(fields.at(0));
+      await tester.pumpAndSettle();
+      expect(find.text(AuthMessages.passwordMismatch), findsOneWidget);
+
+      await tester.enterText(fields.at(3), 'Prueba123!');
+      await tester.pumpAndSettle();
+      expect(find.text(AuthMessages.passwordMismatch), findsNothing);
+
+      await tester.enterText(fields.at(3), 'Otra-clave1');
+      await tester.pumpAndSettle();
+      expect(find.text(AuthMessages.passwordMismatch), findsOneWidget);
+    },
+  );
+
+  testWidgets('QA-11: «Crear perfil» llega con el correo ya escrito', (
+    tester,
+  ) async {
+    await _pumpRegister(
+      tester,
+      FakeAuthService(),
+      initialEmail: 'ana@test.com',
+    );
+
+    final email = tester.widget<TextField>(find.byType(TextField).at(2));
+    expect(email.controller!.text, 'ana@test.com');
   });
 }

@@ -40,7 +40,7 @@ class GoogleAuthSection extends StatelessWidget {
     this.isLoading = false,
     this.enabled = true,
     this.label = 'Continuar con Google',
-    this.loadingLabel = 'Conectando con Google...',
+    this.loadingLabel = 'Conectando con Google…',
   });
 
   @override
@@ -79,7 +79,7 @@ class GoogleSignInButton extends StatefulWidget {
     this.isLoading = false,
     this.enabled = true,
     this.label = 'Continuar con Google',
-    this.loadingLabel = 'Conectando con Google...',
+    this.loadingLabel = 'Conectando con Google…',
   });
 
   @override

@@ -17,6 +17,7 @@ class GuardedPopScope extends StatelessWidget {
     required this.canPop,
     required this.onBlockedPop,
     required this.child,
+    this.guardEdgeSwipe = true,
   });
 
   final bool canPop;
@@ -26,6 +27,11 @@ class GuardedPopScope extends StatelessWidget {
   final VoidCallback onBlockedPop;
 
   final Widget child;
+
+  /// Si el gesto de borde de iOS también avisa. En una pestaña raíz no hay a
+  /// dónde volver y, sin cambios, el gesto no hace nada; con cambios debe
+  /// seguir sin hacer nada (`false`), y solo el botón atrás del sistema avisa.
+  final bool guardEdgeSwipe;
 
   /// Mismo ancho mínimo que el gesto de `CupertinoPageRoute`.
   static const double edgeWidth = 20;
@@ -38,7 +44,8 @@ class GuardedPopScope extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final guardEdge = !canPop && _usesEdgeSwipe(Theme.of(context).platform);
+    final guardEdge =
+        guardEdgeSwipe && !canPop && _usesEdgeSwipe(Theme.of(context).platform);
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final padding = MediaQuery.paddingOf(context);
     final width = math.max(rtl ? padding.right : padding.left, edgeWidth);

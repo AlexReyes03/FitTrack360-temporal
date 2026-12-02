@@ -7,6 +7,7 @@ import '../../../core/network/api_client.dart';
 import '../../../design_system/tokens/app_spacing.dart';
 import '../../notifications/data/push_device_lifecycle_service.dart';
 import '../../notifications/presentation/notifications_scope.dart';
+import '../../notifications/presentation/open_internal_route.dart';
 import '../../notifications/presentation/push_device_scope.dart';
 import 'widgets/app_shell_header.dart';
 import 'widgets/app_shell_tab_scope.dart';
@@ -143,7 +144,8 @@ class _AppShellPageState extends State<AppShellPage> {
         padding: const EdgeInsets.fromLTRB(AppSpacing.md, 10, AppSpacing.md, 4),
         child: AppShellHeader(
           unreadCount: notifications?.unreadCount ?? 0,
-          onNotificationsTap: () => context.push('/app/notificaciones'),
+          onNotificationsTap: () =>
+              openInternalRoute(context, '/app/notificaciones'),
         ),
       ),
       destinations: appShellDestinations,

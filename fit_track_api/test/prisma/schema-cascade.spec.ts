@@ -888,7 +888,23 @@ describe('Prisma Schema, Migrations & Cascade Rules (Tasks W11-01 & W12-01)', ()
         .readdirSync(migrationsDir)
         .filter((name) => /^\d{14}_/.test(name))
         .sort();
-      expect(migrations.at(-1)).toBe(dropMigration);
+      // Se busca por nombre: otras migraciones pueden llegar después (p. ej.
+      // AUD-10). Solo importa que vaya después de la que creó las tablas y
+      // que ninguna posterior las vuelva a crear.
+      expect(migrations).toContain(dropMigration);
+      const dropIndex = migrations.indexOf(dropMigration);
+      expect(dropIndex).toBeGreaterThan(
+        migrations.indexOf('20261022072417_init_auth'),
+      );
+      for (const later of migrations.slice(dropIndex + 1)) {
+        const laterSql = fs.readFileSync(
+          path.join(migrationsDir, later, 'migration.sql'),
+          'utf-8',
+        );
+        expect(laterSql).not.toMatch(
+          /CREATE TABLE "(RefreshToken|PasswordResetCode)"|ADD COLUMN "passwordHash"/,
+        );
+      }
 
       const sql = fs.readFileSync(
         path.join(migrationsDir, dropMigration, 'migration.sql'),

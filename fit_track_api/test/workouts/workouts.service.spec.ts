@@ -6,7 +6,14 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 import { CreateWorkoutDto } from '../../src/workouts/dto/create-workout.dto';
 import { CreateWorkoutSetDto } from '../../src/workouts/dto/create-workout-set.dto';
 import type { NormalizedWorkoutSetInput } from '../../src/workouts/workouts.service';
+import { WorkoutQueryDto } from '../../src/workouts/dto/workout-query.dto';
 import { WorkoutsService } from '../../src/workouts/workouts.service';
+import {
+  countInMemory,
+  findManyInMemory,
+  type InMemoryFindManyArgs,
+  type InMemoryWhere,
+} from '../support/in-memory-query';
 
 interface StoredExercise {
   id: string;
@@ -104,21 +111,10 @@ function createWorkoutStore() {
         }
         return Promise.resolve(attach(session));
       },
-      findMany: ({
-        where,
-        orderBy,
-      }: {
-        where: { userId: string };
-        orderBy?: { startedAt: 'asc' | 'desc' };
-      }) => {
-        const found = sessions
-          .filter((session) => session.userId === where.userId)
-          .sort((a, b) => {
-            const delta = a.startedAt.getTime() - b.startedAt.getTime();
-            return orderBy?.startedAt === 'asc' ? delta : -delta;
-          });
-        return Promise.resolve(found.map(attach));
-      },
+      findMany: (args: InMemoryFindManyArgs) =>
+        Promise.resolve(findManyInMemory(sessions, args).map(attach)),
+      count: (args: { where?: InMemoryWhere }) =>
+        Promise.resolve(countInMemory(sessions, args)),
       findFirst: ({ where }: { where: { id: string; userId: string } }) => {
         const found = sessions.find(
           (session) =>
@@ -332,9 +328,10 @@ describe('WorkoutsService · series, volumen y comparación (W11-03)', () => {
     });
 
     const beto = await service.findAll('user-beto');
-    expect(beto).toHaveLength(1);
-    expect(beto[0]?.comparison).toBeNull();
-    expect(beto[0]?.volume).toBe(2000);
+    expect(beto.items).toHaveLength(1);
+    expect(beto.total).toBe(1);
+    expect(beto.items[0]?.comparison).toBeNull();
+    expect(beto.items[0]?.volume).toBe(2000);
   });
 
   it('guarda la ubicación cuando viene y permite omitirla', async () => {
@@ -464,6 +461,123 @@ describe('WorkoutsService · series, volumen y comparación (W11-03)', () => {
       });
       const errors = await validate(dto);
       expect(errors.map((error) => error.property)).toContain('exerciseId');
+    });
+  });
+});
+
+describe('WorkoutsService · historial paginado (AUD-07)', () => {
+  async function seed(service: WorkoutsService, count: number) {
+    for (let index = 0; index < count; index++) {
+      await service.create('user-ana', {
+        startedAt: new Date(
+          Date.UTC(2026, 10, 1, 8) + index * 60 * 60 * 1000,
+        ).toISOString(),
+        sets: [{ exerciseId: '0001', order: 1, weight: 10 + index, reps: 5 }],
+      });
+    }
+  }
+
+  it('usa página 1 y 20 por defecto, con total y orden startedAt desc, id desc', async () => {
+    const { store, service } = serviceWithStore();
+    await seed(service, 23);
+    await service.create('user-beto', { startedAt: '2026-12-01T08:00:00Z' });
+    const findMany = jest.spyOn(store.workoutSession, 'findMany');
+    const count = jest.spyOn(store.workoutSession, 'count');
+
+    const page = await service.findAll('user-ana');
+
+    expect(page).toMatchObject({ total: 23, page: 1, pageSize: 20 });
+    expect(page.items).toHaveLength(20);
+    expect(page.items[0]?.sets[0]?.weight).toBe(32);
+    expect(findMany).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        where: { userId: 'user-ana' },
+        orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+        skip: 0,
+        take: 20,
+      }),
+    );
+    expect(count).toHaveBeenCalledWith({ where: { userId: 'user-ana' } });
+  });
+
+  it('la página 2 continúa donde terminó la 1, sin repetir', async () => {
+    const { service } = serviceWithStore();
+    await seed(service, 7);
+    const first = await service.findAll('user-ana', { page: 1, pageSize: 4 });
+    const second = await service.findAll('user-ana', { page: 2, pageSize: 4 });
+    const ids = [...first.items, ...second.items].map((item) => item.id);
+    expect(second.items).toHaveLength(3);
+    expect(new Set(ids).size).toBe(7);
+    expect(second.items.map((item) => item.sets[0]?.weight)).toEqual([
+      12, 11, 10,
+    ]);
+  });
+
+  it('acota el historial de comparación a la página más 1000 sesiones', async () => {
+    const { store, service } = serviceWithStore();
+    await seed(service, 6);
+    const findMany = jest.spyOn(store.workoutSession, 'findMany');
+
+    const page = await service.findAll('user-ana', { page: 1, pageSize: 3 });
+
+    expect(findMany).toHaveBeenCalledTimes(2);
+    expect(findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        take: 3 + 1000,
+        orderBy: [{ startedAt: 'desc' }, { createdAt: 'desc' }],
+      }),
+    );
+    // La última de la página se compara con la primera de la siguiente.
+    expect(page.items[2]?.comparison?.previousVolume).toBe(12 * 5);
+  });
+
+  it('no consulta historial si la página está vacía', async () => {
+    const { store, service } = serviceWithStore();
+    const findMany = jest.spyOn(store.workoutSession, 'findMany');
+    const page = await service.findAll('user-ana', { page: 3 });
+    expect(page).toEqual({ items: [], total: 0, page: 3, pageSize: 20 });
+    expect(findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('filtra por from/to sobre startedAt y rechaza from > to', async () => {
+    const { service } = serviceWithStore();
+    await seed(service, 5);
+    const page = await service.findAll('user-ana', {
+      from: '2026-11-01T09:00:00.000Z',
+      to: '2026-11-01T11:00:00.000Z',
+    });
+    expect(page.total).toBe(3);
+    await expect(
+      service.findAll('user-ana', {
+        from: '2026-11-02T00:00:00.000Z',
+        to: '2026-11-01T00:00:00.000Z',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  describe('WorkoutQueryDto', () => {
+    const check = (raw: Record<string, unknown>) =>
+      validate(plainToInstance(WorkoutQueryDto, raw));
+
+    it('acepta page/pageSize numéricos hasta 100 y rango ISO', async () => {
+      expect(
+        await check({ page: '2', pageSize: '100', from: '2026-11-01' }),
+      ).toHaveLength(0);
+    });
+
+    it('rechaza pageSize > 100, page < 1 y fechas inválidas', async () => {
+      const errors = await check({ page: '0', pageSize: '101', to: 'ayer' });
+      const messages = errors.flatMap((e) =>
+        Object.values(e.constraints ?? {}),
+      );
+      expect(messages).toEqual(
+        expect.arrayContaining([
+          'page debe ser mayor o igual a 1',
+          'pageSize no puede exceder 100',
+          'to debe ser una fecha ISO 8601 válida',
+        ]),
+      );
     });
   });
 });

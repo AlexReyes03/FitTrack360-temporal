@@ -12,6 +12,12 @@ import {
   DailySummaryQueryDto,
   MealTypeMacroBreakdownDto,
 } from './dto/daily-nutrition-summary.dto';
+import {
+  resolveListRange,
+  resolvePage,
+} from '../common/pagination/page-query.dto';
+import { MealPageResponseDto } from './dto/meal-page-response.dto';
+import { MealQueryDto } from './dto/meal-query.dto';
 import { UpdateMealDto } from './dto/update-meal.dto';
 import { MealResponseDto, type MealItemEntity } from './dto/meal-response.dto';
 
@@ -24,6 +30,15 @@ export interface FrozenMealItemSnapshot {
   carbsG: number;
   fatG: number;
 }
+
+/** Rango máximo del resumen nutricional (AUD-07): un año bisiesto. */
+export const MAX_SUMMARY_RANGE_DAYS = 366;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const PAGE_ORDER: Array<{ eatenAt: 'desc' } | { id: 'desc' }> = [
+  { eatenAt: 'desc' },
+  { id: 'desc' },
+];
 
 export type MealLogWithItems = MealLog & { items?: MealItemEntity[] };
 
@@ -42,11 +57,17 @@ interface MealLogDelegate {
   findMany(args: {
     where: {
       userId: string;
-      eatenAt?: { gte: Date; lte: Date };
+      eatenAt?: { gte?: Date; lte?: Date };
     };
     include?: { items: boolean };
-    orderBy?: { eatenAt: 'asc' | 'desc' };
+    orderBy?:
+      { eatenAt: 'asc' | 'desc' } | Array<{ eatenAt: 'desc' } | { id: 'desc' }>;
+    skip?: number;
+    take?: number;
   }): Promise<MealLogWithItems[]>;
+  count(args: {
+    where: { userId: string; eatenAt?: { gte?: Date; lte?: Date } };
+  }): Promise<number>;
   findFirst(args: {
     where: { id: string; userId: string };
     include?: { items: boolean };
@@ -109,14 +130,34 @@ export class MealsService {
     return MealResponseDto.fromEntity(meal);
   }
 
-  async findAll(userId: string): Promise<MealResponseDto[]> {
-    const meals = await this.mealLog.findMany({
-      where: { userId },
-      include: { items: true },
-      orderBy: { eatenAt: 'desc' },
-    });
+  /**
+   * Comidas paginadas (AUD-07): `page`/`pageSize` como `GET /exercises`,
+   * orden `eatenAt desc, id desc` y rango opcional sobre `eatenAt`.
+   */
+  async findAll(
+    userId: string,
+    query: MealQueryDto = {},
+  ): Promise<MealPageResponseDto> {
+    const { page, pageSize, skip } = resolvePage(query);
+    const eatenAt = resolveListRange(query.from, query.to);
+    const where = eatenAt ? { userId, eatenAt } : { userId };
+    const [meals, total] = await Promise.all([
+      this.mealLog.findMany({
+        where,
+        include: { items: true },
+        orderBy: PAGE_ORDER,
+        skip,
+        take: pageSize,
+      }),
+      this.mealLog.count({ where }),
+    ]);
 
-    return meals.map((m) => MealResponseDto.fromEntity(m));
+    return {
+      items: meals.map((m) => MealResponseDto.fromEntity(m)),
+      total,
+      page,
+      pageSize,
+    };
   }
 
   async findOne(userId: string, id: string): Promise<MealResponseDto> {
@@ -332,6 +373,16 @@ export class MealsService {
       if (startDate > endDate) {
         throw new BadRequestException(
           'La fecha inicial (from) no puede ser posterior a la fecha final (to)',
+        );
+      }
+
+      // 366 días completos: de 00:00:00.000 del primero a 23:59:59.999 del último.
+      if (
+        endDate.getTime() - startDate.getTime() >=
+        MAX_SUMMARY_RANGE_DAYS * DAY_MS
+      ) {
+        throw new BadRequestException(
+          `El rango del resumen no puede superar ${MAX_SUMMARY_RANGE_DAYS} días`,
         );
       }
 

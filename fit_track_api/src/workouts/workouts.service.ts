@@ -7,7 +7,13 @@ import { PrismaService } from '../prisma/prisma.service';
 import type { WorkoutSessionSnapshot } from './domain/workout-metrics';
 import { CreateWorkoutSetDto } from './dto/create-workout-set.dto';
 import { CreateWorkoutDto } from './dto/create-workout.dto';
+import {
+  resolveListRange,
+  resolvePage,
+} from '../common/pagination/page-query.dto';
 import { UpdateWorkoutDto } from './dto/update-workout.dto';
+import { WorkoutPageResponseDto } from './dto/workout-page-response.dto';
+import { WorkoutQueryDto } from './dto/workout-query.dto';
 import { WorkoutResponseDto } from './dto/workout-response.dto';
 
 export interface NormalizedWorkoutSetInput {
@@ -47,6 +53,19 @@ interface StoredSession {
 
 // Se consultan como máximo las 1000 sesiones previas para calcular métricas.
 const HISTORY_LIMIT = 1000;
+
+// Orden estable del historial: dos sesiones con el mismo inicio no cambian de
+// página entre peticiones.
+const PAGE_ORDER: Array<{ startedAt: 'desc' } | { id: 'desc' }> = [
+  { startedAt: 'desc' },
+  { id: 'desc' },
+];
+
+// Orden con el que se decide qué sesión es «anterior» (igual que `present`).
+const HISTORY_ORDER: Array<{ startedAt: 'desc' } | { createdAt: 'desc' }> = [
+  { startedAt: 'desc' },
+  { createdAt: 'desc' },
+];
 
 const SETS_INCLUDE = {
   sets: {
@@ -91,38 +110,29 @@ export class WorkoutsService {
     return this.present(userId, session);
   }
 
-  async findAll(userId: string): Promise<WorkoutResponseDto[]> {
-    const sessions = await this.sessions().findMany({
-      where: { userId },
-      include: SETS_INCLUDE,
-      orderBy: { startedAt: 'desc' },
-    });
-    const history = sessions
-      .map(toSnapshot)
-      .sort(
-        (a, b) =>
-          b.startedAt.getTime() - a.startedAt.getTime() ||
-          b.createdAt.getTime() - a.createdAt.getTime(),
-      );
-    const result: WorkoutResponseDto[] = [];
-    for (let start = 0; start < history.length;) {
-      const current = history[start];
-      let end = start + 1;
-      while (
-        end < history.length &&
-        history[end].startedAt.getTime() === current.startedAt.getTime() &&
-        history[end].createdAt.getTime() === current.createdAt.getTime()
-      ) {
-        end++;
-      }
-      // Sesiones con ambas fechas iguales no son anteriores entre sí.
-      const previous = history.slice(end, end + HISTORY_LIMIT);
-      for (let index = start; index < end; index++) {
-        result.push(WorkoutResponseDto.fromSnapshot(history[index], previous));
-      }
-      start = end;
-    }
-    return result;
+  /**
+   * Historial paginado (AUD-07): `page`/`pageSize` como `GET /exercises`,
+   * orden `startedAt desc, id desc` y rango opcional sobre `startedAt`.
+   */
+  async findAll(
+    userId: string,
+    query: WorkoutQueryDto = {},
+  ): Promise<WorkoutPageResponseDto> {
+    const { page, pageSize, skip } = resolvePage(query);
+    const startedAt = resolveListRange(query.from, query.to);
+    const where = startedAt ? { userId, startedAt } : { userId };
+    const [rows, total] = await Promise.all([
+      this.sessions().findMany({
+        where,
+        include: SETS_INCLUDE,
+        orderBy: PAGE_ORDER,
+        skip,
+        take: pageSize,
+      }),
+      this.sessions().count({ where }),
+    ]);
+    const items = await this.presentPage(userId, rows);
+    return { items, total, page, pageSize };
   }
 
   async findOne(userId: string, id: string): Promise<WorkoutResponseDto> {
@@ -216,6 +226,45 @@ export class WorkoutsService {
     );
   }
 
+  /**
+   * Comparación y últimas marcas de una página con una sola consulta: las
+   * sesiones anteriores a la más reciente de la página, hasta cubrir
+   * [HISTORY_LIMIT] sesiones previas a la más antigua.
+   */
+  private async presentPage(
+    userId: string,
+    rows: StoredSession[],
+  ): Promise<WorkoutResponseDto[]> {
+    if (rows.length === 0) return [];
+    const snapshots = rows.map(toSnapshot);
+    const newest = snapshots.reduce((best, item) =>
+      isLater(item, best) ? item : best,
+    );
+    const history = (
+      await this.sessions().findMany({
+        where: {
+          userId,
+          OR: [
+            { startedAt: { lt: newest.startedAt } },
+            {
+              startedAt: newest.startedAt,
+              createdAt: { lt: newest.createdAt },
+            },
+          ],
+        },
+        include: SETS_INCLUDE,
+        orderBy: HISTORY_ORDER,
+        take: rows.length + HISTORY_LIMIT,
+      })
+    ).map(toSnapshot);
+    return snapshots.map((snapshot) => {
+      const start = history.findIndex((item) => isLater(snapshot, item));
+      const previous =
+        start < 0 ? [] : history.slice(start, start + HISTORY_LIMIT);
+      return WorkoutResponseDto.fromSnapshot(snapshot, previous);
+    });
+  }
+
   private async prepareSets(
     sets: CreateWorkoutSetDto[],
   ): Promise<NormalizedWorkoutSetInput[]> {
@@ -281,6 +330,7 @@ export class WorkoutsService {
     findMany(args: {
       where: {
         userId: string;
+        startedAt?: { gte?: Date; lte?: Date };
         OR?: Array<{
           startedAt: Date | { lt: Date };
           createdAt?: { lt: Date };
@@ -289,9 +339,13 @@ export class WorkoutsService {
       include?: typeof SETS_INCLUDE;
       orderBy?:
         | { startedAt: 'asc' | 'desc' }
-        | Array<{ startedAt: 'desc' } | { createdAt: 'desc' }>;
+        | Array<{ startedAt: 'desc' } | { createdAt: 'desc' } | { id: 'desc' }>;
+      skip?: number;
       take?: number;
     }): Promise<StoredSession[]>;
+    count(args: {
+      where: { userId: string; startedAt?: { gte?: Date; lte?: Date } };
+    }): Promise<number>;
     findFirst(args: {
       where: { id: string; userId: string };
       include?: typeof SETS_INCLUDE;
@@ -324,6 +378,16 @@ export function normalizeLocation(location: string | undefined): string | null {
   }
   const trimmed = location.trim();
   return trimmed.length > 0 ? trimmed : null;
+}
+
+/** true si [a] es posterior a [b] en el orden de «sesión anterior». */
+function isLater(
+  a: WorkoutSessionSnapshot,
+  b: WorkoutSessionSnapshot,
+): boolean {
+  const delta = a.startedAt.getTime() - b.startedAt.getTime();
+  if (delta !== 0) return delta > 0;
+  return a.createdAt.getTime() > b.createdAt.getTime();
 }
 
 function toSnapshot(session: StoredSession): WorkoutSessionSnapshot {

@@ -24,6 +24,12 @@ import { PrismaModule } from '../../src/prisma/prisma.module';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { WorkoutsModule } from '../../src/workouts/workouts.module';
 import type { NormalizedWorkoutSetInput } from '../../src/workouts/workouts.service';
+import {
+  countInMemory,
+  findManyInMemory,
+  type InMemoryFindManyArgs,
+  type InMemoryWhere,
+} from '../support/in-memory-query';
 
 export interface SeededTestUser {
   id: string;
@@ -407,22 +413,12 @@ export function createInMemoryIntegrationStore() {
         workoutSessions.push(record);
         return Promise.resolve(record);
       },
-      findMany: ({
-        where,
-        orderBy,
-      }: {
-        where: { userId: string };
-        orderBy?: { startedAt: 'asc' | 'desc' };
-      }): Promise<StoredWorkoutSessionRecord[]> => {
-        const filtered = workoutSessions.filter(
-          (s) => s.userId === where.userId,
-        );
-        const dir = orderBy?.startedAt === 'asc' ? 1 : -1;
-        const sorted = [...filtered].sort(
-          (a, b) => (a.startedAt.getTime() - b.startedAt.getTime()) * dir,
-        );
-        return Promise.resolve(sorted);
-      },
+      findMany: (
+        args: InMemoryFindManyArgs,
+      ): Promise<StoredWorkoutSessionRecord[]> =>
+        Promise.resolve(findManyInMemory(workoutSessions, args)),
+      count: (args: { where?: InMemoryWhere }): Promise<number> =>
+        Promise.resolve(countInMemory(workoutSessions, args)),
       findFirst: ({
         where,
       }: {
@@ -540,26 +536,10 @@ export function createInMemoryIntegrationStore() {
         meals.push(record);
         return Promise.resolve(record);
       },
-      findMany: ({
-        where,
-      }: {
-        where?: {
-          userId?: string;
-          eatenAt?: { gte?: Date; lte?: Date };
-        };
-      }): Promise<StoredMealRecord[]> => {
-        const filtered = meals.filter((m) => {
-          if (where?.userId && m.userId !== where.userId) return false;
-          if (where?.eatenAt?.gte && m.eatenAt < where.eatenAt.gte) {
-            return false;
-          }
-          if (where?.eatenAt?.lte && m.eatenAt > where.eatenAt.lte) {
-            return false;
-          }
-          return true;
-        });
-        return Promise.resolve(filtered);
-      },
+      findMany: (args: InMemoryFindManyArgs): Promise<StoredMealRecord[]> =>
+        Promise.resolve(findManyInMemory(meals, args)),
+      count: (args: { where?: InMemoryWhere }): Promise<number> =>
+        Promise.resolve(countInMemory(meals, args)),
       findFirst: ({
         where,
       }: {

@@ -22,6 +22,19 @@ const MEAL_ITEM_MACROS = {
   fatG: true,
 } as const;
 
+/**
+ * Lo que la tarjeta de sesión de Inicio necesita para titularse (QA-10): el
+ * nombre de la rutina y el del primer ejercicio, en vez de las notas.
+ */
+const SESSION_TITLE_INCLUDE = {
+  routine: { select: { name: true } },
+  sets: {
+    orderBy: { order: 'asc' },
+    take: 1,
+    select: { exercise: { select: { name: true, nameEs: true } } },
+  },
+} as const;
+
 @Injectable()
 export class DashboardService {
   constructor(private readonly prisma: PrismaService) {}
@@ -48,6 +61,7 @@ export class DashboardService {
       this.prisma.workoutSession.findFirst({
         where: { userId, startedAt: { gte: day.start, lt: day.end } },
         orderBy: { startedAt: 'desc' },
+        include: SESSION_TITLE_INCLUDE,
       }),
       // Última métrica corporal registrada hasta el fin del día consultado.
       this.prisma.bodyMetric.findFirst({
@@ -63,6 +77,7 @@ export class DashboardService {
       (await this.prisma.workoutSession.findFirst({
         where: { userId, startedAt: { lt: day.start } },
         orderBy: { startedAt: 'desc' },
+        include: SESSION_TITLE_INCLUDE,
       }));
 
     // Suma de los MealItem (macros congelados, M-02) de las comidas del día.
@@ -98,15 +113,22 @@ function toSession(
     startedAt: Date;
     endedAt: Date | null;
     notes: string | null;
+    routine: { name: string } | null;
+    sets: { exercise: { name: string; nameEs: string | null } }[];
   },
   isToday: boolean,
 ): DaySessionDto {
+  const firstExercise = session.sets[0]?.exercise;
   return {
     id: session.id,
     startedAt: session.startedAt.toISOString(),
     endedAt: session.endedAt?.toISOString() ?? null,
     notes: session.notes,
     isToday,
+    routineName: session.routine?.name ?? null,
+    firstExerciseName: firstExercise
+      ? (firstExercise.nameEs ?? firstExercise.name)
+      : null,
   };
 }
 

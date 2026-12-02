@@ -284,10 +284,13 @@ class HomeDashboardViewModel extends ChangeNotifier {
 
   static DashboardSessionData _mapSession(DaySession session, DateTime now) {
     final started = session.startedAt.toLocal();
-    final notes = session.notes?.trim();
-    final title = (notes != null && notes.isNotEmpty)
-        ? notes
-        : (session.isToday ? 'Sesión de hoy' : 'Última sesión');
+    // QA-10: las notas son texto libre (hasta 1000 caracteres) y no sirven
+    // de título; van como subtítulo recortado en la tarjeta.
+    final title =
+        _nonEmpty(session.routineName) ??
+        _nonEmpty(session.firstExerciseName) ??
+        'Sesión de entrenamiento';
+    final notes = _nonEmpty(session.notes);
 
     final relativeDate = _relativeDateTime(started, now);
 
@@ -302,10 +305,16 @@ class HomeDashboardViewModel extends ChangeNotifier {
 
     return DashboardSessionData(
       title: title,
+      notes: notes,
       relativeDate: relativeDate,
       summary: summary,
       ctaLabel: 'Abrir entrenamiento',
     );
+  }
+
+  static String? _nonEmpty(String? value) {
+    final trimmed = value?.trim();
+    return (trimmed == null || trimmed.isEmpty) ? null : trimmed;
   }
 
   DashboardMetricData _mapMetric(LatestBodyMetric metric, DateTime now) {

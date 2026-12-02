@@ -278,6 +278,63 @@ describe('ProgressModule · /api/v1/progress (Task W12-03)', () => {
         .set('Authorization', `Bearer ${anaToken}`)
         .expect(400);
     });
+
+    it('con más métricas que el límite (1000) devuelve las más recientes: latest es la última y points sigue ascendente (AUD-05)', async () => {
+      const limit = 1000;
+      const total = limit + 5;
+      const hourMs = 60 * 60 * 1000;
+      const newestMs = Date.parse(daysAgoIso(1, '12:00:00.000Z'));
+      // i = 0 es la más reciente; i = total - 1 la más antigua.
+      const ids = Array.from(
+        { length: total },
+        (_, i) => `metric-${String(i).padStart(4, '0')}`,
+      );
+      // Se insertan de la más antigua a la más reciente para no depender del
+      // orden de inserción respecto al de la consulta.
+      for (let i = total - 1; i >= 0; i--) {
+        store.metrics.push({
+          id: ids[i],
+          userId: 'user-ana',
+          measuredAt: new Date(newestMs - i * hourMs),
+          weightKg: 70 + i / 100,
+          bodyFatPercent: null,
+          waistCm: null,
+        });
+      }
+      // Empate en measuredAt con la más reciente: el desempate por id debe ser
+      // estable (id ascendente dentro del mismo instante en la serie).
+      store.metrics.push({
+        id: 'metric-zzzz',
+        userId: 'user-ana',
+        measuredAt: new Date(newestMs),
+        weightKg: 69,
+        bodyFatPercent: null,
+        waistCm: null,
+      });
+
+      const res = await request(server())
+        .get('/api/v1/progress/series')
+        .set('Authorization', `Bearer ${anaToken}`)
+        .expect(200);
+
+      const pointIds = res.body.points.map((p: { id: string }) => p.id);
+      expect(res.body.count).toBe(limit);
+      expect(pointIds).toHaveLength(limit);
+      // latest = la medición más reciente (último en el desempate por id).
+      expect(res.body.latest.id).toBe('metric-zzzz');
+      expect(pointIds[pointIds.length - 1]).toBe('metric-zzzz');
+      expect(pointIds[pointIds.length - 2]).toBe('metric-0000');
+      // Se descartan las más antiguas, no las más recientes.
+      expect(pointIds).not.toContain(ids[total - 1]);
+      expect(pointIds[0]).toBe(ids[limit - 2]);
+      // Orden cronológico ascendente (no decreciente) en toda la serie.
+      const times = res.body.points.map((p: { measuredAt: string }) =>
+        Date.parse(p.measuredAt),
+      );
+      for (let i = 1; i < times.length; i++) {
+        expect(times[i]).toBeGreaterThanOrEqual(times[i - 1]);
+      }
+    });
   });
 
   describe('4. Validaciones biométricas (peso positivo, opcionales >= 0, fecha no futura)', () => {

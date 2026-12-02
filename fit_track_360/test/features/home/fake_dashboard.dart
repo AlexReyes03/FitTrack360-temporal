@@ -138,13 +138,20 @@ DashboardToday sampleDashboard({
   );
 }
 
-DaySession sampleSession({bool isToday = true}) {
+DaySession sampleSession({
+  bool isToday = true,
+  String? notes = 'Buen ritmo, subir peso la próxima',
+  String? routineName = 'Tren superior',
+  String? firstExerciseName = 'Press de banca',
+}) {
   return DaySession(
     id: 's1',
     startedAt: DateTime.parse('2026-11-19T13:30:00.000Z'),
     endedAt: DateTime.parse('2026-11-19T14:15:00.000Z'),
-    notes: 'Tren superior',
+    notes: notes,
     isToday: isToday,
+    routineName: routineName,
+    firstExerciseName: firstExerciseName,
   );
 }
 

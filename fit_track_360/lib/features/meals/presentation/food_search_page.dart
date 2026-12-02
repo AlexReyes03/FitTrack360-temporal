@@ -4,7 +4,10 @@ import 'package:go_router/go_router.dart';
 import '../../../core/widgets/guarded_pop_scope.dart';
 import '../../../design_system/components/glass_dialog.dart';
 import '../../../design_system/components/glass_surface.dart';
+import '../../../design_system/components/page_header.dart';
 import '../../../design_system/components/primary_button.dart';
+import '../../../design_system/components/secondary_button.dart';
+import '../../../design_system/components/text_link.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_spacing.dart';
@@ -180,6 +183,7 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
         canPop: _leaving || !_manualDirty,
         onBlockedPop: _attemptLeave,
         child: AppScaffoldTemplate(
+          header: PageHeader(title: 'Agregar alimento', onBack: _attemptLeave),
           body: SafeArea(
             // En captura manual el botón queda fijo debajo de la lista: los
             // errores por campo no lo empujan fuera de la vista.
@@ -196,49 +200,40 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
     );
   }
 
-  Widget _content(TextStyle secondary) => ListView(
+  Widget _content(TextStyle secondary) => SingleChildScrollView(
     padding: const EdgeInsets.all(AppSpacing.md),
-    children: [
-      Row(
-        children: [
-          IconButton(
-            tooltip: 'Volver',
-            onPressed: _attemptLeave,
-            icon: const Icon(Icons.arrow_back, color: AppColors.textSecondary),
-          ),
-          const Expanded(
-            child: Text('Agregar alimento', style: AppTypography.pageTitle),
-          ),
-        ],
-      ),
-      const SizedBox(height: AppSpacing.sm),
-      Text('Comida de destino', style: AppTypography.body),
-      const SizedBox(height: AppSpacing.xs),
-      Wrap(
-        spacing: AppSpacing.xs,
-        children: [
-          for (final type in MealType.values)
-            ChoiceChip(
-              label: Text(type.label),
-              selected: _viewModel.destination == type,
-              onSelected: (_) => _viewModel.setDestination(type),
-            ),
-        ],
-      ),
-      const SizedBox(height: AppSpacing.md),
-      if (!_manual) ..._searchSection(secondary),
-      if (_manual) ..._manualSection(secondary),
-      const SizedBox(height: AppSpacing.sm),
-      // Con el aviso de error o sin resultados, ese aviso ya ofrece la captura manual.
-      if (_manual || !_viewModel.offersManualCapture)
-        TextButton(
-          onPressed: () => _setManual(!_manual),
-          child: Text(
-            _manual ? 'Volver a la búsqueda' : 'Captura manual',
-            style: const TextStyle(color: AppColors.textSecondary),
-          ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Comida de destino', style: AppTypography.body),
+        const SizedBox(height: AppSpacing.xs),
+        Wrap(
+          spacing: AppSpacing.xs,
+          children: [
+            for (final type in MealType.values)
+              ChoiceChip(
+                label: Text(type.label),
+                selected: _viewModel.destination == type,
+                onSelected: (_) => _viewModel.setDestination(type),
+              ),
+          ],
         ),
-    ],
+        const SizedBox(height: AppSpacing.md),
+        if (!_manual) ..._searchSection(secondary),
+        if (_manual) ..._manualSection(secondary),
+        const SizedBox(height: AppSpacing.sm),
+        // Con el aviso de error o sin resultados, ese aviso ya ofrece la captura manual.
+        if (_manual || !_viewModel.offersManualCapture)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextLink(
+              label: _manual ? 'Volver a la búsqueda' : 'Captura manual',
+              subtle: true,
+              onPressed: () => _setManual(!_manual),
+            ),
+          ),
+      ],
+    ),
   );
 
   List<Widget> _searchSection(TextStyle secondary) {
@@ -298,7 +293,7 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
       child: GestureDetector(
         onTap: () => _viewModel.select(food),
         child: GlassSurface(
-          padding: const EdgeInsets.all(AppSpacing.sm),
+          padding: const EdgeInsets.all(AppSpacing.cardPadding),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -322,16 +317,15 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(message, style: AppTypography.body),
-      TextButton(
+      const SizedBox(height: AppSpacing.xs),
+      SecondaryButton(
         key: const Key('open-manual'),
+        label: 'Captura manual',
+        size: SecondaryButtonSize.compact,
         onPressed: () {
           _name.text = _query.text.trim();
           _setManual(true);
         },
-        child: const Text(
-          'Captura manual',
-          style: TextStyle(color: AppColors.accentWhite),
-        ),
       ),
     ],
   );

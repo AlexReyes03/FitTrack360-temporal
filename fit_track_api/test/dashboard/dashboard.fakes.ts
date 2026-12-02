@@ -34,6 +34,10 @@ export interface FakeSession {
   startedAt: Date;
   endedAt: Date | null;
   notes: string | null;
+  /** Nombre de la rutina enlazada, si la hay. */
+  routineName?: string | null;
+  /** Ejercicios de las series en orden (`order` ascendente). */
+  exercises?: { name: string; nameEs: string | null }[];
 }
 
 export interface FakeSettings {
@@ -129,9 +133,11 @@ export function createDashboardStore(seed: {
       findFirst: ({
         where,
         orderBy,
+        include,
       }: {
         where: { userId?: string; startedAt?: DateRange };
         orderBy?: { startedAt: 'asc' | 'desc' };
+        include?: { routine?: unknown; sets?: { take?: number } };
       }) => {
         const found = sessions
           .filter(
@@ -144,7 +150,23 @@ export function createDashboardStore(seed: {
               ? b.startedAt.getTime() - a.startedAt.getTime()
               : a.startedAt.getTime() - b.startedAt.getTime(),
           );
-        return Promise.resolve(found[0] ?? null);
+        const first = found[0];
+        if (!first) return Promise.resolve(null);
+        const { routineName, exercises, ...row } = first;
+        // Como Prisma: la relación solo llega si se pide con include.
+        return Promise.resolve({
+          ...row,
+          ...(include?.routine
+            ? { routine: routineName ? { name: routineName } : null }
+            : {}),
+          ...(include?.sets
+            ? {
+                sets: (exercises ?? [])
+                  .slice(0, include.sets.take ?? undefined)
+                  .map((exercise) => ({ exercise })),
+              }
+            : {}),
+        });
       },
     },
     userSettings: {

@@ -237,6 +237,61 @@ void main() {
     expect(find.text('Entrenamiento pendiente hoy'), findsOneWidget);
   });
 
+  testWidgets(
+    'H-11: tarjetas, «Marcar todas como leídas» y «Eliminar todas» son botones',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      final viewModel = await _pumpPage(tester);
+
+      for (final label in ['Marcar todas como leídas', 'Eliminar todas']) {
+        expect(
+          tester.getSemantics(find.text(label)),
+          isSemantics(
+            label: label,
+            isButton: true,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+          ),
+          reason: label,
+        );
+      }
+
+      final card = tester.getSemantics(find.text('Nuevo inicio de sesión'));
+      expect(card, isSemantics(isButton: true, hasTapAction: true));
+      expect(card.label, contains('Nuevo inicio de sesión'));
+      expect(card.label, contains('Sin leer'));
+      // El icono de leída/no leída sigue siendo un botón propio.
+      expect(
+        tester.getSemantics(find.byTooltip('Marcar como leída').first),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+
+      // La acción de semántica abre la tarjeta igual que el toque.
+      tester.semantics.tap(
+        find.semantics.byPredicate(
+          (node) =>
+              node.label.contains('Nuevo inicio de sesión') &&
+              node.flagsCollection.isButton,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        viewModel.notifications.firstWhere((n) => n.id == 'n-login').isRead,
+        isTrue,
+      );
+
+      await viewModel.markAllAsRead();
+      await tester.pumpAndSettle();
+      // Sin pendientes queda deshabilitado, pero sigue siendo botón.
+      expect(
+        tester.getSemantics(find.text('Marcar todas como leídas')),
+        isSemantics(isButton: true, hasEnabledState: true, isEnabled: false),
+      );
+      semantics.dispose();
+    },
+  );
+
   testWidgets('muestra confirmación al marcar todas como leídas', (
     tester,
   ) async {

@@ -35,6 +35,7 @@ class PendingRegistration {
     required this.username,
     required this.displayName,
     required this.privacyNoticeVersion,
+    this.createdByRegistration = true,
   });
 
   final String uid;
@@ -42,11 +43,16 @@ class PendingRegistration {
   final String displayName;
   final String privacyNoticeVersion;
 
+  /// `true` si la cuenta de Firebase se creó en este registro. `false` si ya
+  /// existía sin verificar (QA-11): «Usar otra cuenta» no la borra.
+  final bool createdByRegistration;
+
   Map<String, String> toJson() => {
     'uid': uid,
     'username': username,
     'displayName': displayName,
     'privacyNoticeVersion': privacyNoticeVersion,
+    'createdByRegistration': '$createdByRegistration',
   };
 
   /// `null` si el JSON está incompleto.
@@ -66,6 +72,8 @@ class PendingRegistration {
       username: username,
       displayName: displayName,
       privacyNoticeVersion: version,
+      // Registros guardados antes de QA-11 siempre crearon la cuenta.
+      createdByRegistration: json['createdByRegistration'] != 'false',
     );
   }
 }
@@ -78,6 +86,17 @@ abstract interface class PendingRegistrationStore {
   Future<void> save(PendingRegistration registration);
 
   Future<void> clear();
+}
+
+/// Hora del último envío del correo de verificación por correo electrónico
+/// (QA-11). La espera de «Reenviar correo» se respeta aunque la app se
+/// cierre y se vuelva a abrir.
+abstract interface class VerificationEmailSendLog {
+  /// Último envío a [email], o `null` si no hay registro (o es de otro
+  /// correo).
+  Future<DateTime?> lastSentAt(String email);
+
+  Future<void> recordSent(String email, DateTime at);
 }
 
 /// Acciones de «Verifica tu correo» sobre la sesión actual.

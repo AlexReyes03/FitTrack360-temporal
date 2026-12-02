@@ -1,3 +1,5 @@
+import 'package:fit_track_360/features/progress/domain/body_weight_validation.dart';
+
 import 'dart:io';
 
 import 'package:fit_track_360/features/progress/presentation/progress_page.dart';
@@ -288,7 +290,7 @@ void main() {
 
       expect(submitted, isNull);
       expect(find.text('Ingresa un valor entre 0 y 100.'), findsOneWidget);
-      expect(find.text('Ingresa un valor mayor a 0.'), findsOneWidget);
+      expect(find.text(kWaistInvalidError), findsOneWidget);
     });
 
     testWidgets('limpia el formulario solo cuando la métrica queda guardada', (

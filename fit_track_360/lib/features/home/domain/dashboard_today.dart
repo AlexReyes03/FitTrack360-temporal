@@ -115,6 +115,8 @@ class DaySession {
     required this.endedAt,
     required this.notes,
     required this.isToday,
+    this.routineName,
+    this.firstExerciseName,
   });
 
   final String id;
@@ -122,6 +124,12 @@ class DaySession {
   final DateTime? endedAt;
   final String? notes;
   final bool isToday;
+
+  /// Nombre de la rutina de la sesión; null si fue libre (QA-10).
+  final String? routineName;
+
+  /// Nombre del primer ejercicio registrado; null si no hay series (QA-10).
+  final String? firstExerciseName;
 
   factory DaySession.fromJson(Map<String, dynamic> json) {
     return DaySession(
@@ -132,6 +140,8 @@ class DaySession {
           : DateTime.parse(json['endedAt'] as String),
       notes: json['notes'] as String?,
       isToday: json['isToday'] == true,
+      routineName: json['routineName'] as String?,
+      firstExerciseName: json['firstExerciseName'] as String?,
     );
   }
 }

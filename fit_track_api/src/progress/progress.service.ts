@@ -88,14 +88,20 @@ export class ProgressService {
   ): Promise<ProgressSeriesResponseDto> {
     const range = this.resolveDateRange(query);
 
-    const metrics = await this.prisma.bodyMetric.findMany({
+    // Se piden las MAX_PROGRESS_RECORDS métricas más RECIENTES (desc) y luego
+    // se invierten para entregar la serie en orden cronológico ascendente.
+    // Con `asc + take` se devolverían las más antiguas y `latest` no sería la
+    // última medición cuando el rango supera el límite (AUD-05). `id` desempata
+    // de forma estable métricas con el mismo `measuredAt`.
+    const recentFirst = await this.prisma.bodyMetric.findMany({
       where: {
         userId,
         measuredAt: this.buildMeasuredAtFilter(range),
       },
-      orderBy: { measuredAt: 'asc' },
+      orderBy: [{ measuredAt: 'desc' }, { id: 'desc' }],
       take: MAX_PROGRESS_RECORDS,
     });
+    const metrics = recentFirst.reverse();
 
     const points = metrics.map((metric) =>
       ProgressSeriesPointDto.fromEntity(metric),

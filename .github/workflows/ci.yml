@@ -25,10 +25,6 @@ jobs:
       PORT: '3000'
       FIREBASE_AUTH_MODE: mock
       FIREBASE_MESSAGING_MODE: mock
-      SMTP_HOST: localhost
-      SMTP_PORT: '1025'
-      SMTP_SECURE: 'false'
-      SMTP_FROM: no-reply@fittrack360.local
       UPLOAD_DIR: ./uploads
       USDA_FDC_API_KEY: ''
     steps:

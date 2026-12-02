@@ -163,6 +163,14 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
     _vm.selectPendingPhoto(File(picked.path), label: _photoLabel(source));
   }
 
+  /// Pull-to-refresh (QA-11): si falla, los datos visibles se quedan y se
+  /// avisa con un snackbar.
+  Future<void> _refresh() async {
+    final ok = await _vm.refreshMetrics();
+    if (ok || !mounted || _vm.sessionExpired) return;
+    _showSnack('No pudimos actualizar tu progreso. Revisa tu conexión.');
+  }
+
   /// Texto amigable para la foto elegida: el nombre que genera el selector
   /// (`image_picker_…`) no le dice nada al usuario.
   static String _photoLabel(ImageSource source) => source == ImageSource.camera
@@ -214,6 +222,7 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
           onRetryChart: _vm.reloadMetrics,
           onRetryHistory: _vm.reloadMetrics,
           onRetryComparison: _vm.refreshComparison,
+          onRefresh: _refresh,
           photoLoader: _photoLoader,
         );
       },

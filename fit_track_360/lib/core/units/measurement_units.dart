@@ -98,8 +98,14 @@ class MeasurementUnits {
   /// Paso de los botones −/+ del peso: 2.5 kg o 5 lb (discos habituales).
   double get weightStep => weight == WeightUnit.lb ? 5 : 2.5;
 
-  /// Máximo entero capturable en la unidad elegida sin rebasar [maxKg].
-  int maxWeightInput(double maxKg) => weightFromKg(maxKg).floor();
+  /// Máximo capturable en la unidad elegida sin rebasar [maxKg]: 1 decimal
+  /// redondeado hacia abajo (1000 kg → `1000` kg o `2204.6` lb), para que el
+  /// valor que anuncia el mensaje de error siempre se acepte.
+  double maxWeightInput(double maxKg) =>
+      (weightFromKg(maxKg) * 10).floor() / 10;
+
+  /// [maxWeightInput] como texto, sin «.0» en enteros (`1000`, `2204.6`).
+  String maxWeightInputText(double maxKg) => inputNumber(maxWeightInput(maxKg));
 
   // --- Presentación -------------------------------------------------------
 

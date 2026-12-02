@@ -64,7 +64,7 @@ class SessionEditorViewModel extends ChangeNotifier {
   /// Etiqueta del campo de peso (`Peso (kg)` o `Peso (lb)`).
   String get weightLabel => 'Peso (${units.weightSymbol})';
 
-  int get _maxWeightInput => units.maxWeightInput(maxWeightKg);
+  double get _maxWeightInput => units.maxWeightInput(maxWeightKg);
 
   final List<EditableExerciseBlock> _blocks = [];
   int _nextId = 0;
@@ -268,7 +268,7 @@ class SessionEditorViewModel extends ChangeNotifier {
     if (raw.trim().isEmpty) return null; // Vacío = peso corporal (0 kg).
     final value = _parseWeight(raw);
     if (value == null || value < 0 || units.weightToKg(value) > maxWeightKg) {
-      return 'De 0 a $_maxWeightInput ${units.weightSymbol}';
+      return 'De 0 a ${units.maxWeightInputText(maxWeightKg)} ${units.weightSymbol}';
     }
     return null;
   }

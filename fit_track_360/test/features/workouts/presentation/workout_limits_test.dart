@@ -98,6 +98,12 @@ void main() {
   });
 
   group('peso en lb convertido a kg', () {
+    // El kg exacto depende de si la conversión redondea a 2 decimales
+    // (2204.62 lb → 1000 kg) o no (→ 999.9988 kg, desde UX-14): las pruebas
+    // comprueban la cota (≤ 1000) y la cercanía, nunca la igualdad exacta.
+    final atMostMax = lessThanOrEqualTo(WorkoutLimits.maxWeightKg);
+    final nearMax = closeTo(WorkoutLimits.maxWeightKg, 0.01);
+
     test('todo peso aceptado en lb se envía dentro de 1000 kg', () {
       final vm = SessionEditorViewModel(initial: _draft, units: _pounds);
       addTearDown(vm.dispose);
@@ -105,18 +111,51 @@ void main() {
         final text = (cents / 100).toStringAsFixed(2);
         vm.setWeight(0, 0, text);
         if (vm.weightError(0, 0) == null) {
-          expect(
-            vm.sets.single.weightKg,
-            lessThanOrEqualTo(WorkoutLimits.maxWeightKg),
-            reason: '$text lb',
-          );
+          expect(vm.sets.single.weightKg, atMostMax, reason: '$text lb');
         }
       }
       vm.setWeight(0, 0, '2204.62');
       expect(vm.weightError(0, 0), isNull);
-      expect(vm.sets.single.weightKg, 1000);
+      expect(vm.sets.single.weightKg, allOf(atMostMax, nearMax));
       vm.setWeight(0, 0, '2204.64');
-      expect(vm.weightError(0, 0), 'De 0 a 2204 lb');
+      expect(vm.weightError(0, 0), 'De 0 a 2204.6 lb');
+    });
+
+    test('el máximo que anuncia el mensaje en lb se acepta (H-09)', () {
+      final vm = SessionEditorViewModel(initial: _draft, units: _pounds);
+      addTearDown(vm.dispose);
+      // Todo valor hasta el anunciado (2204.6), en pasos de 0.01 lb.
+      for (var cents = 220000; cents <= 220460; cents++) {
+        final text = (cents / 100).toStringAsFixed(2);
+        vm.setWeight(0, 0, text);
+        expect(vm.weightError(0, 0), isNull, reason: '$text lb');
+        expect(vm.sets.single.weightKg, atMostMax, reason: '$text lb');
+      }
+      vm.setWeight(0, 0, '2204.6');
+      expect(vm.weightError(0, 0), isNull);
+      vm.setWeight(0, 0, '2205');
+      expect(vm.weightError(0, 0), 'De 0 a 2204.6 lb');
+
+      final tracker = _tracker(
+        FakeWorkoutsRepository(sessions: const []),
+        units: _pounds,
+      );
+      tracker.setWeightText(0, '2204.6');
+      expect(tracker.setItems.single.hasWeightError, isFalse);
+      tracker.setWeightText(0, '2205');
+      expect(tracker.setItems.single.errorText, 'Peso: de 0 a 2204.6 lb');
+    });
+
+    test('en kg el máximo anunciado es 1000 sin decimales', () {
+      final vm = SessionEditorViewModel(
+        initial: _draft,
+        units: MeasurementUnits.metric,
+      );
+      addTearDown(vm.dispose);
+      vm.setWeight(0, 0, '1000');
+      expect(vm.weightError(0, 0), isNull);
+      vm.setWeight(0, 0, '1000.01');
+      expect(vm.weightError(0, 0), 'De 0 a 1000 kg');
     });
 
     test(
@@ -127,7 +166,7 @@ void main() {
         // Fuera de rango no se puede completar la serie.
         vm.setWeightText(0, '2204.64');
         vm.toggleSetCompleted(0);
-        expect(vm.setItems.single.errorText, 'Peso: de 0 a 2204 lb');
+        expect(vm.setItems.single.errorText, 'Peso: de 0 a 2204.6 lb');
         vm.setWeightText(0, '2204.62');
         vm.toggleSetCompleted(0);
         // Una serie ya completada que se edita fuera de rango no se envía.
@@ -135,12 +174,12 @@ void main() {
 
         expect(await vm.finishSession(), isNull);
         expect(repo.createdPayloads, isEmpty);
-        expect(vm.setItems.single.errorText, 'Peso: de 0 a 2204 lb');
+        expect(vm.setItems.single.errorText, 'Peso: de 0 a 2204.6 lb');
 
         vm.setWeightText(0, '2204.62');
         expect(await vm.finishSession(), isNotNull);
         final sent = (repo.createdPayloads.single['sets'] as List).single;
-        expect(sent['weight'], 1000);
+        expect(sent['weight'], allOf(atMostMax, nearMax));
       },
     );
   });

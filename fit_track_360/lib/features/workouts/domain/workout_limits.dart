@@ -4,8 +4,8 @@
 /// La app valida con estos máximos antes de enviar para mostrar el error en
 /// el campo, en lugar del error genérico del servidor.
 abstract final class WorkoutLimits {
-  /// Peso por serie en kg. En lb se compara ya convertido y redondeado a
-  /// 2 decimales, que es exactamente el valor que se envía.
+  /// Peso por serie en kg. En lb se compara ya convertido a kg, que es
+  /// exactamente el valor que se envía.
   static const double maxWeightKg = 1000;
   static const int maxReps = 1000;
 

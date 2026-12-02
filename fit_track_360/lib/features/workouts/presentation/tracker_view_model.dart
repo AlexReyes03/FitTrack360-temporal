@@ -55,7 +55,7 @@ class TrackerEditableSet {
   );
 
   String? _errorText(MeasurementUnits units) {
-    final max = units.maxWeightInput(TrackerViewModel.maxWeightKg);
+    final max = units.maxWeightInputText(TrackerViewModel.maxWeightKg);
     final messages = [
       if (hasWeightError) 'Peso: de 0 a $max ${units.weightSymbol}',
       if (hasRepsError)

@@ -1,4 +1,6 @@
+import '../domain/workout_summary.dart';
 import '../domain/workouts_repository.dart';
+import 'workout_page.dart';
 import 'workout_session.dart';
 import 'workouts_api.dart';
 
@@ -13,6 +15,21 @@ class ApiWorkoutsRepository implements WorkoutsRepository {
 
   @override
   Future<List<WorkoutSession>> list() => _api.list();
+
+  @override
+  Future<WorkoutPage> fetchPage({required int page, required int pageSize}) =>
+      _api.fetchPage(page: page, pageSize: pageSize);
+
+  /// `to` es inclusivo: se resta 1 ms para excluir a [current]. El filtro del
+  /// dominio también cubre un API anterior a AUD-07 que ignore `to`.
+  @override
+  Future<WorkoutSession?> findPrevious(WorkoutSession current) async {
+    final page = await _api.fetchPage(
+      pageSize: 1,
+      to: current.startedAt.subtract(const Duration(milliseconds: 1)),
+    );
+    return findPreviousSession(page.items, current);
+  }
 
   @override
   Future<WorkoutSession> createWithPayload(Map<String, dynamic> payload) =>

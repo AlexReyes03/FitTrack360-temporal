@@ -4,6 +4,7 @@ import '../../../core/network/api_client.dart';
 import '../../auth/data/auth_api.dart';
 import '../domain/workout_not_found_exception.dart';
 import '../domain/workout_session_draft.dart';
+import 'workout_page.dart';
 import 'workout_session.dart';
 
 class WorkoutsApi {
@@ -11,19 +12,47 @@ class WorkoutsApi {
 
   WorkoutsApi(this._client);
 
-  Future<List<WorkoutSession>> list() async {
-    final response = await _client.get('/api/v1/workouts');
+  /// Tamaño de página por defecto del historial (igual que `exercises`).
+  static const int defaultPageSize = 20;
+
+  /// Máximo que acepta el API; más responde 400.
+  static const int maxPageSize = 100;
+
+  static const String collectionPath = '/api/v1/workouts';
+
+  /// Una página del historial, de la más reciente a la más antigua. [to]
+  /// limita a las sesiones que empezaron en o antes de ese instante.
+  Future<WorkoutPage> fetchPage({
+    int page = 1,
+    int pageSize = defaultPageSize,
+    DateTime? to,
+  }) async {
+    final query = Uri(
+      queryParameters: {
+        'page': '$page',
+        'pageSize': '$pageSize',
+        if (to != null) 'to': to.toUtc().toIso8601String(),
+      },
+    ).query;
+    final response = await _client.get('$collectionPath?$query');
     if (response.statusCode != 200) {
       throw AuthApiException(apiErrorMessage(response));
     }
-    final body = jsonDecode(utf8.decode(response.bodyBytes));
-    if (body is! List) {
+    try {
+      return WorkoutPage.fromJson(
+        jsonDecode(utf8.decode(response.bodyBytes)),
+        page: page,
+        pageSize: pageSize,
+      );
+    } on FormatException {
       throw const AuthApiException(apiNetworkErrorMessage);
     }
-    return body
-        .map((item) => WorkoutSession.fromJson(item as Map<String, dynamic>))
-        .toList();
   }
+
+  /// Las sesiones más recientes, acotadas a una página de [maxPageSize]
+  /// (AUD-07): ya no se descarga el historial completo.
+  Future<List<WorkoutSession>> list() async =>
+      (await fetchPage(pageSize: maxPageSize)).items;
 
   Future<WorkoutSession> getById(String id) async {
     final response = await _client.get(

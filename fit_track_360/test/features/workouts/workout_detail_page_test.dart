@@ -5,6 +5,7 @@ import 'package:fit_track_360/design_system/components/glass_dialog.dart';
 import 'package:fit_track_360/design_system/components/primary_button.dart';
 import 'package:fit_track_360/design_system/tokens/app_colors.dart';
 import 'package:fit_track_360/features/auth/data/auth_api.dart';
+import 'package:fit_track_360/features/workouts/data/workout_page.dart';
 import 'package:fit_track_360/features/workouts/data/workout_session.dart';
 import 'package:fit_track_360/features/workouts/data/workouts_api.dart';
 import 'package:fit_track_360/features/workouts/data/workouts_repository_impl.dart';
@@ -583,6 +584,14 @@ class _RecordingWorkoutsApi implements WorkoutsApi {
 
   @override
   Future<List<WorkoutSession>> list() async => const [];
+
+  @override
+  Future<WorkoutPage> fetchPage({
+    int page = 1,
+    int pageSize = WorkoutsApi.defaultPageSize,
+    DateTime? to,
+  }) async =>
+      WorkoutPage(items: const [], total: 0, page: page, pageSize: pageSize);
 
   @override
   Future<WorkoutSession> getById(String id) => throw UnimplementedError();

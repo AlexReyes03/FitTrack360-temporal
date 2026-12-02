@@ -26,9 +26,13 @@ class FakeMealsRepository implements MealsRepository {
   Completer<void>? updateGate;
   Completer<void>? deleteGate;
 
+  /// Días pedidos a [listForDay], en orden.
+  final List<LocalDay> listRequests = [];
+
   @override
-  Future<List<MealEntry>> list() async {
+  Future<List<MealEntry>> listForDay(LocalDay day) async {
     listCalls++;
+    listRequests.add(day);
     if (listGate != null) await listGate!.future;
     if (listError != null) throw listError!;
     return List.of(stored);

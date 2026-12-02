@@ -87,6 +87,8 @@ void main() {
                 'endedAt': '2026-11-21T15:05:00.000Z',
                 'notes': 'Pierna',
                 'isToday': true,
+                'routineName': 'Pierna A',
+                'firstExerciseName': 'Sentadilla',
               },
               'latestMetric': {
                 'id': 'bm-1',
@@ -114,6 +116,8 @@ void main() {
       expect(session.endedAt, DateTime.utc(2026, 11, 21, 15, 5));
       expect(session.notes, 'Pierna');
       expect(session.isToday, isTrue);
+      expect(session.routineName, 'Pierna A');
+      expect(session.firstExerciseName, 'Sentadilla');
       final metric = today.latestMetric!;
       expect(metric.id, 'bm-1');
       expect(metric.measuredAt, DateTime.utc(2026, 11, 20, 13));
@@ -124,26 +128,23 @@ void main() {
     },
   );
 
-  test(
-    'una respuesta distinta de 200 lanza AuthApiException con el mensaje',
-    () async {
-      final repo = DashboardApiRepository(
-        get: (_) async => http.Response.bytes(
-          utf8.encode(jsonEncode({'message': 'utcOffsetMinutes inválido'})),
-          400,
-        ),
-      );
+  test('una respuesta distinta de 200 lanza AuthApiException con mensaje en español', () async {
+    final repo = DashboardApiRepository(
+      get: (_) async => http.Response.bytes(
+        utf8.encode(jsonEncode({'message': 'utcOffsetMinutes inválido'})),
+        400,
+      ),
+    );
 
-      await expectLater(
-        repo.today(date: '2026-11-21', utcOffsetMinutes: 9999),
-        throwsA(
-          isA<AuthApiException>().having(
-            (e) => e.message,
-            'message',
-            'utcOffsetMinutes inválido',
-          ),
+    await expectLater(
+      repo.today(date: '2026-11-21', utcOffsetMinutes: 9999),
+      throwsA(
+        isA<AuthApiException>().having(
+          (e) => e.message,
+          'message',
+          apiValidationMessage,
         ),
-      );
-    },
-  );
+      ),
+    );
+  });
 }

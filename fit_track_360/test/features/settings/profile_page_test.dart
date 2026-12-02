@@ -1,19 +1,28 @@
 import 'dart:async';
 
+import 'package:fit_track_360/core/network/api_client.dart';
 import 'package:fit_track_360/core/notifications/reminder_service.dart';
+import 'package:fit_track_360/core/widgets/remote_state_views.dart';
+import 'package:fit_track_360/design_system/components/glass_dialog.dart';
+import 'package:fit_track_360/design_system/components/glass_surface.dart';
 import 'package:fit_track_360/core/session_storage.dart';
 import 'package:fit_track_360/design_system/components/primary_button.dart';
 import 'package:fit_track_360/design_system/tokens/app_colors.dart';
 import 'package:fit_track_360/design_system/widgets/ds_text_field.dart';
 import 'package:fit_track_360/features/auth/data/logout_service.dart';
+import 'package:fit_track_360/features/home/presentation/widgets/glass_bottom_nav_bar.dart';
+import 'package:fit_track_360/features/home/presentation/widgets/home_navigation_shell.dart';
 import 'package:fit_track_360/features/notifications/domain/app_notification.dart';
 import 'package:fit_track_360/features/notifications/presentation/notifications_scope.dart';
 import 'package:fit_track_360/features/notifications/presentation/notifications_view_model.dart';
 import 'package:fit_track_360/features/notifications/presentation/push_device_scope.dart';
+import 'package:fit_track_360/features/settings/domain/profile_repository.dart';
 import 'package:fit_track_360/features/settings/domain/user_profile.dart';
+import 'package:fit_track_360/features/settings/presentation/privacy_notice_page.dart';
 import 'package:fit_track_360/features/settings/presentation/profile_page.dart';
 import 'package:fit_track_360/features/settings/presentation/profile_view_model.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
@@ -25,11 +34,13 @@ class _Deps {
     FakeReminderService? reminders,
     FakeBiometricService? biometrics,
     FakeExportSharer? sharer,
+    FakePrivacyRepository? privacy,
     FakePushDeviceLifecycle? push,
     bool online = true,
     this.revokeFails = false,
   }) : repository = repository ?? FakeProfileRepository(),
        sharer = sharer ?? FakeExportSharer(),
+       privacy = privacy ?? FakePrivacyRepository(),
        reminders = reminders ?? FakeReminderService(),
        biometrics = biometrics ?? FakeBiometricService(),
        push = push ?? FakePushDeviceLifecycle(),
@@ -39,9 +50,11 @@ class _Deps {
   final FakeReminderService reminders;
   final FakeBiometricService biometrics;
   final FakeExportSharer sharer;
+  final FakePrivacyRepository privacy;
   final FakePushDeviceLifecycle push;
   final FakeConnectivityService connectivity;
   final storage = FakeSessionStorage();
+  final revokedTokens = <String>[];
   final bool revokeFails;
 }
 
@@ -59,12 +72,14 @@ Future<void> _pump(WidgetTester tester, _Deps deps) async {
           reminderService: deps.reminders,
           biometricService: deps.biometrics,
           exportSharer: deps.sharer,
+          privacyRepository: deps.privacy,
           connectivityService: deps.connectivity,
           pushDeviceService: deps.push,
           logoutService: LogoutService(
             storage: deps.storage,
             pushDeviceService: deps.push,
             revoke: ({required idToken}) async {
+              deps.revokedTokens.add(idToken);
               if (deps.revokeFails) throw Exception('sin red');
             },
           ),
@@ -151,6 +166,27 @@ void main() {
       expect(find.byKey(const Key('profile-name')), findsOneWidget);
     });
 
+    testWidgets('QA-11: sin red también deja cerrar sesión con confirmación', (
+      tester,
+    ) async {
+      final deps = _Deps(online: false);
+      deps.repository.fetchError = Exception('sin red');
+      await _pump(tester, deps);
+      expect(find.text('No pudimos cargar tu perfil.'), findsOneWidget);
+      expect(find.text('Reintentar'), findsWidgets);
+
+      final logout = find.byKey(const Key('profile-error-logout-button'));
+      expect(logout, findsOneWidget);
+      await tester.tap(logout);
+      await tester.pumpAndSettle();
+      expect(find.text('¿Cerrar sesión?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('logout-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(deps.storage.accessToken, isNull);
+      expect(find.text('login'), findsOneWidget);
+    });
+
     testWidgets('vacío cuando el API no devuelve perfil', (tester) async {
       final deps = _Deps(repository: FakeProfileRepository()..profile = null);
       await _pump(tester, deps);
@@ -203,6 +239,22 @@ void main() {
       await _pump(tester, _Deps(repository: deps.repository));
       expect(find.text('Bea'), findsWidgets);
       expect(find.text('1800 kcal'), findsOneWidget);
+    });
+
+    testWidgets('«Cambios guardados.» desaparece al volver a editar un campo', (
+      tester,
+    ) async {
+      await _pump(tester, _Deps());
+      await tester.enterText(_field('Nombre'), 'Bea');
+      await tester.tap(find.text('Guardar cambios'));
+      await tester.pumpAndSettle();
+      expect(find.text(formSavedMessage), findsOneWidget);
+
+      await tester.enterText(_field('Proteína (g)'), '140');
+      await tester.pump();
+
+      expect(find.text(formSavedMessage), findsNothing);
+      expect(find.byKey(const Key('profile-form-feedback')), findsNothing);
     });
 
     for (final (label, value, message) in [
@@ -365,12 +417,262 @@ void main() {
       expect(find.text(exportShareFailedMessage), findsOneWidget);
     });
 
-    testWidgets('aviso de privacidad abre el texto del aviso', (tester) async {
-      await _pump(tester, _Deps());
+    testWidgets('exportación con sesión expirada pide iniciar sesión', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      deps.repository.exportError = const SessionExpiredException();
+      await _pump(tester, deps);
+      await tester.tap(find.text('Exportar mis datos'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sesión expirada'), findsOneWidget);
+      expect(find.text(exportUnavailableMessage), findsNothing);
+      expect(deps.sharer.shared, isEmpty);
+
+      await tester.tap(find.text('Iniciar sesión'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('login'), findsOneWidget);
+    });
+
+    testWidgets('aviso de privacidad abre la versión vigente del API', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      await _pump(tester, deps);
       await tester.tap(find.text('Aviso de privacidad'));
       await tester.pumpAndSettle();
-      expect(find.text('Datos de la cuenta'), findsOneWidget);
+      expect(find.text('Versión 2 · 16 de noviembre de 2026'), findsOneWidget);
+      expect(find.text('Cuenta'), findsOneWidget);
       expect(find.textContaining('[NOMBRE'), findsNothing);
+      expect(deps.privacy.noticeCalls, 1);
+    });
+
+    testWidgets('eliminar cuenta: cancelar no llama al API', (tester) async {
+      final deps = _Deps();
+      await _pump(tester, deps);
+      await tester.tap(find.text('Eliminar mi cuenta'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Esta acción no se puede deshacer'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+
+      expect(deps.repository.deleteCalls, 0);
+      expect(deps.storage.accessToken, 'access');
+      expect(find.byKey(const Key('profile-name')), findsOneWidget);
+      expect(find.text('Cuenta eliminada'), findsNothing);
+    });
+
+    testWidgets('eliminar cuenta usa el diálogo glass con botón rojo (QA-03)', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      await _pump(tester, deps);
+      await tester.tap(find.text('Eliminar mi cuenta'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(GlassDialog), findsOneWidget);
+      final confirm = tester.widget<PrimaryButton>(
+        find.byKey(const Key('delete-account-confirm')),
+      );
+      expect(confirm.label, 'Eliminar');
+      expect(confirm.variant, PrimaryButtonVariant.destructive);
+
+      await tester.tap(find.byKey(const Key('delete-account-confirm')));
+      await tester.pumpAndSettle();
+
+      // El aviso de «Cuenta eliminada» también es glass.
+      expect(find.text('Cuenta eliminada'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        find.ancestor(
+          of: find.text('Cuenta eliminada'),
+          matching: find.byType(GlassDialog),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+      'eliminar cuenta confirmada: limpia la sesión antes del diálogo',
+      (tester) async {
+        final deps = _Deps();
+        await _pump(tester, deps);
+        await tester.tap(find.text('Eliminar mi cuenta'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Eliminar'));
+        await tester.pumpAndSettle();
+
+        expect(deps.repository.deleteCalls, 1);
+        expect(find.text('Cuenta eliminada'), findsOneWidget);
+        expect(
+          find.textContaining('El servidor confirmó la eliminación'),
+          findsOneWidget,
+        );
+
+        // El 204 ya limpió los tokens aunque el diálogo siga abierto, sin
+        // intentar revocar una sesión que el servidor ya eliminó.
+        expect(deps.storage.accessToken, isNull);
+        expect(deps.storage.refreshToken, isNull);
+        expect(deps.revokedTokens, isEmpty);
+        expect(deps.push.revokeCalls, 0);
+
+        await tester.tap(find.text('Entendido'));
+        await tester.pumpAndSettle();
+
+        expect(deps.storage.accessToken, isNull);
+        expect(find.text('login'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'QA-06: con la identidad pendiente informa éxito y cierra la sesión',
+      (tester) async {
+        final deps = _Deps();
+        deps.repository.deleteResult = AccountDeletionResult.identityPending;
+        await _pump(tester, deps);
+        await tester.tap(find.text('Eliminar mi cuenta'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Eliminar'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Cuenta eliminada'), findsOneWidget);
+        expect(
+          find.text(
+            deletedAccountMessage(AccountDeletionResult.identityPending),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(deleteAccountFailedMessage), findsNothing);
+        expect(deps.storage.accessToken, isNull);
+        expect(deps.revokedTokens, isEmpty);
+
+        await tester.tap(find.text('Entendido'));
+        await tester.pumpAndSettle();
+        expect(find.text('login'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'eliminar cuenta: la limpieza no depende de cerrar el diálogo',
+      (tester) async {
+        final deps = _Deps();
+        await _pump(tester, deps);
+        await tester.tap(find.text('Eliminar mi cuenta'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Eliminar'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Cuenta eliminada'), findsOneWidget);
+        expect(deps.storage.accessToken, isNull);
+
+        // Desmontar la vista con el diálogo abierto no restaura la sesión.
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+
+        expect(deps.storage.accessToken, isNull);
+        expect(deps.storage.refreshToken, isNull);
+      },
+    );
+
+    testWidgets('eliminar cuenta: la limpieza sigue si la vista se desmonta', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      final gate = Completer<void>();
+      deps.repository.deleteGate = gate.future;
+      await _pump(tester, deps);
+      await tester.tap(find.text('Eliminar mi cuenta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Eliminar'));
+      await tester.pump();
+
+      // La vista desaparece mientras el DELETE sigue en curso.
+      await tester.pumpWidget(const SizedBox());
+      expect(deps.storage.accessToken, 'access');
+
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(deps.storage.accessToken, isNull);
+      expect(deps.storage.refreshToken, isNull);
+    });
+
+    testWidgets('eliminar cuenta con error HTTP no informa éxito', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      deps.repository.deleteError = Exception('500');
+      await _pump(tester, deps);
+      await tester.tap(find.text('Eliminar mi cuenta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Eliminar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(deleteAccountFailedMessage), findsOneWidget);
+      expect(find.text('Cuenta eliminada'), findsNothing);
+      expect(deps.storage.accessToken, 'access');
+      expect(find.byKey(const Key('profile-name')), findsOneWidget);
+      expect(find.text('login'), findsNothing);
+    });
+
+    testWidgets('eliminar cuenta con sesión expirada ofrece iniciar sesión', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      deps.repository.deleteError = const SessionExpiredException();
+      await _pump(tester, deps);
+      await tester.tap(find.text('Eliminar mi cuenta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Eliminar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cuenta eliminada'), findsNothing);
+      expect(find.text('Sesión expirada'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        find.ancestor(
+          of: find.text('Sesión expirada'),
+          matching: find.byType(GlassDialog),
+        ),
+        findsOneWidget,
+      );
+      expect(deps.storage.accessToken, 'access');
+      expect(find.text('login'), findsNothing);
+
+      await tester.tap(find.text('Iniciar sesión'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('login'), findsOneWidget);
+    });
+
+    testWidgets('eliminar cuenta muestra progreso y evita duplicados', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      final gate = Completer<void>();
+      deps.repository.deleteGate = gate.future;
+      await _pump(tester, deps);
+      await tester.tap(find.text('Eliminar mi cuenta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Eliminar'));
+      await tester.pump();
+
+      expect(find.text('Eliminando cuenta...'), findsOneWidget);
+      await tester.tap(find.text('Eliminando cuenta...'));
+      await tester.pump();
+      expect(deps.repository.deleteCalls, 1);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(deps.repository.deleteCalls, 1);
+      expect(find.text('Cuenta eliminada'), findsOneWidget);
     });
 
     testWidgets('cerrar sesión limpia la sesión aunque el API falle', (
@@ -378,8 +680,7 @@ void main() {
     ) async {
       final deps = _Deps(revokeFails: true);
       await _pump(tester, deps);
-      await tester.tap(find.text('Cerrar sesión'));
-      await tester.pumpAndSettle();
+      await _logoutAndConfirm(tester);
       expect(deps.storage.accessToken, isNull);
       expect(find.text('login'), findsOneWidget);
     });
@@ -420,8 +721,7 @@ void main() {
 
         // Cerrar sesión revoca el token FCM aunque falle y navega a /login.
         push.revokeError = Exception('sin red');
-        await tester.tap(find.text('Cerrar sesión'));
-        await tester.pumpAndSettle();
+        await _logoutAndConfirm(tester);
         expect(push.revokeCalls, 2);
         expect(deps.storage.accessToken, isNull);
         expect(find.text('login'), findsOneWidget);
@@ -465,8 +765,7 @@ void main() {
         await tester.pumpWidget(MaterialApp.router(routerConfig: router));
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Cerrar sesión'));
-        await tester.pumpAndSettle();
+        await _logoutAndConfirm(tester);
 
         expect(push.revokeCalls, 1);
         expect(find.text('login'), findsOneWidget);
@@ -529,8 +828,7 @@ void main() {
         expect(notifications.unreadCount, 1);
         expect(notifications.notifications, hasLength(1));
 
-        await tester.tap(find.byKey(const Key('profile-logout-button')));
-        await tester.pumpAndSettle();
+        await _logoutAndConfirm(tester);
 
         expect(notifications.notifications, isEmpty);
         expect(notifications.unreadCount, 0);
@@ -614,12 +912,14 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('profile-logout-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('logout-confirm')));
       await tester.pump();
 
       final busyButton = tester.widget<PrimaryButton>(
         find.byKey(const Key('profile-logout-button')),
       );
-      expect(busyButton.label, 'Cerrando...');
+      expect(busyButton.label, 'Cerrando…');
       expect(busyButton.onPressed, isNull);
 
       revokeCompleter.complete();
@@ -677,8 +977,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(scopedPush.revokeCalls, 1);
 
-        await tester.tap(find.text('Cerrar sesión'));
-        await tester.pumpAndSettle();
+        await _logoutAndConfirm(tester);
         expect(scopedPush.revokeCalls, 2);
         expect(find.text('login'), findsOneWidget);
 
@@ -778,6 +1077,552 @@ void main() {
       },
     );
   });
+
+  group('UX-11 sesión expirada', () {
+    testWidgets('al cargar el perfil con sesión expirada lleva a login', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      deps.repository.fetchError = const SessionExpiredException();
+      await _pump(tester, deps);
+
+      expect(find.text('login'), findsOneWidget);
+      expect(find.text('No pudimos cargar tu perfil.'), findsNothing);
+    });
+  });
+
+  group('UX-11 estados de carga con el DS', () {
+    testWidgets('el error usa RemoteErrorView con reintentar', (tester) async {
+      final deps = _Deps();
+      deps.repository.fetchError = Exception('500');
+      await _pump(tester, deps);
+
+      expect(find.byType(RemoteErrorView), findsOneWidget);
+    });
+
+    testWidgets('el vacío usa RemoteEmptyView', (tester) async {
+      final deps = _Deps(repository: FakeProfileRepository()..profile = null);
+      await _pump(tester, deps);
+
+      expect(find.byType(RemoteEmptyView), findsOneWidget);
+    });
+  });
+
+  group('UX-11 regla de guardado y feedback', () {
+    testWidgets('tocar un interruptor no pone «Guardar cambios» en Guardando', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      await _pump(tester, deps);
+      deps.repository.updateGate = Completer<void>();
+
+      await tester.tap(find.byKey(const Key('reminder-switch')));
+      await tester.pump();
+
+      expect(find.text('Guardando…'), findsNothing);
+      expect(find.text('Guardar cambios'), findsOneWidget);
+
+      deps.repository.updateGate!.complete();
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('profile-preferences-feedback')),
+          matching: find.text(preferenceSavedMessage),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('las unidades se leen completas y se guardan al tocarlas', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      await _pump(tester, deps);
+
+      for (final label in ['Kilogramos', 'Libras', 'Kilómetros', 'Millas']) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      expect(find.text('mi'), findsNothing);
+      expect(find.byType(ChoiceChip), findsNothing);
+
+      await tester.tap(find.text('Libras'));
+      await tester.pumpAndSettle();
+
+      expect(deps.repository.updates, hasLength(1));
+      expect(
+        deps.repository.updates.single.preferences!.weightUnit,
+        WeightUnit.lb,
+      );
+      expect(find.text(preferenceSavedMessage), findsOneWidget);
+    });
+
+    testWidgets('éxito del formulario aparece junto al botón y no en ámbar', (
+      tester,
+    ) async {
+      await _pump(tester, _Deps());
+
+      await tester.tap(find.text('Guardar cambios'));
+      await tester.pumpAndSettle();
+
+      final feedback = find.byKey(const Key('profile-form-feedback'));
+      final text = tester.widget<Text>(
+        find.descendant(of: feedback, matching: find.text(formSavedMessage)),
+      );
+      expect(text.style?.color, isNot(AppColors.warningText));
+      expect(text.style?.color, isNot(AppColors.dangerText));
+    });
+
+    testWidgets('el error al guardar usa el color de peligro', (tester) async {
+      final deps = _Deps();
+      await _pump(tester, deps);
+      deps.repository.updateError = Exception('500');
+
+      await tester.tap(find.text('Guardar cambios'));
+      await tester.pumpAndSettle();
+
+      final text = tester.widget<Text>(
+        find.descendant(
+          of: find.byKey(const Key('profile-form-feedback')),
+          matching: find.text(saveFailedMessage),
+        ),
+      );
+      expect(text.style?.color, AppColors.dangerText);
+    });
+
+    testWidgets('no quedan filas Material crudas en Perfil', (tester) async {
+      await _pump(tester, _Deps());
+
+      expect(find.byType(ListTile), findsNothing);
+      expect(find.byType(SwitchListTile), findsNothing);
+      expect(find.byType(ChoiceChip), findsNothing);
+      expect(find.byType(TextButton), findsNothing);
+    });
+  });
+
+  group('UX-11 exportación', () {
+    testWidgets('muestra «Exportando…» y no permite tocar dos veces', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      deps.repository
+        ..exportJson = '{"a":1}'
+        ..exportGate = Completer<void>();
+      await _pump(tester, deps);
+
+      await tester.tap(find.text('Exportar mis datos'));
+      await tester.pump();
+      expect(find.text('Exportando…'), findsOneWidget);
+
+      await tester.tap(find.text('Exportando…'));
+      await tester.pump();
+      deps.repository.exportGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(deps.repository.exportCalls, 1);
+      expect(find.text('Exportar mis datos'), findsOneWidget);
+    });
+
+    testWidgets('el diálogo de respaldo es glass y permite copiar', (
+      tester,
+    ) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final deps = _Deps(sharer: FakeExportSharer(error: Exception('plugin')));
+      deps.repository.exportJson = '{"profile":{"displayName":"Ana"}}';
+      await _pump(tester, deps);
+
+      await tester.tap(find.text('Exportar mis datos'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byType(GlassSurface),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Copiar'));
+      await tester.pumpAndSettle();
+
+      expect(copied, '{"profile":{"displayName":"Ana"}}');
+      expect(find.text('Copiado'), findsOneWidget);
+
+      await tester.tap(find.text('Cerrar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tus datos exportados'), findsNothing);
+    });
+  });
+
+  group('UX-11 aviso de privacidad', () {
+    testWidgets('usa el encabezado de Perfil con «Volver» y sin AppBar', (
+      tester,
+    ) async {
+      await _pump(tester, _Deps());
+      await tester.tap(find.text('Aviso de privacidad'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PrivacyNoticePage), findsOneWidget);
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.text('Aviso de privacidad'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PrivacyNoticePage), findsNothing);
+    });
+  });
+
+  group('UX-07 confirmaciones', () {
+    testWidgets('«Cerrar sesión» no cierra la sesión sin confirmar', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      await _pump(tester, deps);
+
+      await tester.tap(find.byKey(const Key('profile-logout-button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('¿Cerrar sesión?'), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.text('¿Cerrar sesión?'),
+          matching: find.byType(GlassDialog),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('¿Cerrar sesión?'), findsNothing);
+      expect(deps.storage.accessToken, 'access');
+      expect(deps.push.revokeCalls, 0);
+      expect(find.text('login'), findsNothing);
+      expect(find.byType(ProfilePage), findsOneWidget);
+    });
+
+    testWidgets('al confirmar «Cerrar sesión» limpia la sesión y va a login', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      await _pump(tester, deps);
+
+      await _logoutAndConfirm(tester);
+
+      expect(deps.storage.accessToken, isNull);
+      expect(find.text('login'), findsOneWidget);
+    });
+
+    testWidgets('con cambios sin guardar, «Volver» pregunta antes de salir', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      await _pumpPushed(tester, deps);
+      await tester.enterText(_field('Nombre'), 'Bea');
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Descartar cambios?'), findsOneWidget);
+
+      await tester.tap(find.text('Seguir editando'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfilePage), findsOneWidget);
+      expect(find.text('Bea'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Descartar'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfilePage), findsNothing);
+      expect(find.text('inicio'), findsOneWidget);
+      expect(deps.repository.updates, isEmpty);
+    });
+
+    testWidgets('el gesto de volver del sistema también pregunta', (
+      tester,
+    ) async {
+      await _pumpPushed(tester, _Deps());
+      await tester.enterText(_field('Calorías (kcal)'), '1800');
+      await tester.pump();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text('¿Descartar cambios?'), findsOneWidget);
+      expect(find.byType(ProfilePage), findsOneWidget);
+    });
+
+    testWidgets('sin cambios, el pop del sistema regresa sin preguntar', (
+      tester,
+    ) async {
+      await _pumpPushed(tester, _Deps());
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text('¿Descartar cambios?'), findsNothing);
+      expect(find.byType(ProfilePage), findsNothing);
+      expect(find.text('inicio'), findsOneWidget);
+    });
+
+    testWidgets(
+      'iOS: con cambios, el gesto de borde pregunta (QA-08)',
+      (tester) async {
+        final deps = _Deps();
+        await _pumpPushed(tester, deps);
+        await tester.enterText(_field('Nombre'), 'Bea');
+        await tester.pump();
+
+        await _edgeSwipe(tester);
+        expect(find.text('¿Descartar cambios?'), findsOneWidget);
+        await tester.tap(find.text('Seguir editando'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfilePage), findsOneWidget);
+        expect(find.text('Bea'), findsOneWidget);
+
+        await _edgeSwipe(tester);
+        await tester.tap(find.text('Descartar'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfilePage), findsNothing);
+        expect(find.text('inicio'), findsOneWidget);
+        expect(deps.repository.updates, isEmpty);
+      },
+      variant: const TargetPlatformVariant(<TargetPlatform>{
+        TargetPlatform.iOS,
+      }),
+    );
+
+    testWidgets(
+      'iOS: sin cambios, el gesto de borde regresa (QA-08)',
+      (tester) async {
+        await _pumpPushed(tester, _Deps());
+
+        await _edgeSwipe(tester);
+
+        expect(find.text('¿Descartar cambios?'), findsNothing);
+        expect(find.byType(ProfilePage), findsNothing);
+        expect(find.text('inicio'), findsOneWidget);
+      },
+      variant: const TargetPlatformVariant(<TargetPlatform>{
+        TargetPlatform.iOS,
+      }),
+    );
+
+    testWidgets(
+      'pestaña raíz: «Descartar» restablece los datos guardados y se queda '
+      'en Perfil (H-04)',
+      (tester) async {
+        final deps = _Deps();
+        final router = await _pumpInShell(tester, deps);
+        await tester.enterText(_field('Nombre'), 'Bea');
+        await tester.pump();
+
+        // Botón atrás del sistema (Android): pregunta antes de salir.
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('¿Descartar cambios?'), findsOneWidget);
+        await tester.tap(find.text('Descartar'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ProfilePage), findsOneWidget);
+        expect(find.text('Bea'), findsNothing);
+        expect(
+          tester.widget<EditableText>(_field('Nombre')).controller.text,
+          'Ana',
+        );
+        expect(deps.repository.updates, isEmpty);
+
+        // Al ir a otra pestaña y volver el formulario sigue sin cambios.
+        router.go('/app');
+        await tester.pumpAndSettle();
+        router.go('/app/perfil');
+        await tester.pumpAndSettle();
+        expect(find.text('Bea'), findsNothing);
+        expect(
+          tester.widget<EditableText>(_field('Nombre')).controller.text,
+          'Ana',
+        );
+
+        // Sin cambios ya no pregunta.
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('¿Descartar cambios?'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'iOS, pestaña raíz: el gesto de borde no navega ni pregunta, con o sin '
+      'cambios (H-04)',
+      (tester) async {
+        final deps = _Deps();
+        await _pumpInShell(tester, deps);
+        await tester.enterText(_field('Nombre'), 'Bea');
+        await tester.pump();
+
+        // El shell centra el contenido: el gesto empieza en el borde
+        // izquierdo de Perfil, no de la ventana.
+        final left = tester.getTopLeft(find.byType(ProfilePage));
+        await tester.dragFrom(
+          left + const Offset(5, 300),
+          const Offset(600, 0),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('¿Descartar cambios?'), findsNothing);
+        expect(find.byType(ProfilePage), findsOneWidget);
+        expect(find.text('Bea'), findsOneWidget);
+        expect(find.text('inicio'), findsNothing);
+      },
+      variant: const TargetPlatformVariant(<TargetPlatform>{
+        TargetPlatform.iOS,
+      }),
+    );
+
+    testWidgets('sin cambios o tras guardarlos, «Volver» sale sin preguntar', (
+      tester,
+    ) async {
+      await _pumpPushed(tester, _Deps());
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Descartar cambios?'), findsNothing);
+      expect(find.text('inicio'), findsOneWidget);
+
+      await tester.tap(find.text('abrir perfil'));
+      await tester.pumpAndSettle();
+      await tester.enterText(_field('Nombre'), 'Bea');
+      await tester.tap(find.text('Guardar cambios'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Descartar cambios?'), findsNothing);
+      expect(find.text('inicio'), findsOneWidget);
+    });
+  });
+}
+
+/// Toca «Cerrar sesión» y confirma en el diálogo (UX-07).
+Future<void> _logoutAndConfirm(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('profile-logout-button')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const Key('logout-confirm')));
+  await tester.pumpAndSettle();
+}
+
+/// Desliza desde el borde izquierdo, como el gesto de volver de iOS (QA-08).
+/// Recorre el 80 % del ancho para que el gesto nativo complete la salida.
+Future<void> _edgeSwipe(WidgetTester tester) async {
+  final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+  await tester.dragFrom(const Offset(5, 300), Offset(width * 0.8, 0));
+  await tester.pumpAndSettle();
+}
+
+/// Perfil como pestaña raíz del shell (rama propia, sin nada debajo), igual
+/// que `/app/perfil` en la app. Empieza en Perfil.
+Future<GoRouter> _pumpInShell(WidgetTester tester, _Deps deps) async {
+  tester.view.physicalSize = const Size(1200, 6000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final router = GoRouter(
+    initialLocation: '/app/perfil',
+    routes: [
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) => HomeNavigationShell(
+          body: navigationShell,
+          destinations: const [
+            GlassNavDestination(label: 'Inicio', icon: Icons.home_outlined),
+            GlassNavDestination(label: 'Perfil', icon: Icons.person_outline),
+          ],
+          selectedIndex: navigationShell.currentIndex,
+          onDestinationSelected: navigationShell.goBranch,
+        ),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/app',
+                builder: (context, state) => const Text('inicio'),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/app/perfil',
+                builder: (context, state) => ProfilePage(
+                  repository: deps.repository,
+                  reminderService: deps.reminders,
+                  biometricService: deps.biometrics,
+                  exportSharer: deps.sharer,
+                  connectivityService: deps.connectivity,
+                  pushDeviceService: deps.push,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+  await tester.pumpAndSettle();
+  return router;
+}
+
+/// Perfil abierto con `push` desde otra ruta, para probar «Volver».
+Future<void> _pumpPushed(WidgetTester tester, _Deps deps) async {
+  tester.view.physicalSize = const Size(1200, 6000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final router = GoRouter(
+    initialLocation: '/inicio',
+    routes: [
+      GoRoute(
+        path: '/inicio',
+        builder: (context, state) => Scaffold(
+          body: Column(
+            children: [
+              const Text('inicio'),
+              TextButton(
+                onPressed: () => context.push('/perfil'),
+                child: const Text('abrir perfil'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/perfil',
+        builder: (context, state) => ProfilePage(
+          repository: deps.repository,
+          reminderService: deps.reminders,
+          biometricService: deps.biometrics,
+          exportSharer: deps.sharer,
+          connectivityService: deps.connectivity,
+          pushDeviceService: deps.push,
+        ),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('abrir perfil'));
+  await tester.pumpAndSettle();
 }
 
 /// Retrasa el GET para observar el estado Loading.

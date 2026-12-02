@@ -27,6 +27,7 @@ import {
   JwtAuthGuard,
   type AuthenticatedRequest,
 } from '../auth/jwt-auth.guard';
+import { UploadUserRateLimit } from '../common/rate-limit/rate-limit.module';
 import { StoredFileDto } from './dto/stored-file.dto';
 import { StorageService } from './storage.service';
 
@@ -40,6 +41,7 @@ export class StorageController {
   constructor(private readonly storage: StorageService) {}
 
   @Post()
+  @UploadUserRateLimit()
   @ApiOperation({ summary: 'Sube un archivo del usuario autenticado' })
   @ApiConsumes('multipart/form-data')
   @ApiOkResponse({ type: StoredFileDto })

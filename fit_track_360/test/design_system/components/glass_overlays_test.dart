@@ -6,6 +6,7 @@ import 'package:fit_track_360/design_system/components/primary_button.dart';
 import 'package:fit_track_360/design_system/components/secondary_button.dart';
 import 'package:fit_track_360/design_system/components/status_banner.dart';
 import 'package:fit_track_360/design_system/tokens/app_colors.dart';
+import 'package:fit_track_360/design_system/tokens/app_typography.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -40,6 +41,11 @@ void main() {
         find.byType(ModalBarrier),
       );
       expect(barrier.map((b) => b.color), contains(glassBarrierColor));
+      expect(glassBarrierColor, AppColors.scrim);
+      expect(
+        tester.widget<Text>(find.text('Aviso de privacidad')).style,
+        AppTypography.dialogTitle,
+      );
     });
 
     testWidgets('confirmación destructiva: botón rojo y devuelve true', (
@@ -144,6 +150,10 @@ void main() {
         tester.getSize(find.widgetWithText(GlassSheetAction, 'Cámara')).height,
         greaterThanOrEqualTo(56),
       );
+      expect(
+        tester.widget<Text>(find.text('Cámara')).style?.fontSize,
+        AppTypography.cardTitle.fontSize,
+      );
 
       await tester.tap(find.text('Galería'));
       await tester.pumpAndSettle();
@@ -205,6 +215,41 @@ void main() {
       expect(material.color, AppColors.bgMid);
       final theme = Theme.of(tester.element(find.byType(SnackBar)));
       expect(theme.snackBarTheme.behavior, SnackBarBehavior.floating);
+    });
+
+    testWidgets('con AppSnackBarInsets deja libre el alto de la barra', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        dsHarness(
+          AppSnackBarInsets(
+            bottomObstruction: () => 80,
+            child: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showAppSnackBar(context, message: 'Hola'),
+                child: const Text('ABRIR'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('ABRIR'));
+      await tester.pumpAndSettle();
+
+      final snack = tester.widget<SnackBar>(find.byType(SnackBar));
+      expect((snack.margin! as EdgeInsets).bottom, greaterThanOrEqualTo(80));
+    });
+
+    testWidgets('sin barra conserva el margen por defecto del tema', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        dsLauncher((context) => showAppSnackBar(context, message: 'Hola')),
+      );
+      await tester.tap(find.text('ABRIR'));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<SnackBar>(find.byType(SnackBar)).margin, isNull);
     });
 
     testWidgets('variante danger con acción', (tester) async {

@@ -4,25 +4,42 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/async_state.dart';
+import '../../../core/network/connectivity_service.dart';
+import '../../../core/widgets/app_refresh_indicator.dart';
+import '../../../core/widgets/offline_banner.dart';
+import '../../../core/widgets/remote_state_views.dart';
+import '../../../design_system/components/app_snack_bar.dart';
+import '../../../design_system/components/glass_dialog.dart';
 import '../../../design_system/components/glass_surface.dart';
+import '../../../design_system/components/primary_button.dart';
+import '../../../design_system/components/secondary_button.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_radii.dart';
 import '../../../design_system/tokens/app_spacing.dart';
 import '../../../design_system/tokens/app_typography.dart';
 import '../domain/app_notification.dart';
+import '../domain/push_deep_link.dart';
 import 'notifications_scope.dart';
 import 'notifications_view_model.dart';
+import 'open_internal_route.dart';
 
 /// Centro de notificaciones en estilo Liquid Glass.
 ///
 /// Usa [NotificationsScope] por defecto y permite inyectar [viewModel] en
 /// pruebas sin tocar el contrato de estado ni el router.
 class NotificationsPage extends StatefulWidget {
-  const NotificationsPage({super.key, this.viewModel});
+  const NotificationsPage({
+    super.key,
+    this.viewModel,
+    this.connectivityService,
+  });
 
   /// Inyectable en pruebas; por defecto se toma del scope global.
   final NotificationsViewModel? viewModel;
+
+  /// Fuente de conectividad del banner offline; inyectable en pruebas.
+  final ConnectivityService? connectivityService;
 
   @override
   State<NotificationsPage> createState() => _NotificationsPageState();
@@ -33,6 +50,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   bool _ownsViewModel = false;
   bool _didTriggerInitialLoad = false;
   bool _showingMutationError = false;
+  bool _showingConfirmation = false;
   final Set<String> _pendingDismissIds = <String>{};
 
   @override
@@ -90,42 +108,124 @@ class _NotificationsPageState extends State<NotificationsPage> {
     final viewModel = _viewModel;
     if (viewModel == null || !mounted) return;
     final error = viewModel.mutationError;
-    if (error == null || _showingMutationError) return;
-    _showingMutationError = true;
-    scheduleMicrotask(() {
-      if (!mounted) return;
-      viewModel.clearMutationError();
-      _showingMutationError = false;
-      final messenger = ScaffoldMessenger.maybeOf(context);
-      if (messenger == null) return;
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              error,
-              style: const TextStyle(color: AppColors.textPrimary),
-            ),
-            backgroundColor: AppColors.bgMid,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-    });
+    if (error != null && !_showingMutationError) {
+      _showingMutationError = true;
+      scheduleMicrotask(() {
+        if (!mounted) return;
+        viewModel.clearMutationError();
+        _showingMutationError = false;
+        _showSnackBar(error);
+      });
+    }
+    final confirmation = viewModel.confirmationMessage;
+    if (confirmation != null && !_showingConfirmation) {
+      _showingConfirmation = true;
+      scheduleMicrotask(() {
+        if (!mounted) return;
+        viewModel.clearConfirmationMessage();
+        _showingConfirmation = false;
+        _showSnackBar(confirmation);
+      });
+    }
   }
 
-  /// Permite desmontar el [Dismissible] en el frame actual aunque el API falle
-  /// de inmediato y restaure la notificación en el mismo microtask.
+  void _showSnackBar(String message) {
+    showAppSnackBar(context, message: message);
+  }
+
+  void _showUndoSnackBar(NotificationsViewModel viewModel, String id) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) {
+      unawaited(viewModel.confirmRemove(id));
+      return;
+    }
+    messenger.hideCurrentSnackBar();
+    final controller = messenger.showSnackBar(
+      SnackBar(
+        content: const Text(
+          notificationDeletedMessage,
+          style: TextStyle(color: AppColors.textPrimary),
+        ),
+        backgroundColor: AppColors.bgMid,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 4),
+        persist: false,
+        action: SnackBarAction(
+          label: 'Deshacer',
+          textColor: AppColors.textPrimary,
+          onPressed: () => viewModel.undoRemove(id),
+        ),
+      ),
+    );
+    // Se usa el ViewModel capturado: si la pantalla ya se cerró, el aviso
+    // sigue en el ScaffoldMessenger raíz y el borrado debe completarse.
+    unawaited(
+      controller.closed.then((reason) {
+        if (reason != SnackBarClosedReason.action) {
+          unawaited(viewModel.confirmRemove(id));
+        }
+      }),
+    );
+  }
+
+  /// Tocar la tarjeta solo marca como leída y abre su destino, si lo tiene.
+  Future<void> _openNotification(String id) async {
+    final viewModel = _viewModel;
+    if (viewModel == null) return;
+    // Misma whitelist que el push: un targetRoute desconocido no navega.
+    final route = resolveInternalRoute(await viewModel.openNotification(id));
+    if (!mounted || route == null) return;
+    // QA-09: las pestañas del shell se abren con `go`; apilarlas reventaba
+    // la navegación con llaves de página duplicadas.
+    openInternalRoute(context, route);
+  }
+
+  /// UX-07: deslizar oculta la notificación y ofrece «Deshacer». El borrado
+  /// remoto solo ocurre cuando el aviso se cierra sin deshacer (expira, se
+  /// descarta o lo reemplaza otro). [_pendingDismissIds] permite desmontar el
+  /// [Dismissible] en el frame actual aunque la notificación regrese a la
+  /// lista en el mismo microtask.
   void _onDismissNotification(String id) {
     final viewModel = _viewModel;
     if (viewModel == null) return;
     setState(() => _pendingDismissIds.add(id));
-    unawaited(viewModel.deleteNotification(id));
+    if (viewModel.removeWithUndo(id)) _showUndoSnackBar(viewModel, id);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (_pendingDismissIds.remove(id)) {
         setState(() {});
       }
     });
+  }
+
+  /// UX-07: «Eliminar todas» no se puede deshacer; pide confirmación.
+  Future<void> _confirmDeleteAll() async {
+    final viewModel = _viewModel;
+    if (viewModel == null) return;
+    final confirmed = await showGlassDialog<bool>(
+      context: context,
+      builder: (dialogContext) => GlassDialog(
+        title: '¿Eliminar todas las notificaciones?',
+        message:
+            'Se borrarán todas tus notificaciones. Esta acción no se puede '
+            'deshacer.',
+        actions: [
+          PrimaryButton(
+            key: const Key('notifications-delete-all-confirm'),
+            label: 'Eliminar todas',
+            variant: PrimaryButtonVariant.destructive,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+          ),
+          SecondaryButton(
+            label: 'Cancelar',
+            expand: true,
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await viewModel.deleteAll();
   }
 
   void _goBack() {
@@ -155,12 +255,25 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _Header(onBack: _goBack),
-                  _FilterControls(viewModel: viewModel),
+                  OfflineBanner(
+                    service: widget.connectivityService,
+                    onRetry: () => unawaited(viewModel.refresh()),
+                  ),
+                  _FilterControls(
+                    viewModel: viewModel,
+                    onDeleteAll: _confirmDeleteAll,
+                  ),
+                  if (viewModel.refreshError != null)
+                    _RefreshErrorNotice(onRetry: viewModel.refresh),
                   Expanded(
-                    child: _NotificationList(
-                      viewModel: viewModel,
-                      pendingDismissIds: _pendingDismissIds,
-                      onDismissNotification: _onDismissNotification,
+                    child: AppRefreshIndicator(
+                      onRefresh: viewModel.refresh,
+                      child: _NotificationList(
+                        viewModel: viewModel,
+                        pendingDismissIds: _pendingDismissIds,
+                        onDismissNotification: _onDismissNotification,
+                        onOpenNotification: _openNotification,
+                      ),
                     ),
                   ),
                 ],
@@ -221,9 +334,12 @@ class _Header extends StatelessWidget {
 }
 
 class _FilterControls extends StatelessWidget {
-  const _FilterControls({required this.viewModel});
+  const _FilterControls({required this.viewModel, required this.onDeleteAll});
 
   final NotificationsViewModel viewModel;
+
+  /// Pide confirmación antes de llamar a `deleteAll` (UX-07).
+  final VoidCallback onDeleteAll;
 
   @override
   Widget build(BuildContext context) {
@@ -277,7 +393,7 @@ class _FilterControls extends StatelessWidget {
                   icon: Icons.delete_sweep_outlined,
                   label: 'Eliminar todas',
                   destructive: true,
-                  onPressed: viewModel.isEmpty ? null : viewModel.deleteAll,
+                  onPressed: viewModel.isEmpty ? null : onDeleteAll,
                 ),
               ],
             ),
@@ -407,38 +523,46 @@ class _ActionPillButton extends StatelessWidget {
         : AppColors.glassFillSoft;
     final border = destructive ? AppColors.dangerBorder : AppColors.glassBorder;
 
-    return Opacity(
-      opacity: enabled ? 1 : 0.42,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(AppRadii.pill),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadii.pill),
-              color: background,
-              border: Border.all(color: border),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 16, color: foreground),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: foreground,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
+    // H-11: se anuncia como botón (y deshabilitado cuando no aplica).
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      onTap: onPressed,
+      excludeSemantics: true,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.42,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: BorderRadius.circular(AppRadii.pill),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+                color: background,
+                border: Border.all(color: border),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 16, color: foreground),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: foreground,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -452,51 +576,73 @@ class _NotificationList extends StatelessWidget {
     required this.viewModel,
     required this.pendingDismissIds,
     required this.onDismissNotification,
+    required this.onOpenNotification,
   });
 
   final NotificationsViewModel viewModel;
   final Set<String> pendingDismissIds;
   final ValueChanged<String> onDismissNotification;
+  final ValueChanged<String> onOpenNotification;
+
+  static const _statePadding = EdgeInsets.all(AppSpacing.md);
+
+  /// Los estados sin lista también aceptan pull-to-refresh.
+  static Widget _refreshable(Widget state) =>
+      PullToRefreshFill(padding: _statePadding, child: state);
 
   @override
   Widget build(BuildContext context) {
     if (viewModel.notifications.isEmpty &&
         (viewModel.state is AsyncLoading<List<AppNotification>> ||
             !viewModel.hasLoaded)) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.accentWhite),
+      return const PullToRefreshFill(
+        padding: _statePadding,
+        child: RemoteLoadingView(message: 'Cargando notificaciones…'),
       );
     }
 
     if (viewModel.state is AsyncError<List<AppNotification>> &&
         viewModel.notifications.isEmpty) {
-      return _EmptyState(
-        icon: Icons.cloud_off_rounded,
-        title: 'No pudimos cargar tus notificaciones',
-        message: 'Verifica tu conexión e intenta nuevamente.',
-        actionLabel: 'Reintentar',
-        onAction: viewModel.load,
+      return _refreshable(
+        RemoteErrorView(
+          icon: Icons.cloud_off_rounded,
+          title: 'No pudimos cargar tus notificaciones',
+          message: 'Verifica tu conexión e intenta nuevamente.',
+          onRetry: viewModel.load,
+        ),
       );
     }
 
     if (viewModel.isEmpty) {
-      return const _EmptyState(
-        icon: Icons.notifications_off_outlined,
-        title: 'Sin notificaciones',
-        message:
-            'Aquí aparecerán tus avisos de inicio de sesión, cambios de '
-            'contraseña y recordatorios.',
+      return _refreshable(
+        const RemoteEmptyView(
+          icon: Icons.notifications_off_outlined,
+          title: 'Sin notificaciones',
+          message:
+              'Aquí aparecerán tus avisos de inicio de sesión, cambios de '
+              'contraseña y recordatorios.',
+        ),
       );
     }
 
     final notifications = viewModel.filteredNotifications;
     if (notifications.isEmpty) {
-      return _EmptyState(
-        icon: Icons.filter_list_off_rounded,
-        title: 'Sin resultados con este filtro',
-        message: 'Prueba con otro estado de lectura o limpia los filtros.',
-        actionLabel: 'Limpiar filtros',
-        onAction: viewModel.clearFilters,
+      // Solo el filtro por estado de lectura está expuesto en la UI, así que
+      // el copy habla de ese estado y la acción regresa a «Todas».
+      final unreadFilter =
+          viewModel.readFilter == NotificationsReadFilter.unread;
+      return _refreshable(
+        RemoteEmptyView(
+          icon: unreadFilter
+              ? Icons.done_all_rounded
+              : Icons.mark_email_read_outlined,
+          title: unreadFilter ? 'Estás al día' : 'Sin notificaciones leídas',
+          message: unreadFilter
+              ? 'No tienes notificaciones sin leer.'
+              : 'Las notificaciones que abras aparecerán aquí.',
+          actionLabel: 'Ver todas',
+          onAction: viewModel.clearFilters,
+        ),
       );
     }
 
@@ -509,6 +655,7 @@ class _NotificationList extends StatelessWidget {
               .toList(growable: false);
 
     return ListView.separated(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
         AppSpacing.xs,
@@ -557,6 +704,7 @@ class _NotificationList extends StatelessWidget {
           onDismissed: (_) => onDismissNotification(notification.id),
           child: _NotificationCard(
             notification: notification,
+            onOpen: () => onOpenNotification(notification.id),
             onToggleRead: () => viewModel.toggleRead(notification.id),
           ),
         );
@@ -568,10 +716,16 @@ class _NotificationList extends StatelessWidget {
 class _NotificationCard extends StatelessWidget {
   const _NotificationCard({
     required this.notification,
+    required this.onOpen,
     required this.onToggleRead,
   });
 
   final AppNotification notification;
+
+  /// Tocar la tarjeta: marca como leída y navega si hay destino.
+  final VoidCallback onOpen;
+
+  /// Botón de icono: único control que alterna leída/no leída.
   final VoidCallback onToggleRead;
 
   @override
@@ -607,131 +761,138 @@ class _NotificationCard extends StatelessWidget {
           padding: EdgeInsets.zero,
           child: Material(
             type: MaterialType.transparency,
-            child: InkWell(
-              onTap: onToggleRead,
-              borderRadius: BorderRadius.circular(AppRadii.card),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: iconBg,
-                        borderRadius: BorderRadius.circular(AppRadii.option),
-                        border: Border.all(color: iconBorder),
+            // H-11: la tarjeta se anuncia como botón; su etiqueta une título,
+            // mensaje y estado. El icono de leída/no leída queda como botón
+            // aparte dentro de ella.
+            child: Semantics(
+              container: true,
+              button: true,
+              child: InkWell(
+                onTap: onOpen,
+                borderRadius: BorderRadius.circular(AppRadii.card),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: iconBg,
+                          borderRadius: BorderRadius.circular(AppRadii.option),
+                          border: Border.all(color: iconBorder),
+                        ),
+                        child: Icon(
+                          _iconForType(notification.type),
+                          color: iconColor,
+                          size: 20,
+                        ),
                       ),
-                      child: Icon(
-                        _iconForType(notification.type),
-                        color: iconColor,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              if (unread) ...[
-                                Container(
-                                  key: Key(
-                                    'notification-unread-dot-${notification.id}',
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                if (unread) ...[
+                                  Container(
+                                    key: Key(
+                                      'notification-unread-dot-${notification.id}',
+                                    ),
+                                    width: 8,
+                                    height: 8,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.accentWhite,
+                                      shape: BoxShape.circle,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Color(0xCCFFFFFF),
+                                          blurRadius: 6,
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  width: 8,
-                                  height: 8,
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.accentWhite,
-                                    shape: BoxShape.circle,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Color(0xCCFFFFFF),
-                                        blurRadius: 6,
-                                      ),
-                                    ],
+                                  const SizedBox(width: 8),
+                                ],
+                                Expanded(
+                                  child: Text(
+                                    notification.title,
+                                    style: TextStyle(
+                                      color: unread
+                                          ? AppColors.textPrimary
+                                          : AppColors.textSecondary,
+                                      fontSize: 15,
+                                      fontWeight: unread
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                    ),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                              ],
-                              Expanded(
-                                child: Text(
-                                  notification.title,
-                                  style: TextStyle(
+                                IconButton(
+                                  tooltip: notification.isRead
+                                      ? 'Marcar como no leída'
+                                      : 'Marcar como leída',
+                                  onPressed: onToggleRead,
+                                  visualDensity: VisualDensity.compact,
+                                  constraints: const BoxConstraints.tightFor(
+                                    width: 32,
+                                    height: 32,
+                                  ),
+                                  padding: EdgeInsets.zero,
+                                  icon: Icon(
+                                    notification.isRead
+                                        ? Icons.mark_email_unread_outlined
+                                        : Icons.mark_email_read_outlined,
+                                    size: 18,
                                     color: unread
-                                        ? AppColors.textPrimary
-                                        : AppColors.textSecondary,
-                                    fontSize: 15,
-                                    fontWeight: unread
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
+                                        ? AppColors.accentWhite
+                                        : AppColors.textMuted,
                                   ),
                                 ),
-                              ),
-                              IconButton(
-                                tooltip: notification.isRead
-                                    ? 'Marcar como no leída'
-                                    : 'Marcar como leída',
-                                onPressed: onToggleRead,
-                                visualDensity: VisualDensity.compact,
-                                constraints: const BoxConstraints.tightFor(
-                                  width: 32,
-                                  height: 32,
-                                ),
-                                padding: EdgeInsets.zero,
-                                icon: Icon(
-                                  notification.isRead
-                                      ? Icons.mark_email_unread_outlined
-                                      : Icons.mark_email_read_outlined,
-                                  size: 18,
-                                  color: unread
-                                      ? AppColors.accentWhite
-                                      : AppColors.textMuted,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            notification.message,
-                            style: TextStyle(
-                              color: unread
-                                  ? AppColors.zinc200
-                                  : AppColors.textSecondary,
-                              fontSize: 13.5,
-                              height: 1.4,
+                              ],
                             ),
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              _MetaPill(
-                                label: notification.type.label,
-                                highlighted: false,
+                            const SizedBox(height: 4),
+                            Text(
+                              notification.message,
+                              style: TextStyle(
+                                color: unread
+                                    ? AppColors.zinc200
+                                    : AppColors.textSecondary,
+                                fontSize: 13.5,
+                                height: 1.4,
                               ),
-                              _MetaPill(
-                                label: unread ? 'Sin leer' : 'Leída',
-                                highlighted: unread,
-                              ),
-                              Text(
-                                _relativeTime(notification.createdAt),
-                                style: const TextStyle(
-                                  color: AppColors.textMuted,
-                                  fontSize: 12,
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                _MetaPill(
+                                  label: notification.type.label,
+                                  highlighted: false,
                                 ),
-                              ),
-                            ],
-                          ),
-                        ],
+                                _MetaPill(
+                                  label: unread ? 'Sin leer' : 'Leída',
+                                  highlighted: unread,
+                                ),
+                                Text(
+                                  _relativeTime(notification.createdAt),
+                                  style: const TextStyle(
+                                    color: AppColors.textMuted,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -775,71 +936,27 @@ class _MetaPill extends StatelessWidget {
   }
 }
 
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({
-    required this.icon,
-    required this.title,
-    required this.message,
-    this.actionLabel,
-    this.onAction,
-  });
+/// Error inline cuando falla una recarga y la lista ya está en pantalla.
+class _RefreshErrorNotice extends StatelessWidget {
+  const _RefreshErrorNotice({required this.onRetry});
 
-  final IconData icon;
-  final String title;
-  final String message;
-  final String? actionLabel;
-  final VoidCallback? onAction;
+  final Future<void> Function() onRetry;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: GlassSurface(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.glassFillSoft,
-                  border: Border.all(color: AppColors.glassBorder),
-                ),
-                child: Icon(icon, color: AppColors.textSecondary, size: 26),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 13.5,
-                  height: 1.45,
-                ),
-              ),
-              if (actionLabel != null && onAction != null) ...[
-                const SizedBox(height: 16),
-                _ActionPillButton(
-                  icon: Icons.refresh_rounded,
-                  label: actionLabel!,
-                  onPressed: onAction,
-                ),
-              ],
-            ],
-          ),
-        ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.xs,
+      ),
+      child: RemoteErrorView(
+        compact: true,
+        icon: Icons.cloud_off_rounded,
+        title: 'No se pudo actualizar',
+        message: 'Mostramos la última lista cargada.',
+        onRetry: () => unawaited(onRetry()),
       ),
     );
   }

@@ -8,6 +8,7 @@ import '../domain/food_item.dart';
 import '../domain/food_search_repository.dart';
 import '../domain/macros.dart';
 import '../domain/meal_entry.dart';
+import '../domain/meal_item_input.dart';
 import '../domain/meal_type.dart';
 
 /// Búsqueda USDA con debounce, porción y comida de destino (W11-FE-04.3).
@@ -110,7 +111,10 @@ class FoodSearchViewModel extends ChangeNotifier {
   }
 
   /// Captura manual: los macros son los de la porción capturada.
-  /// null si falta nombre, la porción no es positiva o hay macros negativos.
+  /// null si falta nombre, la porción no es positiva, hay macros negativos,
+  /// los macros suman más gramos que la porción o las calorías no coinciden
+  /// con los macros (reglas de [MealItemInput.validate]). Para mostrar el
+  /// error de cada campo, la vista valida antes con [MealItemInput].
   NewMealEntry? buildManualEntry({
     required String name,
     required double? portionG,
@@ -126,6 +130,10 @@ class FoodSearchViewModel extends ChangeNotifier {
           macros.carbsG,
           macros.fatG,
         ].any((value) => value < 0)) {
+      return null;
+    }
+    if (macros.proteinG + macros.carbsG + macros.fatG > portionG ||
+        !MacroEnergy.isCoherent(macros)) {
       return null;
     }
     return NewMealEntry(

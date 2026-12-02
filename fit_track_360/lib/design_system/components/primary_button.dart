@@ -44,7 +44,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
   static const _pressedGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [AppColors.accentWhite, Color(0xFFF4F4F5), AppColors.zinc200],
+    colors: [AppColors.accentWhite, AppColors.zinc100, AppColors.zinc200],
   );
 
   static const _destructiveIdleGradient = LinearGradient(
@@ -86,10 +86,10 @@ class _PrimaryButtonState extends State<PrimaryButton> {
         : (_pressed ? _pressedGradient : _idleGradient);
     final borderColor = destructive
         ? AppColors.dangerSolidRim
-        : Colors.white.withValues(alpha: 0.85);
+        : AppColors.ctaBorder;
     final shadowColor = destructive
         ? AppColors.dangerSolidShadow
-        : Colors.white.withValues(alpha: 0.18);
+        : AppColors.ctaShadow;
     final labelStyle = destructive
         ? AppTypography.cta.copyWith(color: AppColors.accentWhite)
         : AppTypography.cta;

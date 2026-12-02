@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/async_state.dart';
+import '../../../core/format/app_format.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/units/units_preference.dart';
 import '../domain/dashboard_repository.dart';
 import '../domain/dashboard_today.dart';
 import '../domain/steps_sensor.dart';
@@ -21,11 +23,20 @@ class HomeDashboardViewModel extends ChangeNotifier {
     required this._repository,
     this._stepsSensor,
     DateTime Function()? now,
-  }) : _now = now ?? DateTime.now;
+    UnitsPreference? unitsPreference,
+  }) : _now = now ?? DateTime.now,
+       _units = unitsPreference ?? appUnitsPreference {
+    _units.addListener(_onUnitsChanged);
+    unawaited(_units.ensureLoaded());
+  }
 
   final DashboardRepository _repository;
   final StepsSensor? _stepsSensor;
   final DateTime Function() _now;
+
+  /// Preferencia kg/lb del perfil (UX-14); el API siempre manda kg.
+  final UnitsPreference _units;
+  LatestBodyMetric? _latestMetric;
 
   bool _disposed = false;
   StreamSubscription<StepsSnapshot>? _stepsSubscription;
@@ -61,12 +72,19 @@ class HomeDashboardViewModel extends ChangeNotifier {
 
   /// Carga el resumen remoto. La primera vez prepara el bloque de pasos sin
   /// mostrar diálogos del sistema (el permiso se pide en contexto).
-  Future<void> load() async {
+  Future<void> load() => _fetch(keepVisible: false);
+
+  /// Recarga sin esqueletos: los bloques con datos o vacíos se quedan a la
+  /// vista hasta que llega la respuesta (pull-to-refresh y volver a Inicio).
+  /// Un bloque en error sí vuelve a mostrar la carga.
+  Future<void> refresh() => _fetch(keepVisible: true);
+
+  Future<void> _fetch({required bool keepVisible}) async {
     final sequence = ++_loadSequence;
     _sessionExpired = false;
-    _nutrition = const AsyncLoading();
-    _session = const AsyncLoading();
-    _metric = const AsyncLoading();
+    _nutrition = _loadingUnlessVisible(_nutrition, keepVisible);
+    _session = _loadingUnlessVisible(_session, keepVisible);
+    _metric = _loadingUnlessVisible(_metric, keepVisible);
     _notify();
 
     unawaited(_initSteps());
@@ -115,16 +133,26 @@ class HomeDashboardViewModel extends ChangeNotifier {
     if (session == null) {
       _session = const AsyncEmpty();
     } else {
-      _session = AsyncData(_mapSession(session));
+      _session = AsyncData(_mapSession(session, _now()));
     }
 
-    final metric = today.latestMetric;
+    final metric = _latestMetric = today.latestMetric;
     if (metric == null || !metric.hasDisplayValue) {
       _metric = const AsyncEmpty();
     } else {
       _metric = AsyncData(_mapMetric(metric, _now()));
     }
     _notify();
+  }
+
+  static AsyncState<T> _loadingUnlessVisible<T>(
+    AsyncState<T> current,
+    bool keepVisible,
+  ) {
+    if (keepVisible && (current is AsyncData<T> || current is AsyncEmpty<T>)) {
+      return current;
+    }
+    return AsyncLoading<T>();
   }
 
   bool _isStale(int sequence) => _disposed || sequence != _loadSequence;
@@ -234,11 +262,11 @@ class HomeDashboardViewModel extends ChangeNotifier {
     if (snapshot.steps == 0) {
       return since == null
           ? 'Todavía no se registran pasos en el día de hoy.'
-          : 'Todavía no se registran pasos desde las ${_hhmm(since)}.';
+          : 'Todavía no se registran pasos desde las ${AppFormat.time(since)}.';
     }
     return since == null
         ? 'Meta diaria de actividad'
-        : 'Contados desde las ${_hhmm(since)} de hoy';
+        : 'Contados desde las ${AppFormat.time(since)} de hoy';
   }
 
   static DashboardNutritionData _mapNutrition(DayNutrition nutrition) {
@@ -254,45 +282,51 @@ class HomeDashboardViewModel extends ChangeNotifier {
     );
   }
 
-  static DashboardSessionData _mapSession(DaySession session) {
+  static DashboardSessionData _mapSession(DaySession session, DateTime now) {
     final started = session.startedAt.toLocal();
-    final notes = session.notes?.trim();
-    final title = (notes != null && notes.isNotEmpty)
-        ? notes
-        : (session.isToday ? 'Sesión de hoy' : 'Última sesión');
+    // QA-10: las notas son texto libre (hasta 1000 caracteres) y no sirven
+    // de título; van como subtítulo recortado en la tarjeta.
+    final title =
+        _nonEmpty(session.routineName) ??
+        _nonEmpty(session.firstExerciseName) ??
+        'Sesión de entrenamiento';
+    final notes = _nonEmpty(session.notes);
 
-    final relativeDate = session.isToday
-        ? 'Hoy · ${_hhmm(started)}'
-        : _formatDayMonth(started);
+    final relativeDate = _relativeDateTime(started, now);
 
-    final String summary;
+    // El tracker solo persiste la sesión al finalizar, así que una sesión del
+    // API nunca está activa: sin `endedAt` es un registro sin duración (p. ej.
+    // los guardados por el formulario antes de #228), no algo que continuar.
     final ended = session.endedAt?.toLocal();
-    if (ended == null) {
-      summary = 'Sesión en curso';
-    } else {
-      final mins = ended.difference(started).inMinutes;
-      summary = mins > 0
-          ? 'Duración aproximada: $mins min'
-          : 'Sesión registrada';
-    }
+    final mins = ended?.difference(started).inMinutes ?? 0;
+    final summary = mins > 0
+        ? 'Duración aproximada: $mins min'
+        : 'Sesión registrada';
 
     return DashboardSessionData(
       title: title,
+      notes: notes,
       relativeDate: relativeDate,
       summary: summary,
-      ctaLabel: ended == null
-          ? 'Continuar entrenamiento'
-          : 'Abrir entrenamiento',
+      ctaLabel: 'Abrir entrenamiento',
     );
   }
 
-  static DashboardMetricData _mapMetric(LatestBodyMetric metric, DateTime now) {
+  static String? _nonEmpty(String? value) {
+    final trimmed = value?.trim();
+    return (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+  }
+
+  DashboardMetricData _mapMetric(LatestBodyMetric metric, DateTime now) {
     final measured = metric.measuredAt.toLocal();
     if (metric.weightKg != null) {
       return DashboardMetricData(
-        weightValue: _oneDecimal(metric.weightKg!),
-        unit: 'kg',
-        recordedAtLabel: _relativeDayLabel(measured, now),
+        weightValue: _units.value.weightNumber(
+          metric.weightKg!,
+          trimZero: true,
+        ),
+        unit: _units.value.weightSymbol,
+        recordedAtLabel: _relativeDateTime(measured, now),
         deltaLabel: 'Último registro corporal',
       );
     }
@@ -300,14 +334,14 @@ class HomeDashboardViewModel extends ChangeNotifier {
       return DashboardMetricData(
         weightValue: _oneDecimal(metric.bodyFatPercent!),
         unit: '%',
-        recordedAtLabel: _relativeDayLabel(measured, now),
+        recordedAtLabel: _relativeDateTime(measured, now),
         deltaLabel: 'Grasa corporal registrada',
       );
     }
     return DashboardMetricData(
       weightValue: _oneDecimal(metric.waistCm!),
       unit: 'cm',
-      recordedAtLabel: _relativeDayLabel(measured, now),
+      recordedAtLabel: _relativeDateTime(measured, now),
       deltaLabel: 'Cintura registrada',
     );
   }
@@ -317,40 +351,19 @@ class HomeDashboardViewModel extends ChangeNotifier {
     return fixed.endsWith('.0') ? fixed.substring(0, fixed.length - 2) : fixed;
   }
 
-  static String _hhmm(DateTime local) {
-    final h = local.hour.toString().padLeft(2, '0');
-    final m = local.minute.toString().padLeft(2, '0');
-    return '$h:$m';
-  }
+  /// Formato único de fecha relativa de Inicio (QA-07, #294) para la sesión
+  /// y la última métrica: «Hoy · 23:16», «Ayer · 7:05», «Hace 3 días · 8:00»
+  /// y, pasada una semana, «10 nov 2026 · 18:30». Día y hora salen de
+  /// [AppFormat] (glosario de copy).
+  static String _relativeDateTime(DateTime value, DateTime now) =>
+      AppFormat.relativeDateTime(value, now: now);
 
-  static String _formatDayMonth(DateTime local) {
-    const months = [
-      'ene',
-      'feb',
-      'mar',
-      'abr',
-      'may',
-      'jun',
-      'jul',
-      'ago',
-      'sep',
-      'oct',
-      'nov',
-      'dic',
-    ];
-    return '${local.day} ${months[local.month - 1]} · ${_hhmm(local)}';
-  }
-
-  static String _relativeDayLabel(DateTime measured, DateTime now) {
-    final mDay = DateTime(measured.year, measured.month, measured.day);
-    final nDay = DateTime(now.year, now.month, now.day);
-    final diff = nDay.difference(mDay).inDays;
-    if (diff == 0) return 'Hoy · ${_formatDayMonth(measured)}';
-    if (diff == 1) return 'Ayer · ${_formatDayMonth(measured)}';
-    if (diff > 1 && diff < 7) {
-      return 'Hace $diff días · ${_formatDayMonth(measured)}';
-    }
-    return _formatDayMonth(measured);
+  /// Cambió kg/lb en Perfil: se vuelve a formatear sin pedir datos al API.
+  void _onUnitsChanged() {
+    final latest = _latestMetric;
+    if (_disposed || latest == null || _metric is! AsyncData) return;
+    _metric = AsyncData(_mapMetric(latest, _now()));
+    _notify();
   }
 
   void _notify() {
@@ -360,6 +373,7 @@ class HomeDashboardViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _units.removeListener(_onUnitsChanged);
     unawaited(_stepsSubscription?.cancel());
     _stepsSubscription = null;
     unawaited(_stepsSensor?.dispose() ?? Future<void>.value());

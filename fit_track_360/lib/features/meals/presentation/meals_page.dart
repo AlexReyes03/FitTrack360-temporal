@@ -10,6 +10,7 @@ import '../../../core/network/connectivity_service.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/remote_state_views.dart';
 import '../../../design_system/components/app_snack_bar.dart';
+import '../../../design_system/components/glass_bottom_sheet.dart';
 import '../../../design_system/components/glass_dialog.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/components/primary_button.dart';
@@ -231,7 +232,7 @@ class _MealsPageState extends State<MealsPage> {
           AsyncStateView<DailySummary>(
             state: _viewModel.state,
             onRetry: _load,
-            loadingMessage: 'Cargando comidas...',
+            loadingMessage: 'Cargando comidas…',
             emptyTitle: 'Aún no registras comidas hoy',
             emptyMessage: 'Agrega un alimento para ver el resumen del día.',
             errorTitle: 'No se pudo cargar',
@@ -272,6 +273,44 @@ class _SummaryView extends StatelessWidget {
   final void Function(MealEntry entry, int index) onEdit;
   final void Function(MealEntry entry, int index) onDelete;
 
+  /// Menú «⋮» de un alimento como hoja glass del DS (QA-02).
+  Future<void> _openItemActions(
+    BuildContext context,
+    MealEntry entry,
+    int index,
+    MealItem item,
+  ) async {
+    final action = await showGlassBottomSheet<_ItemAction>(
+      context: context,
+      title: item.name,
+      builder: (sheetContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GlassSheetAction(
+            icon: Icons.edit_outlined,
+            label: 'Editar',
+            onTap: () => Navigator.of(sheetContext).pop(_ItemAction.edit),
+          ),
+          GlassSheetAction(
+            icon: Icons.delete_outline,
+            label: 'Eliminar',
+            destructive: true,
+            onTap: () => Navigator.of(sheetContext).pop(_ItemAction.delete),
+          ),
+        ],
+      ),
+    );
+    switch (action) {
+      case _ItemAction.edit:
+        onEdit(entry, index);
+      case _ItemAction.delete:
+        onDelete(entry, index);
+      case null:
+        break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final secondary = AppTypography.body.copyWith(
@@ -281,7 +320,6 @@ class _SummaryView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         GlassSurface(
-          padding: const EdgeInsets.all(AppSpacing.cardPadding),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -294,9 +332,9 @@ class _SummaryView extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Proteína ${formatAmount(summary.totals.proteinG)} g · '
-                'Carbohidratos ${formatAmount(summary.totals.carbsG)} g · '
-                'Grasa ${formatAmount(summary.totals.fatG)} g',
+                '${formatMacroAmount('Proteína', summary.totals.proteinG)} · '
+                '${formatMacroAmount('Carbohidratos', summary.totals.carbsG)} · '
+                '${formatMacroAmount('Grasa', summary.totals.fatG)}',
                 style: secondary,
               ),
             ],
@@ -333,43 +371,22 @@ class _SummaryView extends StatelessWidget {
                                 style: secondary,
                               ),
                             ),
-                            PopupMenuButton<_ItemAction>(
+                            IconButton(
                               key: Key('item-menu-${entry.id}-$index'),
-                              enabled: actionsEnabled,
                               tooltip: 'Opciones de ${item.name}',
-                              color: AppColors.bgMid,
                               iconSize: 20,
                               icon: const Icon(
                                 Icons.more_vert,
                                 color: AppColors.textSecondary,
                               ),
-                              onSelected: (action) {
-                                if (action == _ItemAction.edit) {
-                                  onEdit(entry, index);
-                                } else {
-                                  onDelete(entry, index);
-                                }
-                              },
-                              itemBuilder: (_) => const [
-                                PopupMenuItem(
-                                  value: _ItemAction.edit,
-                                  child: Text(
-                                    'Editar',
-                                    style: TextStyle(
-                                      color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                                ),
-                                PopupMenuItem(
-                                  value: _ItemAction.delete,
-                                  child: Text(
-                                    'Eliminar',
-                                    style: TextStyle(
-                                      color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                              onPressed: actionsEnabled
+                                  ? () => _openItemActions(
+                                      context,
+                                      entry,
+                                      index,
+                                      item,
+                                    )
+                                  : null,
                             ),
                           ],
                         ),

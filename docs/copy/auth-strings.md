@@ -29,6 +29,9 @@
 | `login.error.invalidEmail` | Ingresa un correo electrónico válido. |
 | `login.error.invalidCredentials` | El correo o la contraseña no son correctos. |
 | `login.error.generic` | No pudimos iniciar sesión. Inténtalo de nuevo. |
+| `login.error.profileMissing` | No encontramos tu perfil de FitTrack360. Toca «Crear perfil» y regístrate con este mismo correo y contraseña para crear uno nuevo. |
+| `login.error.accountDeleted` | Tu cuenta de FitTrack360 ya se eliminó. Toca «Crear perfil» si quieres registrarte de nuevo. |
+| `login.recreateProfileLink` | Crear perfil |
 
 **Notas de integración**
 
@@ -67,6 +70,26 @@
 - `register.error.emailAlreadyRegistered` y `register.error.usernameAlreadyRegistered` corresponden a los conflictos 409 del API. Hoy la pantalla muestra el mensaje del servidor sin adaptarlo.
 - La casilla de consentimiento no debe aparecer marcada por defecto. La versión del aviso se envía actualmente como `privacyNoticeVersion: '1'` en el registro.
 - El aviso exige consentimiento expreso e independiente para datos personales sensibles. Esta casilla no debe interpretarse como consentimiento para datos de salud, medidas corporales o fotografías; ese consentimiento debe solicitarse cuando el usuario decida proporcionarlos.
+
+## Verificación de correo (AUD-02)
+
+Pantalla `/verificar-correo`. Se llega tras crear la cuenta con correo y contraseña o al iniciar sesión con un correo sin verificar.
+
+| Clave | Texto en español |
+| --- | --- |
+| `verifyEmail.title` | Verifica tu correo |
+| `verifyEmail.subtitle` | Un paso más para proteger tu cuenta. |
+| `verifyEmail.sentTo` | Te enviamos un enlace a {correo}. Ábrelo para verificar tu correo y después vuelve aquí. |
+| `verifyEmail.pendingFor` | Tu correo {correo} aún no está verificado. Abre el enlace que te enviamos o pide uno nuevo. |
+| `verifyEmail.spamHint` | Si no lo encuentras, revisa la carpeta de spam o de correo no deseado. |
+| `verifyEmail.confirmButton` | Ya lo verifiqué |
+| `verifyEmail.confirming` | Comprobando… |
+| `verifyEmail.resendButton` | Reenviar correo |
+| `verifyEmail.resendIn` | Reenviar en {segundos} s |
+| `verifyEmail.resent` | Te enviamos un nuevo correo de verificación. |
+| `verifyEmail.useAnotherAccount` | Usar otra cuenta |
+| `verifyEmail.error.notVerifiedYet` | Todavía no vemos tu correo verificado. Abre el enlace que te enviamos e inténtalo de nuevo. |
+| `verifyEmail.error.resendGeneric` | No pudimos reenviar el correo. Inténtalo de nuevo. |
 
 ## Recuperación de contraseña
 

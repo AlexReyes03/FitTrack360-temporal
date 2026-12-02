@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../tokens/app_colors.dart';
 import '../tokens/app_radii.dart';
 import '../tokens/app_spacing.dart';
+import '../tokens/app_typography.dart';
 import 'glass_dialog.dart';
 
 /// Abre una hoja modal inferior oscura con borde glass, asa de arrastre y
@@ -10,14 +11,21 @@ import 'glass_dialog.dart';
 ///
 /// Para listas de opciones (p. ej. «Cámara / Galería») usa
 /// [GlassSheetAction] como hijos.
+///
+/// Por defecto se abre en el navigator raíz ([useRootNavigator]) para que la
+/// hoja y su scrim cubran la barra inferior del shell, igual que los diálogos
+/// glass: con la hoja abierta no se puede cambiar de pestaña y la hoja no se
+/// queda abierta en una pestaña de atrás (#255).
 Future<T?> showGlassBottomSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   String? title,
   bool isScrollControlled = false,
+  bool useRootNavigator = true,
 }) {
   return showModalBottomSheet<T>(
     context: context,
+    useRootNavigator: useRootNavigator,
     isScrollControlled: isScrollControlled,
     showDragHandle: true,
     backgroundColor: AppColors.bgMid,
@@ -75,32 +83,37 @@ class GlassSheetAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = destructive ? AppColors.dangerText : AppColors.textPrimary;
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadii.option),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-            child: Row(
-              children: [
-                if (icon != null) ...[
-                  Icon(icon, color: color, size: 22),
-                  const SizedBox(width: AppSpacing.sm),
-                ],
-                Expanded(
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      color: color,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
+    // Se anuncia como botón («Cámara», «Editar»…), no como texto (QA-11).
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: onTap != null,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadii.option),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+              child: Row(
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, color: color, size: 22),
+                    const SizedBox(width: AppSpacing.sm),
+                  ],
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: AppTypography.cardTitle.copyWith(
+                        color: color,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

@@ -7,6 +7,8 @@ import 'package:fit_track_360/core/security/biometric_service.dart';
 import 'package:fit_track_360/core/session_storage.dart';
 import 'package:fit_track_360/features/notifications/data/push_device_lifecycle_service.dart';
 import 'package:fit_track_360/features/settings/domain/export_sharer.dart';
+import 'package:fit_track_360/features/settings/domain/privacy_notice.dart';
+import 'package:fit_track_360/features/settings/domain/privacy_repository.dart';
 import 'package:fit_track_360/features/settings/domain/profile_repository.dart';
 import 'package:fit_track_360/features/settings/domain/user_profile.dart';
 
@@ -63,9 +65,22 @@ class FakeProfileRepository implements ProfileRepository {
   int? workouts;
   Object? fetchError;
   Object? updateError;
+  Object? exportError;
+  Object? deleteError;
   String? exportJson;
+  Future<void>? deleteGate;
   final updates = <ProfileUpdate>[];
   int fetchCalls = 0;
+  int exportCalls = 0;
+  int deleteCalls = 0;
+
+  /// Resultado del DELETE: 204 (completo) o 202 (identidad pendiente, QA-06).
+  AccountDeletionResult deleteResult = AccountDeletionResult.completed;
+
+  /// Si no es null, el PATCH / la exportación esperan a que se complete, para
+  /// observar los estados intermedios.
+  Completer<void>? updateGate;
+  Completer<void>? exportGate;
 
   @override
   Future<UserProfile?> fetchProfile() async {
@@ -87,6 +102,7 @@ class FakeProfileRepository implements ProfileRepository {
   @override
   Future<UserProfile> updateProfile(ProfileUpdate update) async {
     updates.add(update);
+    if (updateGate != null) await updateGate!.future;
     if (updateError != null) throw updateError!;
     final current = profile!;
     profile = UserProfile(
@@ -102,8 +118,83 @@ class FakeProfileRepository implements ProfileRepository {
 
   @override
   Future<String> exportData() async {
+    exportCalls++;
+    if (exportGate != null) await exportGate!.future;
+    if (exportError != null) throw exportError!;
     if (exportJson == null) throw const ExportUnavailableException();
     return exportJson!;
+  }
+
+  @override
+  Future<AccountDeletionResult> deleteAccount() async {
+    deleteCalls++;
+    if (deleteGate != null) await deleteGate;
+    if (deleteError != null) throw deleteError!;
+    return deleteResult;
+  }
+}
+
+final samplePrivacyNotice = PrivacyNotice(
+  version: supportedPrivacyNoticeVersion,
+  date: DateTime(2026, 11, 16),
+  sections: const [
+    PrivacyNoticeSection(
+      title: 'Cuenta',
+      text: 'Firebase Auth gestiona el acceso a la cuenta.',
+    ),
+    PrivacyNoticeSection(
+      title: 'Salud',
+      text: 'No sustituye la atención médica ni nutricional.',
+    ),
+  ],
+);
+
+class FakePrivacyRepository implements PrivacyRepository {
+  FakePrivacyRepository({
+    PrivacyNotice? notice,
+    this.noticeError,
+    this.consentError,
+    this.consentStatus,
+    this.consentStatusError,
+  }) : notice = notice ?? samplePrivacyNotice;
+
+  PrivacyNotice? notice;
+  Object? noticeError;
+  Object? consentError;
+
+  /// Consentimiento ya registrado; null si el servidor no lo informa.
+  ConsentStatus? consentStatus;
+  Object? consentStatusError;
+  int consentStatusCalls = 0;
+  Future<void>? noticeGate;
+  Future<void>? consentGate;
+  final consents = <({String userId, String version})>[];
+  int noticeCalls = 0;
+
+  @override
+  Future<PrivacyNotice> fetchNotice() async {
+    noticeCalls++;
+    if (noticeGate != null) await noticeGate;
+    if (noticeError != null) throw noticeError!;
+    return notice!;
+  }
+
+  @override
+  Future<ConsentReceipt> registerConsent({
+    required String userId,
+    required String version,
+  }) async {
+    consents.add((userId: userId, version: version));
+    if (consentGate != null) await consentGate;
+    if (consentError != null) throw consentError!;
+    return ConsentReceipt(version: version);
+  }
+
+  @override
+  Future<ConsentStatus?> fetchConsentStatus() async {
+    consentStatusCalls++;
+    if (consentStatusError != null) throw consentStatusError!;
+    return consentStatus;
   }
 }
 

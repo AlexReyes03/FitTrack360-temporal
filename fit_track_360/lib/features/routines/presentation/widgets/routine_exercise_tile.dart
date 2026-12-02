@@ -6,6 +6,7 @@ import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
 import '../../../../design_system/tokens/app_typography.dart';
 import '../../data/routines_reader.dart';
+import '../../../exercises/presentation/exercise_display_name.dart';
 
 /// Ejercicio del detalle con su ordinal visible y objetivos opcionales.
 class RoutineExerciseTile extends StatelessWidget {
@@ -47,7 +48,7 @@ class RoutineExerciseTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  exercise.displayName,
+                  exerciseDisplayName(exercise.displayName),
                   style: AppTypography.body.copyWith(
                     fontWeight: FontWeight.w600,
                   ),

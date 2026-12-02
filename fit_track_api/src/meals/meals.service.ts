@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { MealType, type MealLog } from '@prisma/client';
+import { MealType, Prisma, type MealLog } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateMealItemDto } from './dto/create-meal-item.dto';
 import { CreateMealDto } from './dto/create-meal.dto';
@@ -84,23 +84,27 @@ export class MealsService {
     }
 
     const frozenItems = this.freezeMealItems(dto.items ?? []);
+    const photoId = dto.photoId || null;
+    if (photoId) await this.assertOwnPhoto(userId, photoId);
 
-    const meal = await this.mealLog.create({
-      data: {
-        userId,
-        eatenAt: new Date(dto.eatenAt),
-        mealType: dto.mealType,
-        notes: dto.notes ?? null,
-        photoId: dto.photoId ?? null,
-        items:
-          frozenItems.length > 0
-            ? {
-                create: frozenItems,
-              }
-            : undefined,
-      },
-      include: { items: true },
-    });
+    const meal = await this.withPhotoFkAs404(() =>
+      this.mealLog.create({
+        data: {
+          userId,
+          eatenAt: new Date(dto.eatenAt),
+          mealType: dto.mealType,
+          notes: dto.notes ?? null,
+          photoId,
+          items:
+            frozenItems.length > 0
+              ? {
+                  create: frozenItems,
+                }
+              : undefined,
+        },
+        include: { items: true },
+      }),
+    );
 
     return MealResponseDto.fromEntity(meal);
   }
@@ -152,30 +156,33 @@ export class MealsService {
 
     const frozenItems =
       dto.items !== undefined ? this.freezeMealItems(dto.items) : undefined;
+    const photoId = dto.photoId !== undefined ? dto.photoId || null : undefined;
+    if (photoId) await this.assertOwnPhoto(userId, photoId);
 
-    const updated = await this.mealLog.update({
-      where: { id },
-      data: {
-        eatenAt: dto.eatenAt ? new Date(dto.eatenAt) : undefined,
-        mealType: dto.mealType !== undefined ? dto.mealType : undefined,
-        notes:
-          dto.notes !== undefined ? (dto.notes ? dto.notes : null) : undefined,
-        photoId:
-          dto.photoId !== undefined
-            ? dto.photoId
-              ? dto.photoId
-              : null
-            : undefined,
-        items:
-          frozenItems !== undefined
-            ? {
-                deleteMany: {},
-                create: frozenItems,
-              }
-            : undefined,
-      },
-      include: { items: true },
-    });
+    const updated = await this.withPhotoFkAs404(() =>
+      this.mealLog.update({
+        where: { id },
+        data: {
+          eatenAt: dto.eatenAt ? new Date(dto.eatenAt) : undefined,
+          mealType: dto.mealType !== undefined ? dto.mealType : undefined,
+          notes:
+            dto.notes !== undefined
+              ? dto.notes
+                ? dto.notes
+                : null
+              : undefined,
+          photoId,
+          items:
+            frozenItems !== undefined
+              ? {
+                  deleteMany: {},
+                  create: frozenItems,
+                }
+              : undefined,
+        },
+        include: { items: true },
+      }),
+    );
 
     return MealResponseDto.fromEntity(updated);
   }
@@ -192,6 +199,41 @@ export class MealsService {
     await this.mealLog.delete({
       where: { id },
     });
+  }
+
+  /**
+   * AUD-06: `photoId` solo puede apuntar a una foto del mismo usuario. Una foto
+   * ajena o inexistente responde 404 (regla S4, nunca 403) antes de guardar.
+   */
+  private async assertOwnPhoto(userId: string, photoId: string): Promise<void> {
+    const photo = await this.prisma.photo.findFirst({
+      where: { id: photoId, userId },
+      select: { id: true },
+    });
+    if (!photo) throw new NotFoundException('Foto no encontrada');
+  }
+
+  /**
+   * Si la foto se borra entre la comprobación y el guardado, la FK
+   * `MealLog_photoId_fkey` rechaza la escritura (P2003): se responde el mismo
+   * 404 en lugar de un 500.
+   */
+  private async withPhotoFkAs404<T>(write: () => Promise<T>): Promise<T> {
+    try {
+      return await write();
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2003' &&
+        // Prisma 6 informa `constraint`; versiones previas, `field_name`.
+        String(error.meta?.constraint ?? error.meta?.field_name ?? '').includes(
+          'photoId',
+        )
+      ) {
+        throw new NotFoundException('Foto no encontrada');
+      }
+      throw error;
+    }
   }
 
   async getDailySummary(

@@ -134,8 +134,29 @@ void main() {
       }
     });
 
-    test('scrim es negro translúcido', () {
-      expect(AppColors.scrim, const Color(0x99000000));
+    test('scrim es bgDeep translúcido al 80 %', () {
+      expect(AppColors.scrim, const Color(0xCC07080C));
+      expect(AppColors.scrim.withValues(alpha: 1), AppColors.bgDeep);
+      expect(AppColors.scrim.a, closeTo(0.80, 0.003));
+    });
+
+    test('variante neutral de StatusBanner', () {
+      expect(AppColors.neutralFill, const Color(0x14FFFFFF));
+      expect(AppColors.neutralBorder, const Color(0x33FFFFFF));
+      expect(AppColors.neutralText, AppColors.zinc100);
+      expect(AppColors.neutralFill.a, closeTo(0.08, 0.003));
+      expect(AppColors.neutralBorder.a, closeTo(0.20, 0.003));
+    });
+
+    test('degradado de GlassSurface coincide con los literales actuales', () {
+      expect(AppColors.glassSurfaceTop, const Color(0x16FFFFFF));
+      expect(AppColors.glassSurfaceMid, const Color(0x07FFFFFF));
+      expect(AppColors.glassSurfaceBottom, const Color(0x0DFFFFFF));
+    });
+
+    test('ctaShadow es el halo blanco al 18 % de PrimaryButton', () {
+      expect(AppColors.ctaShadow, const Color(0x2EFFFFFF));
+      expect(AppColors.ctaShadow.a, closeTo(0.18, 0.003));
     });
 
     test('tokens de gráfica', () {
@@ -171,7 +192,9 @@ void main() {
     });
 
     test('alias semánticos para tarjetas y secciones', () {
-      expect(AppSpacing.cardPadding, AppSpacing.md);
+      expect(AppSpacing.cardPadding, 20);
+      expect(AppSpacing.cardPadding, lessThan(AppSpacing.md));
+      expect(AppSpacing.cardPadding, greaterThan(AppSpacing.base));
       expect(AppSpacing.sectionGap, AppSpacing.base);
     });
   });
@@ -232,6 +255,18 @@ void main() {
         AppTypography.headline,
         size: 22,
         weight: FontWeight.w800,
+        color: AppColors.textPrimary,
+      );
+      expectStyle(
+        AppTypography.dialogTitle,
+        size: 20,
+        weight: FontWeight.w800,
+        color: AppColors.textPrimary,
+      );
+      expectStyle(
+        AppTypography.emptyStateTitle,
+        size: 17,
+        weight: FontWeight.w700,
         color: AppColors.textPrimary,
       );
       expectStyle(
@@ -302,6 +337,8 @@ void main() {
         AppTypography.pageTitle.fontSize!,
         AppTypography.authTitle.fontSize!,
         AppTypography.headline.fontSize!,
+        AppTypography.dialogTitle.fontSize!,
+        AppTypography.emptyStateTitle.fontSize!,
         AppTypography.sectionTitle.fontSize!,
         AppTypography.cardTitle.fontSize!,
         AppTypography.label.fontSize!,

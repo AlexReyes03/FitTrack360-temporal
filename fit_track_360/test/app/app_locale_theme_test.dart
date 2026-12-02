@@ -93,6 +93,34 @@ double _chroma(Color c) {
       channels.reduce((a, b) => a < b ? a : b);
 }
 
+/// Textos del diálogo escritos en mayúsculas sostenidas (p. ej. «ACEPTAR»).
+List<String> _shoutedTexts(WidgetTester tester) => [
+  for (final rt in tester.widgetList<RichText>(
+    find.descendant(of: find.byType(Dialog), matching: find.byType(RichText)),
+  ))
+    if (RegExp(r'[A-ZÁÉÍÓÚÑ]{3,}').hasMatch(rt.text.toPlainText()) &&
+        rt.text.toPlainText() == rt.text.toPlainText().toUpperCase())
+      rt.text.toPlainText(),
+];
+
+/// Los botones de acción comparten estilo: mismo color y mismo peso.
+void _expectSameActionStyle(WidgetTester tester) {
+  TextStyle styleOf(String label) => tester
+      .widget<RichText>(
+        find.descendant(
+          of: find.widgetWithText(TextButton, label),
+          matching: find.byType(RichText),
+        ),
+      )
+      .text
+      .style!;
+  final cancel = styleOf('Cancelar');
+  final accept = styleOf('Aceptar');
+  expect(accept.color, cancel.color);
+  expect(accept.color, AppColors.accentWhite);
+  expect(accept.fontWeight, cancel.fontWeight);
+}
+
 bool _isTealish(Color c) {
   final hsv = HSVColor.fromColor(c);
   return hsv.saturation > 0.2 && hsv.hue >= 150 && hsv.hue <= 200;
@@ -123,6 +151,7 @@ void main() {
         final context = tester.element(find.byType(Navigator).first);
         expect(Localizations.localeOf(context), const Locale('es', 'MX'));
         expect(MaterialLocalizations.of(context).cancelButtonLabel, 'Cancelar');
+        expect(MaterialLocalizations.of(context).okButtonLabel, 'Aceptar');
         expect(
           MaterialLocalizations.of(context).copyButtonLabel.toLowerCase(),
           'copiar',
@@ -151,6 +180,11 @@ void main() {
       expect(find.text('Cancelar'), findsOneWidget);
       expect(find.text('Cancel'), findsNothing);
       expect(find.textContaining('noviembre'), findsWidgets);
+      // es_MX trae «ACEPTAR» en mayúsculas junto a «Cancelar»: se unifica.
+      expect(find.text('Aceptar'), findsOneWidget);
+      expect(find.text('ACEPTAR'), findsNothing);
+      expect(_shoutedTexts(tester), isEmpty);
+      _expectSameActionStyle(tester);
 
       final colors = _paintedColors(tester).toList();
       expect(colors, contains(AppColors.accentWhite));
@@ -173,9 +207,19 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Cancelar'), findsOneWidget);
+      expect(find.text('Aceptar'), findsOneWidget);
+      expect(find.text('ACEPTAR'), findsNothing);
+      expect(_shoutedTexts(tester), isEmpty);
+      _expectSameActionStyle(tester);
+      // 24 h es intencional: es_MX usa «H:mm» (#224, glosario #254: «7:05»).
       expect(find.text('18'), findsWidgets);
       expect(find.text('PM'), findsNothing);
       expect(find.text('p.m.'), findsNothing);
+      final context = tester.element(find.byType(Dialog));
+      expect(
+        MaterialLocalizations.of(context).timeOfDayFormat(),
+        TimeOfDayFormat.H_colon_mm,
+      );
 
       final colors = _paintedColors(tester).toList();
       expect(colors, contains(AppColors.accentWhite));

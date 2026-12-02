@@ -7,8 +7,10 @@ import '../../../core/network/api_client.dart';
 import '../../../design_system/tokens/app_spacing.dart';
 import '../../notifications/data/push_device_lifecycle_service.dart';
 import '../../notifications/presentation/notifications_scope.dart';
+import '../../notifications/presentation/open_internal_route.dart';
 import '../../notifications/presentation/push_device_scope.dart';
 import 'widgets/app_shell_header.dart';
+import 'widgets/app_shell_tab_scope.dart';
 import 'widgets/glass_bottom_nav_bar.dart';
 import 'widgets/home_navigation_shell.dart';
 
@@ -37,8 +39,8 @@ const List<GlassNavDestination> appShellDestinations = [
   ),
   GlassNavDestination(
     label: 'Progreso',
-    icon: Icons.photo_camera_outlined,
-    selectedIcon: Icons.photo_camera_rounded,
+    icon: Icons.trending_up_outlined,
+    selectedIcon: Icons.trending_up_rounded,
   ),
   GlassNavDestination(
     label: 'Perfil',
@@ -74,6 +76,21 @@ class _AppShellPageState extends State<AppShellPage> {
   PushDeviceLifecycle? _pushDeviceService;
   PushDeviceLifecycle? _ownedPushDeviceService;
   bool _providesPushDeviceScope = false;
+  late final ValueNotifier<int> _currentTab = ValueNotifier(
+    widget.navigationShell.currentIndex,
+  );
+
+  @override
+  void didUpdateWidget(AppShellPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final index = widget.navigationShell.currentIndex;
+    if (index == _currentTab.value) return;
+    // Se publica tras el frame: los oyentes (Inicio) pueden recargar y
+    // notificar sin marcar widgets durante el build del shell.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _currentTab.value = widget.navigationShell.currentIndex;
+    });
+  }
 
   @override
   void didChangeDependencies() {
@@ -115,6 +132,7 @@ class _AppShellPageState extends State<AppShellPage> {
       unawaited(ownedPush.dispose());
     }
     _ownedClient?.dispose();
+    _currentTab.dispose();
     super.dispose();
   }
 
@@ -126,7 +144,8 @@ class _AppShellPageState extends State<AppShellPage> {
         padding: const EdgeInsets.fromLTRB(AppSpacing.md, 10, AppSpacing.md, 4),
         child: AppShellHeader(
           unreadCount: notifications?.unreadCount ?? 0,
-          onNotificationsTap: () => context.push('/app/notificaciones'),
+          onNotificationsTap: () =>
+              openInternalRoute(context, '/app/notificaciones'),
         ),
       ),
       destinations: appShellDestinations,
@@ -135,7 +154,10 @@ class _AppShellPageState extends State<AppShellPage> {
         index,
         initialLocation: index == widget.navigationShell.currentIndex,
       ),
-      body: widget.navigationShell,
+      body: AppShellTabScope(
+        currentTab: _currentTab,
+        child: widget.navigationShell,
+      ),
     );
     if (_providesPushDeviceScope && _pushDeviceService != null) {
       return PushDeviceScope(service: _pushDeviceService!, child: shell);

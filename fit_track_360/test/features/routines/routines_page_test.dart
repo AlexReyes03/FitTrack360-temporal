@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fit_track_360/core/network/api_client.dart';
-import 'package:fit_track_360/design_system/components/page_header.dart';
-import 'package:fit_track_360/design_system/components/secondary_button.dart';
+import 'package:fit_track_360/core/widgets/remote_state_views.dart';
+import 'package:fit_track_360/design_system/components/primary_button.dart';
 import 'package:fit_track_360/features/auth/data/auth_api.dart';
 import 'package:fit_track_360/features/routines/data/routines_reader.dart';
 import 'package:flutter/material.dart';
@@ -41,7 +41,7 @@ void main() {
     reader.listGate!.complete([]);
     await tester.pumpAndSettle();
 
-    expect(find.text('Aún no tienes rutinas.'), findsOneWidget);
+    expect(find.text('Aún no tienes rutinas'), findsOneWidget);
   });
 
   testWidgets('muestra las rutinas con sus métricas', (tester) async {
@@ -68,16 +68,29 @@ void main() {
     expect(find.text('3 series'), findsOneWidget);
   });
 
-  testWidgets('muestra el vacío y permite actualizar', (tester) async {
+  testWidgets('muestra el vacío común del DS y permite actualizar', (
+    tester,
+  ) async {
     final reader = FakeRoutinesReader();
 
     await tester.pumpWidget(routinesTestApp(reader));
     await tester.pumpAndSettle();
 
-    expect(find.text('Aún no tienes rutinas.'), findsOneWidget);
+    // QA-07 (#294): mismo estado vacío que el resto de pantallas, con acción.
+    final empty = find.byType(RemoteEmptyView);
+    expect(empty, findsOneWidget);
+    expect(
+      find.descendant(of: empty, matching: find.text('Aún no tienes rutinas')),
+      findsOneWidget,
+    );
+    final action = find.descendant(
+      of: empty,
+      matching: find.widgetWithText(PrimaryButton, 'Actualizar'),
+    );
+    expect(action, findsOneWidget);
 
     reader.routines = [_summary(name: 'Fuerza')];
-    await tester.tap(find.text('Actualizar'));
+    await tester.tap(action);
     await tester.pumpAndSettle();
 
     expect(find.text('Fuerza'), findsOneWidget);
@@ -96,8 +109,7 @@ void main() {
 
     reader.listError = null;
     reader.routines = [_summary(name: 'Fuerza')];
-    expect(find.byType(TextButton), findsNothing);
-    await tester.tap(find.widgetWithText(SecondaryButton, 'Reintentar'));
+    await tester.tap(find.text('Reintentar'));
     await tester.pumpAndSettle();
 
     expect(find.text('Fuerza'), findsOneWidget);
@@ -137,7 +149,6 @@ void main() {
     await tester.pumpWidget(routinesTestApp(reader));
     await tester.pumpAndSettle();
 
-    expect(find.byType(PageHeader), findsOneWidget);
     await tester.tap(find.byTooltip('Volver'));
     await tester.pumpAndSettle();
 

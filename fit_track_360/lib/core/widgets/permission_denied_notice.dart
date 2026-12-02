@@ -7,6 +7,10 @@ import '../../design_system/tokens/app_spacing.dart';
 
 /// Aviso visual no bloqueante para estados de permiso denegado (P2/O5).
 ///
+/// Sirve para cualquier permiso (ubicación, cámara, galería, notificaciones):
+/// el [message] es obligatorio para que cada pantalla explique qué permiso
+/// falta y qué alternativa tiene la persona.
+///
 /// Widget puramente presentacional con estética Liquid Glass (variante Warning
 /// de StatusBanner). No invoca plugins de permisos ni navega; todas las
 /// acciones se inyectan mediante callbacks opcionales.
@@ -14,10 +18,8 @@ class PermissionDeniedNotice extends StatelessWidget {
   const PermissionDeniedNotice({
     super.key,
     this.title = 'Permiso denegado',
-    this.message =
-        'Puedes continuar usando la selección manual de zona o habilitar el '
-        'permiso desde los ajustes del dispositivo.',
-    this.icon = Icons.location_off_rounded,
+    required this.message,
+    this.icon = Icons.block_rounded,
     this.actionLabel,
     this.onAction,
     this.secondaryActionLabel,

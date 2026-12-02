@@ -1,5 +1,6 @@
 import 'package:fit_track_360/design_system/components/secondary_button.dart';
 import 'package:fit_track_360/design_system/tokens/app_colors.dart';
+import 'package:fit_track_360/design_system/tokens/app_typography.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -41,7 +42,7 @@ void main() {
       expect(taps, 1);
     });
 
-    testWidgets('compacto: pill de 36 dp con área táctil de 48 dp', (
+    testWidgets('compacto: pill de 40 dp con área táctil de 48 dp', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -59,13 +60,16 @@ void main() {
         find.byKey(const ValueKey('secondary-button-surface')),
       );
       expect(surface.height, lessThan(48));
-      expect(surface.height, greaterThanOrEqualTo(36));
+      expect(surface.height, 40);
       expect(
         tester.getSize(find.byType(SecondaryButton)).height,
         greaterThanOrEqualTo(48),
       );
       expect(find.byIcon(Icons.chevron_right), findsOneWidget);
-      expect(tester.widget<Text>(find.text('Ver todo')).style?.fontSize, 13);
+      expect(
+        tester.widget<Text>(find.text('Ver todo')).style?.fontSize,
+        AppTypography.label.fontSize,
+      );
     });
 
     testWidgets('destructivo: relleno y texto de la paleta danger', (

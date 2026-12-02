@@ -51,6 +51,7 @@ void main() {
     await tester.pumpWidget(
       dsHarness(
         PermissionDeniedNotice(
+          message: 'Elige una zona manualmente para continuar.',
           actionLabel: 'Usar zona manual',
           onAction: () {},
           secondaryActionLabel: 'Abrir ajustes',

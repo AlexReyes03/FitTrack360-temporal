@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../tokens/app_colors.dart';
 import '../tokens/app_radii.dart';
 import '../tokens/app_spacing.dart';
+import '../tokens/app_typography.dart';
 
 /// Variante de [StatusBanner].
 ///
@@ -38,18 +39,16 @@ class StatusBannerPalette {
         text: AppColors.warningText,
         icon: Icons.info_outline_rounded,
       ),
-      // El doc pide blanco @ 8 % / @ 20 %; se usan los tokens glass más
-      // cercanos. Cambiar a tokens `neutralFill`/`neutralBorder` de #221.
       StatusBannerVariant.neutral => const StatusBannerPalette(
-        fill: AppColors.glassFillStrong,
-        border: AppColors.glassBorderStrong,
-        text: AppColors.zinc100,
+        fill: AppColors.neutralFill,
+        border: AppColors.neutralBorder,
+        text: AppColors.neutralText,
         icon: Icons.info_outline_rounded,
       ),
       StatusBannerVariant.success => const StatusBannerPalette(
-        fill: AppColors.glassFillStrong,
-        border: AppColors.glassBorderStrong,
-        text: AppColors.zinc100,
+        fill: AppColors.neutralFill,
+        border: AppColors.neutralBorder,
+        text: AppColors.neutralText,
         icon: Icons.check_circle_outline_rounded,
       ),
       StatusBannerVariant.danger => const StatusBannerPalette(
@@ -64,7 +63,8 @@ class StatusBannerPalette {
 
 /// Aviso de estado del DS (Warning / Neutral / Success / Danger).
 ///
-/// Anatomía: ícono → título opcional (15, w700) → mensaje (13.5) →
+/// Anatomía: ícono → título opcional ([AppTypography.bannerTitle]) → mensaje
+/// ([AppTypography.bannerBody]) →
 /// [action] opcional a todo el ancho debajo del texto, o [trailing] compacto
 /// a la derecha (p. ej. «Reintentar» en el aviso sin conexión).
 ///
@@ -81,6 +81,7 @@ class StatusBanner extends StatelessWidget {
     this.action,
     this.trailing,
     this.liveRegion = true,
+    this.radius = AppRadii.banner,
   });
 
   final StatusBannerVariant variant;
@@ -98,6 +99,10 @@ class StatusBanner extends StatelessWidget {
 
   final bool liveRegion;
 
+  /// Radio de las esquinas. Por defecto [AppRadii.banner]; los estados
+  /// remotos usan [AppRadii.state] para igualar la tarjeta de carga y vacío.
+  final double radius;
+
   @override
   Widget build(BuildContext context) {
     final palette = StatusBannerPalette.of(variant);
@@ -110,17 +115,13 @@ class StatusBanner extends StatelessWidget {
         if (hasTitle) ...[
           Text(
             title!,
-            style: TextStyle(
-              color: palette.text,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-            ),
+            style: AppTypography.bannerTitle.copyWith(color: palette.text),
           ),
           const SizedBox(height: 4),
         ],
         Text(
           message,
-          style: TextStyle(color: palette.text, fontSize: 13.5, height: 1.45),
+          style: AppTypography.bannerBody.copyWith(color: palette.text),
         ),
       ],
     );
@@ -129,14 +130,14 @@ class StatusBanner extends StatelessWidget {
       container: true,
       liveRegion: liveRegion,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadii.banner),
+        borderRadius: BorderRadius.circular(radius),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
           child: DecoratedBox(
             key: ValueKey('status-banner-${variant.name}'),
             decoration: BoxDecoration(
               color: palette.fill,
-              borderRadius: BorderRadius.circular(AppRadii.banner),
+              borderRadius: BorderRadius.circular(radius),
               border: Border.all(color: palette.border),
             ),
             child: Padding(

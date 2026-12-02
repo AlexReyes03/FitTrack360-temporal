@@ -54,6 +54,11 @@ class AppColors {
   static const Color dangerBorder = Color(0x73F87171);
   static const Color dangerText = Color(0xFFFECACA);
 
+  /// Variante neutral: relleno blanco 8 %, borde blanco 20 %, texto zinc100.
+  static const Color neutralFill = Color(0x14FFFFFF);
+  static const Color neutralBorder = Color(0x33FFFFFF);
+  static const Color neutralText = zinc100;
+
   // Boton destructivo (Liquid Glass rojo)
   static const Color dangerSolidTop = Color(0xFFEF4444);
   static const Color dangerSolidMid = Color(0xFFDC2626);
@@ -66,8 +71,16 @@ class AppColors {
   /// Sombra exterior de GlassSurface y de la barra de navegación (78 % negro).
   static const Color glassShadow = Color(0xC7000000);
 
-  /// Velo bajo hojas modales y diálogos (60 % negro).
-  static const Color scrim = Color(0x99000000);
+  /// Velo bajo hojas modales y diálogos ([bgDeep] al 80 %). Mismo valor que
+  /// la barrera de GlassDialog y GlassBottomSheet.
+  static const Color scrim = Color(0xCC07080C);
+
+  // GlassSurface
+  /// Degradado diagonal del relleno de GlassSurface (superior, medio,
+  /// inferior): blanco 8.6 % / 2.7 % / 5.1 %.
+  static const Color glassSurfaceTop = Color(0x16FFFFFF);
+  static const Color glassSurfaceMid = Color(0x07FFFFFF);
+  static const Color glassSurfaceBottom = Color(0x0DFFFFFF);
 
   // Superficies glass derivadas (blanco translúcido). Sustituyen a
   // `Colors.white.withValues(alpha: x)`; ver tabla de mapeo en
@@ -89,6 +102,9 @@ class AppColors {
 
   /// Borde casi blanco de PrimaryButton y controles activos (blanco 85 %).
   static const Color ctaBorder = Color(0xD9FFFFFF);
+
+  /// Halo exterior de PrimaryButton en reposo (blanco 18 %).
+  static const Color ctaShadow = Color(0x2EFFFFFF);
 
   /// Borde de radio/checkbox inactivo (blanco 32 %).
   static const Color controlBorderIdle = Color(0x52FFFFFF);

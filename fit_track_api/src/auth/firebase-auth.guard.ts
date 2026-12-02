@@ -39,7 +39,11 @@ export class FirebaseAuthGuard implements CanActivate {
       throw new UnauthorizedException('Token requerido');
     }
 
-    const idToken = header.slice('Bearer '.length);
+    const idToken = header.slice('Bearer '.length).trim();
+    if (!idToken) {
+      // `Bearer ` sin token: no se consulta a Firebase con una cadena vacía.
+      throw new UnauthorizedException('Token requerido');
+    }
     let verified;
     try {
       verified = await this.verifier.verifyIdToken(idToken);
@@ -47,7 +51,7 @@ export class FirebaseAuthGuard implements CanActivate {
       if (error instanceof ServiceUnavailableException) {
         throw error;
       }
-      throw new UnauthorizedException('Token invalido');
+      throw new UnauthorizedException('Token inválido');
     }
 
     const user = await this.prisma.user.findUnique({

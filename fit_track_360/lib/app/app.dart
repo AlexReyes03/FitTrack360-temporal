@@ -8,11 +8,17 @@ import '../core/session_storage.dart';
 import '../design_system/tokens/app_colors.dart';
 import '../design_system/tokens/app_radii.dart';
 import '../design_system/tokens/app_typography.dart';
+import '../features/notifications/data/firebase_push_message_source.dart';
 import '../features/notifications/data/notifications_api_repository.dart';
 import '../features/notifications/data/push_device_lifecycle_service.dart';
+import '../features/notifications/domain/push_deep_link.dart';
+import '../features/notifications/domain/push_message_source.dart';
 import '../features/notifications/presentation/notifications_scope.dart';
 import '../features/notifications/presentation/notifications_view_model.dart';
 import '../features/notifications/presentation/push_device_scope.dart';
+import '../features/notifications/presentation/push_notification_coordinator.dart';
+import '../features/notifications/presentation/push_notifications_scope.dart';
+import 'fit_track_material_localizations.dart';
 import 'router.dart';
 
 /// Idioma único de la app: español de México (pickers, menú de texto y
@@ -23,7 +29,8 @@ const List<Locale> fitTrackSupportedLocales = <Locale>[fitTrackLocale];
 
 const List<LocalizationsDelegate<dynamic>> fitTrackLocalizationsDelegates =
     <LocalizationsDelegate<dynamic>>[
-      GlobalMaterialLocalizations.delegate,
+      // «Aceptar» en vez de «ACEPTAR» en los pickers (ver la clase).
+      FitTrackMaterialLocalizations.delegate,
       GlobalWidgetsLocalizations.delegate,
       GlobalCupertinoLocalizations.delegate,
     ];
@@ -44,18 +51,16 @@ WidgetStateColor _selectedText({Color idle = AppColors.textPrimary}) =>
       return idle;
     });
 
+/// «Cancelar» y «Aceptar» comparten color y peso (sin mayúsculas sostenidas).
 final ButtonStyle _pickerActionStyle = TextButton.styleFrom(
   foregroundColor: AppColors.accentWhite,
+  textStyle: const TextStyle(fontWeight: FontWeight.w600),
 );
 
 const ShapeBorder _pickerShape = RoundedRectangleBorder(
   borderRadius: BorderRadius.all(Radius.circular(AppRadii.card)),
   side: BorderSide(color: AppColors.glassBorder),
 );
-
-/// Velo de diálogos y hojas. Sin token de scrim: `bgDeep` al 80 %.
-/// Cambiar a token `scrim` de #221 (mismo valor que `glassBarrierColor`).
-final Color _scrim = AppColors.bgDeep.withValues(alpha: 0.8);
 
 /// Chips monocromos: seleccionado en accentWhite con texto textOnAccent; en
 /// reposo vidrio tenue. Evita el teal/silver de `secondaryContainer`.
@@ -75,15 +80,11 @@ final ChipThemeData _chipTheme = ChipThemeData(
     ),
   ),
   shape: const StadiumBorder(),
-  labelStyle: TextStyle(
+  labelStyle: AppTypography.label.copyWith(
     color: _selectedText(idle: AppColors.zinc200),
-    fontSize: 14,
-    fontWeight: FontWeight.w600,
   ),
-  secondaryLabelStyle: const TextStyle(
+  secondaryLabelStyle: AppTypography.label.copyWith(
     color: AppColors.textOnAccent,
-    fontSize: 14,
-    fontWeight: FontWeight.w600,
   ),
   iconTheme: const IconThemeData(color: AppColors.textPrimary, size: 18),
 );
@@ -167,14 +168,9 @@ final ThemeData fitTrackDarkTheme = ThemeData(
   dialogTheme: DialogThemeData(
     backgroundColor: AppColors.bgMid,
     surfaceTintColor: Colors.transparent,
-    barrierColor: _scrim,
+    barrierColor: AppColors.scrim,
     shape: _pickerShape,
-    titleTextStyle: const TextStyle(
-      color: AppColors.textPrimary,
-      fontSize: 20,
-      fontWeight: FontWeight.w800,
-      letterSpacing: -0.3,
-    ),
+    titleTextStyle: AppTypography.dialogTitle,
     contentTextStyle: AppTypography.body.copyWith(
       color: AppColors.textSecondary,
     ),
@@ -197,7 +193,7 @@ final ThemeData fitTrackDarkTheme = ThemeData(
     backgroundColor: AppColors.bgMid,
     modalBackgroundColor: AppColors.bgMid,
     surfaceTintColor: Colors.transparent,
-    modalBarrierColor: _scrim,
+    modalBarrierColor: AppColors.scrim,
     elevation: 0,
     modalElevation: 0,
     showDragHandle: true,
@@ -243,13 +239,21 @@ final ThemeData fitTrackDarkTheme = ThemeData(
 );
 
 class FitTrackApp extends StatefulWidget {
-  const FitTrackApp({super.key, this.notifications, this.pushDeviceService});
+  const FitTrackApp({
+    super.key,
+    this.notifications,
+    this.pushDeviceService,
+    this.pushMessageSource,
+  });
 
   /// Inyectable en pruebas; en runtime se crea con el API real.
   final NotificationsViewModel? notifications;
 
   /// Inyectable en pruebas; en runtime se crea una sola instancia compartida.
   final PushDeviceLifecycle? pushDeviceService;
+
+  /// Inyectable en pruebas; en runtime envuelve `firebase_messaging`.
+  final PushMessageSource? pushMessageSource;
 
   @override
   State<FitTrackApp> createState() => _FitTrackAppState();
@@ -261,6 +265,9 @@ class _FitTrackAppState extends State<FitTrackApp> {
   late final bool _ownsNotifications;
   late final PushDeviceLifecycle _pushDeviceService;
   late final bool _ownsPushDeviceService;
+  late final PushNotificationCoordinator _pushCoordinator;
+  final GlobalKey<ScaffoldMessengerState> _messengerKey =
+      GlobalKey<ScaffoldMessengerState>();
 
   ApiClient _ensureApiClient() => _apiClient ??= ApiClient();
 
@@ -287,15 +294,60 @@ class _FitTrackAppState extends State<FitTrackApp> {
       );
     }
 
+    _pushCoordinator = PushNotificationCoordinator(
+      source: widget.pushMessageSource ?? FirebasePushMessageSource(),
+      navigator: GoRouterDeepLinkNavigator(appRouter),
+      inbox: _notifications,
+      hasSession: _hasSession,
+    )..onForegroundNotice = _showForegroundNotice;
+    unawaited(_pushCoordinator.start());
+
     appSessionInvalidations.addListener(_onSessionInvalidated);
   }
 
+  static Future<bool> _hasSession() async {
+    final token = await appSessionStorage.readAccessToken();
+    return token != null && token.trim().isNotEmpty;
+  }
+
+  /// NOTIF-FE-03.1: aviso no intrusivo con acceso directo al destino.
+  void _showForegroundNotice(PushPayload payload) {
+    final messenger = _messengerKey.currentState;
+    final text = payload.title ?? payload.body;
+    if (messenger == null || text == null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            text,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: AppColors.textPrimary),
+          ),
+          backgroundColor: AppColors.bgMid,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 4),
+          persist: false,
+          action: SnackBarAction(
+            label: 'Ver',
+            textColor: AppColors.textPrimary,
+            onPressed: () => unawaited(_pushCoordinator.openPayload(payload)),
+          ),
+        ),
+      );
+  }
+
   /// Una sesión expirada o cerrada no debe dejar avisos de la cuenta anterior.
-  void _onSessionInvalidated() => _notifications.clearOnLogout();
+  void _onSessionInvalidated() {
+    _notifications.clearOnLogout();
+    _pushCoordinator.clearPending();
+  }
 
   @override
   void dispose() {
     appSessionInvalidations.removeListener(_onSessionInvalidated);
+    unawaited(_pushCoordinator.dispose());
     if (_ownsNotifications) _notifications.dispose();
     if (_ownsPushDeviceService) {
       unawaited(_pushDeviceService.dispose());
@@ -308,17 +360,21 @@ class _FitTrackAppState extends State<FitTrackApp> {
   Widget build(BuildContext context) {
     return PushDeviceScope(
       service: _pushDeviceService,
-      child: NotificationsScope(
-        notifier: _notifications,
-        child: MaterialApp.router(
-          title: 'FitTrack360',
-          locale: fitTrackLocale,
-          supportedLocales: fitTrackSupportedLocales,
-          localizationsDelegates: fitTrackLocalizationsDelegates,
-          themeMode: ThemeMode.dark,
-          theme: fitTrackDarkTheme,
-          darkTheme: fitTrackDarkTheme,
-          routerConfig: appRouter,
+      child: PushNotificationsScope(
+        coordinator: _pushCoordinator,
+        child: NotificationsScope(
+          notifier: _notifications,
+          child: MaterialApp.router(
+            title: 'FitTrack360',
+            scaffoldMessengerKey: _messengerKey,
+            locale: fitTrackLocale,
+            supportedLocales: fitTrackSupportedLocales,
+            localizationsDelegates: fitTrackLocalizationsDelegates,
+            themeMode: ThemeMode.dark,
+            theme: fitTrackDarkTheme,
+            darkTheme: fitTrackDarkTheme,
+            routerConfig: appRouter,
+          ),
         ),
       ),
     );

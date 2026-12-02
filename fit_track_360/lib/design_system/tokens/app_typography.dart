@@ -74,6 +74,21 @@ class AppTypography {
     color: AppColors.textPrimary,
   );
 
+  /// Título de GlassDialog (confirmaciones, avisos modales).
+  static const TextStyle dialogTitle = TextStyle(
+    fontWeight: FontWeight.w800,
+    fontSize: 20,
+    letterSpacing: -0.3,
+    color: AppColors.textPrimary,
+  );
+
+  /// Título de estado vacío (RemoteEmptyView): sin datos todavía.
+  static const TextStyle emptyStateTitle = TextStyle(
+    fontWeight: FontWeight.w700,
+    fontSize: 17,
+    color: AppColors.textPrimary,
+  );
+
   /// Título de sección/tarjeta principal de una pantalla.
   static const TextStyle sectionTitle = TextStyle(
     fontWeight: FontWeight.w700,

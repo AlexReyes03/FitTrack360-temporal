@@ -18,9 +18,10 @@ class AppSpacing {
   static const double lg = 32;
   static const double contentMaxWidth = 760;
 
-  /// Padding interior de toda tarjeta glass (Inicio, Progreso, Comidas,
-  /// Perfil). Igual al padding por defecto de GlassSurface.
-  static const double cardPadding = md;
+  /// Padding interior de las tarjetas glass de contenido (Inicio, Progreso,
+  /// Tracker, Comidas, Perfil). Valor propio de 20, separado de [md] (24):
+  /// es lo acordado y conserva el padding que ya usan esas pantallas.
+  static const double cardPadding = 20;
 
   /// Separación vertical entre tarjetas/secciones de una pantalla.
   static const double sectionGap = base;

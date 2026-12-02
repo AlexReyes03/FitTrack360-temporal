@@ -117,7 +117,13 @@ void main() {
       expect(find.text('Reintentar'), findsNothing);
       expect(find.byKey(const Key('privacy-load-login')), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('privacy-load-login')));
+      // La llave marca el error de sesión (RemoteErrorView); se toca su CTA.
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('privacy-load-login')),
+          matching: find.text('Iniciar sesión'),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('login'), findsOneWidget);
@@ -193,7 +199,7 @@ void main() {
 
       await _accept(tester);
 
-      expect(find.text('Registrando...'), findsOneWidget);
+      expect(find.text('Registrando…'), findsOneWidget);
       expect(
         find.byKey(const Key('privacy-consent-confirmation')),
         findsNothing,

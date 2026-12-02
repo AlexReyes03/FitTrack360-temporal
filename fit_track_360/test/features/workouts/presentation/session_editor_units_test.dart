@@ -100,7 +100,7 @@ void main() {
       vm.setWeight(0, 0, '2204');
       expect(vm.weightError(0, 0), isNull);
       vm.setWeight(0, 0, '2300');
-      expect(vm.weightError(0, 0), 'De 0 a 2204 lb');
+      expect(vm.weightError(0, 0), 'De 0 a 2204.6 lb');
       expect(vm.isValid, isFalse);
     });
   });

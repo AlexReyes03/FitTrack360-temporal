@@ -43,4 +43,32 @@ void main() {
     expect(BodyWeightLimits.minKg, 20);
     expect(BodyWeightLimits.maxKg, 500);
   });
+
+  group('medidas opcionales con las cotas del API (AUD-08)', () {
+    test('coinciden con BODY_METRIC_LIMITS', () {
+      expect(BodyMetricLimits.maxBodyFatPercent, 100);
+      expect(BodyMetricLimits.maxWaistCm, 300);
+    });
+
+    test('grasa corporal: vacía es válida, de 0 a 100', () {
+      expect(validateBodyFatPercent('  '), (value: null, error: null));
+      expect(validateBodyFatPercent('0').value, 0);
+      expect(validateBodyFatPercent('18,5').value, 18.5);
+      expect(validateBodyFatPercent('100').value, 100);
+      for (final input in ['100.01', '-1', 'abc', '1e3']) {
+        expect(validateBodyFatPercent(input).error, kBodyFatInvalidError);
+      }
+    });
+
+    test('cintura: mayor a 0 y hasta 300 cm', () {
+      expect(validateWaistCm(''), (value: null, error: null));
+      expect(validateWaistCm('81,5').value, 81.5);
+      expect(validateWaistCm('300').value, 300);
+      for (final input in ['300.01', '301', '0', '-5', 'abc']) {
+        final result = validateWaistCm(input);
+        expect(result.value, isNull, reason: input);
+        expect(result.error, kWaistInvalidError, reason: input);
+      }
+    });
+  });
 }

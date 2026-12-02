@@ -514,6 +514,104 @@ describe('WorkoutsService · historial paginado (AUD-07)', () => {
     ]);
   });
 
+  it('un empate de startedAt se ordena por id al paginar y al pedir el anterior', async () => {
+    const { service } = serviceWithStore();
+    const make = (hour: number, weight: number) =>
+      service.create('user-ana', {
+        startedAt: `2026-11-01T${String(hour).padStart(2, '0')}:00:00.000Z`,
+        sets: [{ exerciseId: '0001', order: 1, weight, reps: 5 }],
+      });
+    const s1 = await make(8, 10);
+    const s2 = await make(10, 11);
+    const s3 = await make(12, 12);
+    const s4 = await make(12, 13);
+    const s5 = await make(14, 14);
+
+    // Orden total (startedAt, id) desc: s5, s4, s3, s2, s1. El empate s4/s3
+    // queda a caballo del borde de página (pageSize = 2).
+    const expected = [s5.id, s4.id, s3.id, s2.id, s1.id];
+    const page1 = await service.findAll('user-ana', { page: 1, pageSize: 2 });
+    const page2 = await service.findAll('user-ana', { page: 2, pageSize: 2 });
+    const page3 = await service.findAll('user-ana', { page: 3, pageSize: 2 });
+    const forward = [...page1.items, ...page2.items, ...page3.items].map(
+      (item) => item.id,
+    );
+    expect(forward).toEqual(expected);
+    expect(page1.items[1]?.comparison?.previousSessionId).toBe(s3.id);
+    expect(page1.items[1]?.lastMarks[0]?.sessionId).toBe(s3.id);
+    expect(page2.items[0]?.comparison?.previousSessionId).toBe(s2.id);
+
+    // Sentido inverso: el cursor (to + toId) recorre el mismo orden total.
+    const backward: string[] = [];
+    let cursor = s5;
+    for (let step = 0; step < 4; step += 1) {
+      const previous = await service.findAll('user-ana', {
+        to: cursor.startedAt.toISOString(),
+        toId: cursor.id,
+        pageSize: 1,
+      });
+      expect(previous.items).toHaveLength(1);
+      backward.push(previous.items[0]!.id);
+      cursor = previous.items[0]!;
+    }
+    expect(backward).toEqual([s4.id, s3.id, s2.id, s1.id]);
+    const none = await service.findAll('user-ana', {
+      to: s1.startedAt.toISOString(),
+      toId: s1.id,
+      pageSize: 1,
+    });
+    expect(none.items).toEqual([]);
+    await expect(
+      service.findAll('user-ana', { toId: s1.id }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('elige por id y no por createdAt cuando el id va contra el orden de creación', async () => {
+    const { store, service } = serviceWithStore();
+    const startedAt = new Date('2026-11-01T12:00:00.000Z');
+    const createdAt = (second: number) =>
+      new Date(`2026-11-15T18:00:0${second}.000Z`);
+    const push = (id: string, created: Date, weight: number) => {
+      store.sessions.push({
+        id,
+        userId: 'user-ana',
+        startedAt,
+        endedAt: null,
+        location: null,
+        notes: null,
+        createdAt: created,
+        updatedAt: created,
+      });
+      store.sets.push({
+        id: `set-${id}`,
+        sessionId: id,
+        exerciseId: '0001',
+        order: 1,
+        weight,
+        reps: 5,
+        rpe: null,
+        rir: null,
+        createdAt: created,
+        updatedAt: created,
+      });
+    };
+    // session-b se creó antes que session-a, pero su id es mayor. El orden
+    // total (startedAt, id) pone b antes que a; el criterio anterior
+    // (createdAt) pondría a primero y fallaría esta prueba.
+    push('session-b', createdAt(1), 10);
+    push('session-a', createdAt(2), 11);
+    push('session-c', createdAt(3), 12);
+
+    const page = await service.findAll('user-ana', { pageSize: 3 });
+
+    expect(page.items.map((item) => item.id)).toEqual([
+      'session-c',
+      'session-b',
+      'session-a',
+    ]);
+    expect(page.items[0]?.comparison?.previousSessionId).toBe('session-b');
+  });
+
   it('acota el historial de comparación a la página más 1000 sesiones', async () => {
     const { store, service } = serviceWithStore();
     await seed(service, 6);
@@ -525,7 +623,7 @@ describe('WorkoutsService · historial paginado (AUD-07)', () => {
     expect(findMany).toHaveBeenLastCalledWith(
       expect.objectContaining({
         take: 3 + 1000,
-        orderBy: [{ startedAt: 'desc' }, { createdAt: 'desc' }],
+        orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
       }),
     );
     // La última de la página se compara con la primera de la siguiente.
@@ -562,8 +660,23 @@ describe('WorkoutsService · historial paginado (AUD-07)', () => {
 
     it('acepta page/pageSize numéricos hasta 100 y rango ISO', async () => {
       expect(
-        await check({ page: '2', pageSize: '100', from: '2026-11-01' }),
+        await check({
+          page: '2',
+          pageSize: '100',
+          from: '2026-11-01',
+          to: '2026-11-30',
+          toId: 'session-1',
+        }),
       ).toHaveLength(0);
+    });
+
+    it('rechaza toId sin to', async () => {
+      const errors = await check({ toId: 'session-1' });
+      expect(errors).toHaveLength(1);
+      expect(errors[0]?.property).toBe('to');
+      expect(errors[0]?.constraints).toMatchObject({
+        isDefined: 'to es obligatorio cuando se envía toId',
+      });
     });
 
     it('rechaza pageSize > 100, page < 1 y fechas inválidas', async () => {

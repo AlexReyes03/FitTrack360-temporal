@@ -20,13 +20,15 @@ class ApiWorkoutsRepository implements WorkoutsRepository {
   Future<WorkoutPage> fetchPage({required int page, required int pageSize}) =>
       _api.fetchPage(page: page, pageSize: pageSize);
 
-  /// `to` es inclusivo: se resta 1 ms para excluir a [current]. El filtro del
-  /// dominio también cubre un API anterior a AUD-07 que ignore `to`.
+  /// Cursor `(startedAt, id)` del API: devuelve la sesión inmediatamente
+  /// anterior en el mismo orden total que el historial, incluido un empate de
+  /// `startedAt`. No se resta 1 ms al timestamp.
   @override
   Future<WorkoutSession?> findPrevious(WorkoutSession current) async {
     final page = await _api.fetchPage(
       pageSize: 1,
-      to: current.startedAt.subtract(const Duration(milliseconds: 1)),
+      to: current.startedAt,
+      toId: current.id,
     );
     return findPreviousSession(page.items, current);
   }

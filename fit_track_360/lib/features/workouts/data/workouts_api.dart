@@ -20,18 +20,24 @@ class WorkoutsApi {
 
   static const String collectionPath = '/api/v1/workouts';
 
-  /// Una página del historial, de la más reciente a la más antigua. [to]
-  /// limita a las sesiones que empezaron en o antes de ese instante.
+  /// Una página del historial, de la más reciente a la más antigua. [to] y
+  /// [toId] forman el cursor exclusivo `(startedAt, id)`: devuelve la sesión
+  /// inmediatamente anterior, sin restar 1 ms al timestamp.
   Future<WorkoutPage> fetchPage({
     int page = 1,
     int pageSize = defaultPageSize,
     DateTime? to,
+    String? toId,
   }) async {
+    if (toId != null && to == null) {
+      throw ArgumentError('toId requiere to');
+    }
     final query = Uri(
       queryParameters: {
         'page': '$page',
         'pageSize': '$pageSize',
         if (to != null) 'to': to.toUtc().toIso8601String(),
+        'toId': ?toId,
       },
     ).query;
     final response = await _client.get('$collectionPath?$query');

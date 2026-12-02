@@ -98,7 +98,8 @@ class WorkoutComparison {
   }
 }
 
-/// La sesión más reciente que empezó antes de [current], o null si no hay.
+/// La sesión inmediatamente anterior a [current] en el orden total
+/// `(startedAt desc, id desc)` del API, o null si no hay.
 WorkoutSession? findPreviousSession(
   List<WorkoutSession> sessions,
   WorkoutSession current,
@@ -106,10 +107,22 @@ WorkoutSession? findPreviousSession(
   WorkoutSession? previous;
   for (final session in sessions) {
     if (session.id == current.id) continue;
-    if (!session.startedAt.isBefore(current.startedAt)) continue;
-    if (previous == null || session.startedAt.isAfter(previous.startedAt)) {
+    if (!_isEarlier(session, current)) continue;
+    if (previous == null || _isLater(session, previous)) {
       previous = session;
     }
   }
   return previous;
+}
+
+bool _isEarlier(WorkoutSession a, WorkoutSession b) {
+  if (a.startedAt.isBefore(b.startedAt)) return true;
+  if (a.startedAt.isAfter(b.startedAt)) return false;
+  return a.id.compareTo(b.id) < 0;
+}
+
+bool _isLater(WorkoutSession a, WorkoutSession b) {
+  if (a.startedAt.isAfter(b.startedAt)) return true;
+  if (a.startedAt.isBefore(b.startedAt)) return false;
+  return a.id.compareTo(b.id) > 0;
 }

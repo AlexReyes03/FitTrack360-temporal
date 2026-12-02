@@ -54,18 +54,22 @@ interface StoredSession {
 // Se consultan como máximo las 1000 sesiones previas para calcular métricas.
 const HISTORY_LIMIT = 1000;
 
-// Orden estable del historial: dos sesiones con el mismo inicio no cambian de
-// página entre peticiones.
+// Único orden total del historial: `startedAt desc, id desc`. Lo usan la
+// página, el cursor (`to` + `toId`) y el cálculo de la sesión anterior, para
+// que un empate de `startedAt` no cambie de resultado entre consultas.
 const PAGE_ORDER: Array<{ startedAt: 'desc' } | { id: 'desc' }> = [
   { startedAt: 'desc' },
   { id: 'desc' },
 ];
 
-// Orden con el que se decide qué sesión es «anterior» (igual que `present`).
-const HISTORY_ORDER: Array<{ startedAt: 'desc' } | { createdAt: 'desc' }> = [
-  { startedAt: 'desc' },
-  { createdAt: 'desc' },
-];
+type WorkoutWhere = {
+  userId: string;
+  startedAt?: { gte?: Date; lte?: Date };
+  OR?: Array<{
+    startedAt: Date | { lt: Date };
+    id?: { lt: string };
+  }>;
+};
 
 const SETS_INCLUDE = {
   sets: {
@@ -120,7 +124,7 @@ export class WorkoutsService {
   ): Promise<WorkoutPageResponseDto> {
     const { page, pageSize, skip } = resolvePage(query);
     const startedAt = resolveListRange(query.from, query.to);
-    const where = startedAt ? { userId, startedAt } : { userId };
+    const where = this.listWhere(userId, query, startedAt);
     const [rows, total] = await Promise.all([
       this.sessions().findMany({
         where,
@@ -133,6 +137,33 @@ export class WorkoutsService {
     ]);
     const items = await this.presentPage(userId, rows);
     return { items, total, page, pageSize };
+  }
+
+  /**
+   * `from`/`to` acotan por fecha; `to` + `toId` forman el cursor exclusivo
+   * `(startedAt, id)` con el que el cliente pide la sesión anterior. Mismo
+   * orden total que [PAGE_ORDER], sin restar 1 ms al timestamp.
+   */
+  private listWhere(
+    userId: string,
+    query: WorkoutQueryDto,
+    range: { gte?: Date; lte?: Date } | undefined,
+  ): WorkoutWhere {
+    if (query.toId === undefined) {
+      return range ? { userId, startedAt: range } : { userId };
+    }
+    if (query.to === undefined) {
+      throw new BadRequestException('toId requiere to');
+    }
+    const to = new Date(query.to);
+    return {
+      userId,
+      ...(range?.gte ? { startedAt: { gte: range.gte } } : {}),
+      OR: [
+        { startedAt: { lt: to } },
+        { startedAt: to, id: { lt: query.toId } },
+      ],
+    };
   }
 
   async findOne(userId: string, id: string): Promise<WorkoutResponseDto> {
@@ -210,14 +241,11 @@ export class WorkoutsService {
         userId,
         OR: [
           { startedAt: { lt: session.startedAt } },
-          {
-            startedAt: session.startedAt,
-            createdAt: { lt: session.createdAt },
-          },
+          { startedAt: session.startedAt, id: { lt: session.id } },
         ],
       },
       include: SETS_INCLUDE,
-      orderBy: [{ startedAt: 'desc' }, { createdAt: 'desc' }],
+      orderBy: PAGE_ORDER,
       take: HISTORY_LIMIT,
     });
     return WorkoutResponseDto.fromSnapshot(
@@ -246,14 +274,11 @@ export class WorkoutsService {
           userId,
           OR: [
             { startedAt: { lt: newest.startedAt } },
-            {
-              startedAt: newest.startedAt,
-              createdAt: { lt: newest.createdAt },
-            },
+            { startedAt: newest.startedAt, id: { lt: newest.id } },
           ],
         },
         include: SETS_INCLUDE,
-        orderBy: HISTORY_ORDER,
+        orderBy: PAGE_ORDER,
         take: rows.length + HISTORY_LIMIT,
       })
     ).map(toSnapshot);
@@ -328,24 +353,15 @@ export class WorkoutsService {
       include?: typeof SETS_INCLUDE;
     }): Promise<StoredSession>;
     findMany(args: {
-      where: {
-        userId: string;
-        startedAt?: { gte?: Date; lte?: Date };
-        OR?: Array<{
-          startedAt: Date | { lt: Date };
-          createdAt?: { lt: Date };
-        }>;
-      };
+      where: WorkoutWhere;
       include?: typeof SETS_INCLUDE;
       orderBy?:
         | { startedAt: 'asc' | 'desc' }
-        | Array<{ startedAt: 'desc' } | { createdAt: 'desc' } | { id: 'desc' }>;
+        | Array<{ startedAt: 'desc' } | { id: 'desc' }>;
       skip?: number;
       take?: number;
     }): Promise<StoredSession[]>;
-    count(args: {
-      where: { userId: string; startedAt?: { gte?: Date; lte?: Date } };
-    }): Promise<number>;
+    count(args: { where: WorkoutWhere }): Promise<number>;
     findFirst(args: {
       where: { id: string; userId: string };
       include?: typeof SETS_INCLUDE;
@@ -380,14 +396,14 @@ export function normalizeLocation(location: string | undefined): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
-/** true si [a] es posterior a [b] en el orden de «sesión anterior». */
+/** true si [a] es posterior a [b] en el orden `(startedAt, id)` desc. */
 function isLater(
   a: WorkoutSessionSnapshot,
   b: WorkoutSessionSnapshot,
 ): boolean {
   const delta = a.startedAt.getTime() - b.startedAt.getTime();
   if (delta !== 0) return delta > 0;
-  return a.createdAt.getTime() > b.createdAt.getTime();
+  return a.id > b.id;
 }
 
 function toSnapshot(session: StoredSession): WorkoutSessionSnapshot {

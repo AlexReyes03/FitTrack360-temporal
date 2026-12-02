@@ -206,6 +206,12 @@ describe('AUD-07 · historiales paginados y resumen acotado', () => {
       expect(bad.body.code).toBe('VALIDATION_ERROR');
       await asA('/api/v1/workouts?to=ayer').expect(400);
     });
+
+    it('rechaza toId sin to con el código de validación', async () => {
+      const res = await asA('/api/v1/workouts?toId=w-001').expect(400);
+      expect(res.body.code).toBe('VALIDATION_ERROR');
+      expect(res.body.message).toContain('to');
+    });
   });
 
   describe('GET /api/v1/meals', () => {

@@ -34,6 +34,7 @@ class _FakeWorkoutsApi implements WorkoutsApi {
     int page = 1,
     int pageSize = WorkoutsApi.defaultPageSize,
     DateTime? to,
+    String? toId,
   }) async =>
       WorkoutPage(items: const [], total: 0, page: page, pageSize: pageSize);
 

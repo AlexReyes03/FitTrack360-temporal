@@ -8,6 +8,8 @@ abstract interface class DeepLinkNavigator {
   /// Path actual; vacío si el router aún no resolvió la primera ruta.
   String get currentLocation;
 
+  /// Siempre `go`, nunca `push` (QA-09): las pestañas viven en ramas del
+  /// shell y `go` cambia de rama aunque haya pantallas apiladas encima.
   void go(String location);
 }
 

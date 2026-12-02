@@ -141,6 +141,8 @@ class _SegmentOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
+      // Un nodo por opción con su estado «seleccionado» (QA-11).
+      container: true,
       button: true,
       selected: selected,
       inMutuallyExclusiveGroup: true,

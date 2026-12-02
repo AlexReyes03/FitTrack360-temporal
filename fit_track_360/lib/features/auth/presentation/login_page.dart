@@ -190,7 +190,13 @@ class _LoginPageState extends State<LoginPage> {
                 child: AuthTextLink(
                   key: const Key('recreate-profile-link'),
                   label: AuthMessages.recreateProfileLink,
-                  onPressed: _busy ? null : () => context.push('/register'),
+                  // QA-11: el registro llega con el correo ya escrito.
+                  onPressed: _busy
+                      ? null
+                      : () => context.push(
+                          '/register',
+                          extra: _emailController.text.trim(),
+                        ),
                 ),
               ),
             const SizedBox(height: AppSpacing.md),

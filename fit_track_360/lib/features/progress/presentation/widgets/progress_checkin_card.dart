@@ -73,8 +73,6 @@ class ProgressCheckInCard extends StatefulWidget {
 }
 
 class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
-  static final RegExp _decimal = RegExp(r'^\d+([.,]\d+)?$');
-
   late final TextEditingController _weightController;
   late final TextEditingController _bodyFatController;
   late final TextEditingController _waistController;
@@ -119,39 +117,13 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
     super.dispose();
   }
 
-  static ({double? value, String? error}) _validateBodyFat(String input) {
-    final text = input.trim();
-    if (text.isEmpty) return (value: null, error: null);
-    if (!_decimal.hasMatch(text)) {
-      return (value: null, error: 'Ingresa un valor entre 0 y 100.');
-    }
-    final value = double.tryParse(text.replaceAll(',', '.'));
-    if (value == null || !value.isFinite || value < 0 || value > 100) {
-      return (value: null, error: 'Ingresa un valor entre 0 y 100.');
-    }
-    return (value: value, error: null);
-  }
-
-  static ({double? value, String? error}) _validateWaist(String input) {
-    final text = input.trim();
-    if (text.isEmpty) return (value: null, error: null);
-    if (!_decimal.hasMatch(text)) {
-      return (value: null, error: 'Ingresa un valor mayor a 0.');
-    }
-    final value = double.tryParse(text.replaceAll(',', '.'));
-    if (value == null || !value.isFinite || value <= 0) {
-      return (value: null, error: 'Ingresa un valor mayor a 0.');
-    }
-    return (value: value, error: null);
-  }
-
   void _handleSubmit() {
     final weightValidation = validateBodyWeight(
       _weightController.text,
       widget.units,
     );
-    final bodyFatValidation = _validateBodyFat(_bodyFatController.text);
-    final waistValidation = _validateWaist(_waistController.text);
+    final bodyFatValidation = validateBodyFatPercent(_bodyFatController.text);
+    final waistValidation = validateWaistCm(_waistController.text);
     setState(() {
       _weightError = weightValidation.error;
       _bodyFatError = bodyFatValidation.error;

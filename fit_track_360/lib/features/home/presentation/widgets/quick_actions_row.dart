@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
+import '../../../../design_system/tokens/app_spacing.dart';
+import '../../../../design_system/tokens/app_typography.dart';
 
 /// Modelo visual para una tarjeta de acceso rapido en Home.
 class QuickActionItem {
@@ -39,18 +41,17 @@ class QuickActionsRow extends StatelessWidget {
         if (title != null && title!.isNotEmpty) ...[
           Text(
             title!,
-            style: const TextStyle(
+            style: AppTypography.meta.copyWith(
               color: AppColors.zinc200,
-              fontSize: 12.5,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.6,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.xs),
         ],
         LayoutBuilder(
           builder: (context, constraints) {
-            const spacing = 10.0;
+            const spacing = AppSpacing.xs;
             final textScaler = MediaQuery.textScalerOf(context);
             final columnWidth = (constraints.maxWidth - spacing) / 2;
             final twoColumns =
@@ -98,19 +99,22 @@ class QuickActionsRow extends StatelessWidget {
   }
 }
 
-/// Ancho que ocupa la tarjeta fuera del texto: padding (14 + 14), icono (32)
-/// y separación (10).
-const double _cardChrome = 14 + 14 + 32 + 10;
+/// Padding horizontal de la tarjeta.
+const double _cardPaddingX = AppSpacing.sm;
 
-const TextStyle _labelStyle = TextStyle(
+/// Lado del ícono de la tarjeta.
+const double _iconBox = 32;
+
+/// Ancho que ocupa la tarjeta fuera del texto: padding (12 + 12), icono (32)
+/// y separación (8).
+const double _cardChrome = _cardPaddingX * 2 + _iconBox + AppSpacing.xs;
+
+final TextStyle _labelStyle = AppTypography.label.copyWith(
   color: AppColors.textPrimary,
-  fontSize: 13.5,
-  fontWeight: FontWeight.w600,
 );
 
-const TextStyle _subtitleStyle = TextStyle(
-  color: AppColors.textSecondary,
-  fontSize: 11.5,
+final TextStyle _subtitleStyle = AppTypography.meta.copyWith(
+  fontWeight: FontWeight.w400,
 );
 
 /// Cada palabra de los textos cabe completa en [maxWidth]. Si alguna no cabe
@@ -186,31 +190,33 @@ class _QuickActionCardState extends State<_QuickActionCard> {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
             curve: Curves.easeOut,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            constraints: const BoxConstraints(minHeight: _minTapTarget),
+            padding: const EdgeInsets.symmetric(
+              horizontal: _cardPaddingX,
+              vertical: AppSpacing.sm,
+            ),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadii.option),
               color: _pressed
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.white.withValues(alpha: 0.04),
+                  ? AppColors.glassFillPressedSoft
+                  : AppColors.glassTileFill,
               border: Border.all(
-                color: _pressed
-                    ? Colors.white.withValues(alpha: 0.24)
-                    : Colors.white.withValues(alpha: 0.1),
+                color: _pressed ? AppColors.glassRim : AppColors.glassBorder,
               ),
             ),
             child: Row(
               children: [
                 Container(
-                  width: 32,
-                  height: 32,
+                  width: _iconBox,
+                  height: _iconBox,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(AppRadii.badge),
-                    gradient: LinearGradient(
+                    gradient: const LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: [
-                        Colors.white.withValues(alpha: 0.14),
-                        Colors.white.withValues(alpha: 0.04),
+                        AppColors.glassFillSelected,
+                        AppColors.glassTileFill,
                       ],
                     ),
                     border: Border.all(color: AppColors.glassBorder),
@@ -221,7 +227,7 @@ class _QuickActionCardState extends State<_QuickActionCard> {
                     color: AppColors.accentWhite,
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -232,7 +238,7 @@ class _QuickActionCardState extends State<_QuickActionCard> {
                       Text(widget.action.label, style: _labelStyle),
                       if (widget.action.subtitle != null &&
                           widget.action.subtitle!.isNotEmpty) ...[
-                        const SizedBox(height: 2),
+                        const SizedBox(height: AppSpacing.hairline),
                         Text(widget.action.subtitle!, style: _subtitleStyle),
                       ],
                     ],
@@ -246,3 +252,6 @@ class _QuickActionCardState extends State<_QuickActionCard> {
     );
   }
 }
+
+/// Área táctil mínima (Material y Apple HIG).
+const double _minTapTarget = 48;

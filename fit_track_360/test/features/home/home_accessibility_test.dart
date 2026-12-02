@@ -1,5 +1,5 @@
 import 'package:fit_track_360/features/home/presentation/widgets/app_shell_header.dart';
-import 'package:fit_track_360/features/home/presentation/widgets/dashboard_block_shell.dart';
+import 'package:fit_track_360/design_system/components/secondary_button.dart';
 import 'package:fit_track_360/features/home/presentation/widgets/quick_actions_row.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,7 +23,7 @@ Future<void> _expectTapTargets(WidgetTester tester) async {
 }
 
 void main() {
-  group('DashboardGlassPillButton', () {
+  group('botón compacto de Inicio (SecondaryButton)', () {
     testWidgets('se anuncia una vez como botón con su etiqueta', (
       tester,
     ) async {
@@ -31,11 +31,15 @@ void main() {
       var taps = 0;
       await tester.pumpWidget(
         _host(
-          DashboardGlassPillButton(label: 'Ver diario', onTap: () => taps++),
+          SecondaryButton(
+            label: 'Ver diario',
+            size: SecondaryButtonSize.compact,
+            onPressed: () => taps++,
+          ),
         ),
       );
 
-      final node = tester.getSemantics(find.byType(DashboardGlassPillButton));
+      final node = tester.getSemantics(find.byType(SecondaryButton));
       expect(node.label, 'Ver diario');
       expect(
         node,
@@ -58,15 +62,16 @@ void main() {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(
         _host(
-          DashboardGlassPillButton(
+          SecondaryButton(
             label: 'Mostrar mis pasos',
             icon: Icons.directions_walk_rounded,
-            onTap: () {},
+            size: SecondaryButtonSize.compact,
+            onPressed: () {},
           ),
         ),
       );
 
-      final size = tester.getSize(find.byType(DashboardGlassPillButton));
+      final size = tester.getSize(find.byType(SecondaryButton));
       expect(size.height, greaterThanOrEqualTo(48));
       expect(size.width, greaterThanOrEqualTo(48));
       await _expectTapTargets(tester);
@@ -79,10 +84,14 @@ void main() {
       var taps = 0;
       await tester.pumpWidget(
         _host(
-          DashboardGlassPillButton(label: 'Reintentar', onTap: () => taps++),
+          SecondaryButton(
+            label: 'Reintentar',
+            size: SecondaryButtonSize.compact,
+            onPressed: () => taps++,
+          ),
         ),
       );
-      final rect = tester.getRect(find.byType(DashboardGlassPillButton));
+      final rect = tester.getRect(find.byType(SecondaryButton));
       await tester.tapAt(Offset(rect.center.dx, rect.top + 2));
       expect(taps, 1);
     });

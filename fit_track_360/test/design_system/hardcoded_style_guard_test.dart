@@ -34,13 +34,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// componentes del DS de #243 y ajustada al valor real de `main` el
 /// 2026-12-02. Solo puede bajar.
 const Map<String, int> _baseline = {
-  // Valor real en main: 115. Se deja en 117 (= 115 + 2) a propósito: el PR
-  // abierto #310 (AUD-08) agrega 2 `fontSize:` fijos en `tracker_page.dart`
-  // y su CI fallaría con 115. Cuando #310 entre, el sensor marcará la línea
-  // base desactualizada si el conteo queda por debajo; bájala entonces.
-  'fontSize': 117,
-  'hexColor': 19,
-  'whiteAlpha': 67,
+  'fontSize': 103,
+  'hexColor': 17,
+  'whiteAlpha': 54,
   'radiusLiteral': 5,
 };
 

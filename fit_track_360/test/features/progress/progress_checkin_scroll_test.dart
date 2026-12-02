@@ -1,3 +1,4 @@
+import 'package:fit_track_360/features/progress/domain/body_weight_validation.dart';
 import 'package:fit_track_360/features/progress/presentation/widgets/progress_checkin_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -78,7 +79,7 @@ void main() {
     await tester.tap(find.text('Guardar check-in'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Ingresa un valor mayor a 0.'), findsOneWidget);
+    expect(find.text(kWaistInvalidError), findsOneWidget);
     expect(fullyVisible(tester, waist), isTrue);
   });
 }

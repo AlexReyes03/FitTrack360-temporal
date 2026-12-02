@@ -9,6 +9,7 @@ import '../../../design_system/tokens/app_radii.dart';
 import '../../../design_system/tokens/app_spacing.dart';
 import '../../../design_system/tokens/app_typography.dart';
 import '../domain/exercise_reference.dart';
+import '../domain/workout_limits.dart';
 import 'widgets/tracker_controls.dart';
 import 'widgets/tracker_location_section.dart';
 import 'widgets/tracker_sets_section.dart';
@@ -93,6 +94,7 @@ class TrackerPage extends StatefulWidget {
     this.units,
     this.notesController,
     this.initialNotes = '',
+    this.notesError,
     this.locationMode = TrackerLocationMode.gps,
     this.gpsStatusLabel = 'Sin ubicación capturada todavía',
     this.manualZoneController,
@@ -137,6 +139,9 @@ class TrackerPage extends StatefulWidget {
   final MeasurementUnits? units;
   final TextEditingController? notesController;
   final String initialNotes;
+
+  /// Error de las notas bajo el campo; null si no hay.
+  final String? notesError;
   final TrackerLocationMode locationMode;
   final String gpsStatusLabel;
   final TextEditingController? manualZoneController;
@@ -303,6 +308,7 @@ class _TrackerPageState extends State<TrackerPage> {
                       const SizedBox(height: AppSpacing.md),
                       _NotesSection(
                         controller: _notesController,
+                        errorText: widget.notesError,
                         onChanged: widget.onNotesChanged,
                       ),
                       const SizedBox(height: AppSpacing.md),
@@ -533,9 +539,14 @@ class _ExerciseHeaderCard extends StatelessWidget {
 }
 
 class _NotesSection extends StatelessWidget {
-  const _NotesSection({required this.controller, this.onChanged});
+  const _NotesSection({
+    required this.controller,
+    this.errorText,
+    this.onChanged,
+  });
 
   final TextEditingController controller;
+  final String? errorText;
   final ValueChanged<String>? onChanged;
 
   @override
@@ -550,9 +561,11 @@ class _NotesSection extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
           TextField(
+            key: const Key('tracker-notes'),
             controller: controller,
             minLines: 3,
             maxLines: 5,
+            maxLength: WorkoutLimits.maxNotesLength,
             onChanged: onChanged,
             style: const TextStyle(
               color: AppColors.textPrimary,
@@ -562,6 +575,27 @@ class _NotesSection extends StatelessWidget {
             decoration: InputDecoration(
               hintText: 'Agrega sensaciones, técnica o ajustes para la próxima sesión…',
               hintStyle: const TextStyle(color: AppColors.textMuted),
+              counterStyle: const TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 12,
+              ),
+              errorText: errorText,
+              errorMaxLines: 2,
+              errorStyle: const TextStyle(
+                color: AppColors.dangerText,
+                fontSize: 12.5,
+              ),
+              errorBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadii.input),
+                borderSide: const BorderSide(color: AppColors.dangerBorder),
+              ),
+              focusedErrorBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadii.input),
+                borderSide: const BorderSide(
+                  color: AppColors.dangerBorder,
+                  width: 1.5,
+                ),
+              ),
               filled: true,
               fillColor: const Color(0xB807080C),
               contentPadding: const EdgeInsets.all(14),

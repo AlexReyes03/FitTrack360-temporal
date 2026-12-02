@@ -121,7 +121,14 @@ class ProgressViewModel extends ChangeNotifier {
 
   /// Recarga gráfica e historial del rango actual (también usado por
   /// «Reintentar»). Sin repositorio de métricas quedan vacíos.
-  Future<void> reloadMetrics() async {
+  Future<void> reloadMetrics() => _loadMetrics(keepVisible: false);
+
+  /// Pull-to-refresh (QA-11, UX-03): recarga sin pasar por «cargando». Si
+  /// falla y ya había datos, los conserva y devuelve `false` para que la
+  /// vista avise; sin datos previos muestra el error como [reloadMetrics].
+  Future<bool> refreshMetrics() => _loadMetrics(keepVisible: true);
+
+  Future<bool> _loadMetrics({required bool keepVisible}) async {
     _watchUnits();
     final metrics = _metrics;
     final request = ++_metricsRequest;
@@ -132,15 +139,19 @@ class ProgressViewModel extends ChangeNotifier {
       chartError = null;
       historyError = null;
       _notify();
-      return;
+      return true;
     }
 
     sessionExpired = false;
-    chartStatus = ProgressSectionStatus.loading;
-    historyStatus = ProgressSectionStatus.loading;
-    chartError = null;
-    historyError = null;
-    _notify();
+    final hadContent =
+        _showsContent(chartStatus) && _showsContent(historyStatus);
+    if (!keepVisible || !hadContent) {
+      chartStatus = ProgressSectionStatus.loading;
+      historyStatus = ProgressSectionStatus.loading;
+      chartError = null;
+      historyError = null;
+      _notify();
+    }
 
     final range = _rangeFor(_range);
     try {
@@ -150,28 +161,38 @@ class ProgressViewModel extends ChangeNotifier {
         // tenga contra qué calcular su diferencia semanal.
         metrics.listHistory(from: range.historyFrom, to: range.to),
       ]);
-      if (_disposed || request != _metricsRequest) return;
+      if (_disposed || request != _metricsRequest) return true;
       _applySeries(results[0] as ProgressSeries);
       _applyHistory(
         results[1] as List<BodyMetric>,
         visibleFrom: range.fromDate,
       );
     } on SessionExpiredException catch (failure) {
-      if (_disposed || request != _metricsRequest) return;
+      if (_disposed || request != _metricsRequest) return false;
       sessionExpired = true;
       chartStatus = ProgressSectionStatus.error;
       historyStatus = ProgressSectionStatus.error;
       chartError = failure;
       historyError = failure;
+      _notify();
+      return false;
     } catch (failure) {
-      if (_disposed || request != _metricsRequest) return;
+      if (_disposed || request != _metricsRequest) return false;
+      if (keepVisible && hadContent) return false;
       chartStatus = ProgressSectionStatus.error;
       historyStatus = ProgressSectionStatus.error;
       chartError = failure;
       historyError = failure;
+      _notify();
+      return false;
     }
     _notify();
+    return true;
   }
+
+  static bool _showsContent(ProgressSectionStatus status) =>
+      status == ProgressSectionStatus.data ||
+      status == ProgressSectionStatus.empty;
 
   /// Recalcula la comparación con las fotos de la sesión («Reintentar»).
   void refreshComparison() {

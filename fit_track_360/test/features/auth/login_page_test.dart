@@ -26,7 +26,8 @@ Future<GoRouter> _pumpLogin(WidgetTester tester, FakeAuthService auth) async {
       ),
       GoRoute(
         path: '/register',
-        builder: (context, state) => const Scaffold(body: Text('REGISTER')),
+        builder: (context, state) =>
+            Scaffold(body: Text('REGISTER:${state.extra}')),
       ),
       GoRoute(
         path: appVerifyEmailPath,
@@ -204,7 +205,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(link);
       await tester.pumpAndSettle();
-      expect(find.text('REGISTER'), findsOneWidget);
+      // QA-11: el registro recibe el correo que ya se había escrito.
+      expect(find.text('REGISTER:ana@test.com'), findsOneWidget);
     },
   );
 }

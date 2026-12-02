@@ -27,12 +27,16 @@ class EmailVerificationPage extends StatefulWidget {
     this.emailJustSent = false,
     this.repository,
     this.resendCooldown = emailVerificationResendCooldown,
+    this.sendLog,
   });
 
   /// El correo se acaba de enviar (registro): el reenvío arranca con espera.
   final bool emailJustSent;
   final EmailVerificationRepository? repository;
   final Duration resendCooldown;
+
+  /// Hora del último envío; por defecto el almacenamiento seguro (QA-11).
+  final VerificationEmailSendLog? sendLog;
 
   @override
   State<EmailVerificationPage> createState() => _EmailVerificationPageState();
@@ -43,6 +47,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
     repository: widget.repository,
     emailJustSent: widget.emailJustSent,
     resendCooldown: widget.resendCooldown,
+    sendLog: widget.sendLog,
   );
   final GlobalKey _bannerKey = GlobalKey();
   String? _lastError;

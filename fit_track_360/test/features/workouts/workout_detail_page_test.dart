@@ -205,9 +205,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Duración'), findsOneWidget);
-    expect(find.text('1 h 0 min'), findsOneWidget);
+    expect(find.text('1 h'), findsOneWidget);
     expect(find.text('Volumen'), findsOneWidget);
-    expect(find.text('1600 kg'), findsOneWidget);
+    expect(find.text('1,600 kg'), findsOneWidget);
     expect(find.text('Series'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
     expect(find.text('Sentadilla · 2 series'), findsOneWidget);
@@ -223,7 +223,7 @@ void main() {
 
     // Regresión: se usaba el estilo de botón (texto oscuro sobre acento) y no
     // se leía sobre el fondo oscuro.
-    for (final label in ['1 h 0 min', '1600 kg', 'Ejercicios', 'Notas']) {
+    for (final label in ['1 h', '1,600 kg', 'Ejercicios', 'Notas']) {
       final text = tester.widget<Text>(find.text(label));
       expect(text.style?.color, AppColors.textPrimary, reason: label);
     }
@@ -250,7 +250,7 @@ void main() {
     expect(find.text('Comparación con la sesión anterior'), findsOneWidget);
     await _scrollTo(tester, find.text('+2'));
     expect(find.text('+15 min'), findsOneWidget);
-    expect(find.text('+1150 kg'), findsOneWidget);
+    expect(find.text('+1,150 kg'), findsOneWidget);
     expect(find.text('+2'), findsOneWidget);
   });
 
@@ -260,7 +260,7 @@ void main() {
     await _pump(tester, FakeWorkoutsRepository(sessions: [fakeSession()]));
     await tester.pumpAndSettle();
 
-    expect(find.text('1600 kg'), findsOneWidget);
+    expect(find.text('1,600 kg'), findsOneWidget);
     await _scrollTo(
       tester,
       find.text('Aún no hay una sesión anterior para comparar.'),
@@ -348,7 +348,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final call = sharer.calls.single;
-      expect(call.text, contains('Volumen: 1600 kg'));
+      expect(call.text, contains('Volumen: 1,600 kg'));
       expect(call.text, isNot(contains('Buen progreso')));
       expect(call.origin, isNotNull);
     });
@@ -542,7 +542,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('1600 kg'), findsOneWidget);
+    expect(find.text('1,600 kg'), findsOneWidget);
     await _scrollTo(tester, find.text('No se pudo cargar la comparación.'));
     expect(find.text('No se pudo cargar la comparación.'), findsOneWidget);
   });

@@ -1,5 +1,6 @@
+import { jest } from '@jest/globals';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { MealType, type MealLog } from '@prisma/client';
+import { MealType, Prisma, type MealLog } from '@prisma/client';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import type { AuthenticatedRequest } from '../../src/auth/jwt-auth.guard';
@@ -18,11 +19,25 @@ interface StoredMeal extends MealLog {
 
 function createInMemoryMealsPrisma() {
   const meals: StoredMeal[] = [];
+  const photos: Array<{ id: string; userId: string }> = [];
   let mealSeq = 1;
   let itemSeq = 1;
 
   return {
     meals,
+    photos,
+    photo: {
+      findFirst: ({
+        where,
+      }: {
+        where: { id: string; userId: string };
+      }): Promise<{ id: string } | null> => {
+        const found = photos.find(
+          (p) => p.id === where.id && p.userId === where.userId,
+        );
+        return Promise.resolve(found ? { id: found.id } : null);
+      },
+    },
     mealLog: {
       create: ({
         data,
@@ -472,6 +487,125 @@ describe('MealsModule · Macros, Resumen Diario y Aislamiento (Task W11-04)', ()
 
       const intruderMeals = await service.findAll('user-intruder');
       expect(intruderMeals).toHaveLength(0);
+    });
+  });
+
+  describe('4. AUD-06 · photoId solo acepta fotos del propio usuario', () => {
+    const baseMeal = {
+      eatenAt: '2026-11-30T13:00:00.000Z',
+      mealType: MealType.LUNCH,
+    };
+
+    beforeEach(() => {
+      store.photos.push(
+        { id: 'photo-user-1', userId: 'user-1' },
+        { id: 'photo-user-2', userId: 'user-2' },
+      );
+    });
+
+    it('crear con la foto de otro usuario responde 404 y no guarda nada', async () => {
+      const createSpy = jest.spyOn(store.mealLog, 'create');
+
+      await expect(
+        service.create('user-1', { ...baseMeal, photoId: 'photo-user-2' }),
+      ).rejects.toThrow(new NotFoundException('Foto no encontrada'));
+
+      expect(createSpy).not.toHaveBeenCalled();
+      expect(store.meals).toHaveLength(0);
+    });
+
+    it('crear con un photoId inexistente responde 404 y no guarda nada', async () => {
+      const createSpy = jest.spyOn(store.mealLog, 'create');
+
+      await expect(
+        service.create('user-1', { ...baseMeal, photoId: 'no-existe' }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(createSpy).not.toHaveBeenCalled();
+      expect(store.meals).toHaveLength(0);
+    });
+
+    it('crear con una foto propia guarda la comida con su photoId', async () => {
+      const meal = await service.create('user-1', {
+        ...baseMeal,
+        photoId: 'photo-user-1',
+      });
+
+      expect(meal.photoId).toBe('photo-user-1');
+      expect(store.meals[0].photoId).toBe('photo-user-1');
+    });
+
+    it('crear sin photoId no consulta fotos y guarda null', async () => {
+      const findPhotoSpy = jest.spyOn(store.photo, 'findFirst');
+
+      const meal = await service.create('user-1', baseMeal);
+
+      expect(meal.photoId).toBeNull();
+      expect(findPhotoSpy).not.toHaveBeenCalled();
+    });
+
+    it('editar con la foto de otro usuario responde 404 y no modifica la comida', async () => {
+      const meal = await service.create('user-1', {
+        ...baseMeal,
+        notes: 'Original',
+        photoId: 'photo-user-1',
+      });
+      const updateSpy = jest.spyOn(store.mealLog, 'update');
+
+      await expect(
+        service.update('user-1', meal.id, {
+          notes: 'Cambiada',
+          photoId: 'photo-user-2',
+        }),
+      ).rejects.toThrow(new NotFoundException('Foto no encontrada'));
+
+      expect(updateSpy).not.toHaveBeenCalled();
+      expect(store.meals[0].photoId).toBe('photo-user-1');
+      expect(store.meals[0].notes).toBe('Original');
+    });
+
+    it('editar con un photoId inexistente responde 404 y no modifica la comida', async () => {
+      const meal = await service.create('user-1', baseMeal);
+      const updateSpy = jest.spyOn(store.mealLog, 'update');
+
+      await expect(
+        service.update('user-1', meal.id, { photoId: 'no-existe' }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(updateSpy).not.toHaveBeenCalled();
+      expect(store.meals[0].photoId).toBeNull();
+    });
+
+    it('editar con una foto propia la guarda y con cadena vacía la quita sin consultar fotos', async () => {
+      const meal = await service.create('user-1', baseMeal);
+
+      const withPhoto = await service.update('user-1', meal.id, {
+        photoId: 'photo-user-1',
+      });
+      expect(withPhoto.photoId).toBe('photo-user-1');
+
+      const findPhotoSpy = jest.spyOn(store.photo, 'findFirst');
+      const withoutPhoto = await service.update('user-1', meal.id, {
+        photoId: '',
+      });
+      expect(withoutPhoto.photoId).toBeNull();
+      expect(findPhotoSpy).not.toHaveBeenCalled();
+    });
+
+    it('si la foto se borra entre la comprobación y el guardado, la FK se traduce a 404', async () => {
+      const fkError = new Prisma.PrismaClientKnownRequestError(
+        'Foreign key constraint violated: `MealLog_photoId_fkey`',
+        {
+          code: 'P2003',
+          clientVersion: Prisma.prismaVersion.client,
+          meta: { modelName: 'MealLog', constraint: 'MealLog_photoId_fkey' },
+        },
+      );
+      jest.spyOn(store.mealLog, 'create').mockRejectedValueOnce(fkError);
+
+      await expect(
+        service.create('user-1', { ...baseMeal, photoId: 'photo-user-1' }),
+      ).rejects.toThrow(new NotFoundException('Foto no encontrada'));
     });
   });
 });

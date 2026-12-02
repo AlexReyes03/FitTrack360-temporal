@@ -2,10 +2,16 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
+  Optional,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import {
+  type LoginEventContext,
+  NotificationEventsService,
+} from '../notifications/notification-events.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUserDto } from './dto/auth-response.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -14,18 +20,48 @@ import {
   type FirebaseTokenVerifier,
   type VerifiedFirebaseToken,
 } from './firebase-token.verifier';
+import { IdentityDeletionService } from './identity-deletion.service';
+
+/** `code` del cuerpo de error cuando el correo del token no está verificado. */
+export const EMAIL_NOT_VERIFIED_CODE = 'EMAIL_NOT_VERIFIED';
+
+/**
+ * AUD-02: register y session vinculan la cuenta por correo, así que exigen
+ * `email_verified === true`. Sin esto, alguien podía crear en Firebase una
+ * cuenta email/contraseña con el correo de otra persona, llamar a register y
+ * dejar a la persona real bloqueada con 409.
+ */
+function assertEmailVerified(verified: VerifiedFirebaseToken): void {
+  if (verified.emailVerified !== true) {
+    throw new UnauthorizedException({
+      code: EMAIL_NOT_VERIFIED_CODE,
+      message: 'Verifica tu correo electrónico para continuar.',
+    });
+  }
+}
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     @Inject(FIREBASE_TOKEN_VERIFIER)
     private readonly verifier: FirebaseTokenVerifier,
+    private readonly identityDeletion: IdentityDeletionService,
+    @Optional()
+    private readonly notificationEvents?: NotificationEventsService,
   ) {}
 
-  /** Crea el User de Postgres ligado al UID del ID token. */
+  /**
+   * Crea el User de Postgres ligado al UID del ID token. Una identidad
+   * huérfana (su perfil se eliminó y Firebase no borró la identidad) puede
+   * volver a crear su perfil: el consentimiento nuevo cancela el borrado
+   * pendiente de esa identidad (QA-06).
+   */
   async register(idToken: string, dto: RegisterDto): Promise<AuthUserDto> {
     const verified = await this.verify(idToken);
+    assertEmailVerified(verified);
 
     const byUid = await this.prisma.user.findUnique({
       where: { firebaseUid: verified.uid },
@@ -70,6 +106,7 @@ export class AuthService {
       throw error;
     }
 
+    await this.identityDeletion.cancel(verified.uid);
     return this.toDto(user);
   }
 
@@ -77,14 +114,33 @@ export class AuthService {
    * Resuelve el User por firebaseUid (post-login Firebase / Google).
    * Si el correo ya pertenece a otro firebaseUid, responde 409 (una cuenta
    * por correo; AUTH-02). No crea filas aquí: el alta va por `register`.
+   * Dispara una notificación de seguridad NEW_LOGIN si el acceso/dispositivo
+   * no se ha visto en la ventana activa, sin propagar fallos de notificación.
+   *
+   * QA-06: si la identidad quedó marcada para borrado tras eliminar la cuenta,
+   * se reintenta aquí. Si Firebase la borra responde 401 «Cuenta eliminada»;
+   * si vuelve a fallar responde 401 «Usuario no sincronizado» y la app ofrece
+   * crear el perfil de nuevo.
    */
-  async session(idToken: string): Promise<AuthUserDto> {
+  async session(
+    idToken: string,
+    context?: LoginEventContext,
+  ): Promise<AuthUserDto> {
     const verified = await this.verify(idToken);
+    assertEmailVerified(verified);
     const user = await this.prisma.user.findUnique({
       where: { firebaseUid: verified.uid },
     });
     if (user) {
-      return this.toDto(user);
+      const dto = this.toDto(user);
+      await this.safeNotifyNewLogin(user.id, context);
+      return dto;
+    }
+
+    if (
+      (await this.identityDeletion.retryIfPending(verified.uid)) === 'completed'
+    ) {
+      throw new UnauthorizedException('Cuenta eliminada');
     }
 
     const byEmail = await this.prisma.user.findUnique({
@@ -97,6 +153,48 @@ export class AuthService {
     }
 
     throw new UnauthorizedException('Usuario no sincronizado');
+  }
+
+  /**
+   * Punto de sincronización post-cambio o restablecimiento de contraseña en
+   * Firebase Auth. Verifica el Bearer token y genera la notificación in-app
+   * PASSWORD_CHANGED sin recibir ni almacenar contraseñas, hashes ni PII.
+   */
+  async confirmPasswordChanged(idToken: string): Promise<void> {
+    const verified = await this.verify(idToken);
+    const user = await this.prisma.user.findUnique({
+      where: { firebaseUid: verified.uid },
+    });
+    if (!user) {
+      throw new UnauthorizedException('Usuario no sincronizado');
+    }
+
+    await this.safeNotifyPasswordChanged(user.id);
+  }
+
+  private async safeNotifyNewLogin(
+    userId: string,
+    context?: LoginEventContext,
+  ): Promise<void> {
+    if (!this.notificationEvents) return;
+    try {
+      await this.notificationEvents.recordNewLoginIfNeeded(userId, context);
+    } catch {
+      this.logger.warn(
+        'Error encapsulado al disparar notificación de seguridad NEW_LOGIN',
+      );
+    }
+  }
+
+  private async safeNotifyPasswordChanged(userId: string): Promise<void> {
+    if (!this.notificationEvents) return;
+    try {
+      await this.notificationEvents.recordPasswordChanged(userId);
+    } catch {
+      this.logger.warn(
+        'Error encapsulado al disparar notificación de seguridad PASSWORD_CHANGED',
+      );
+    }
   }
 
   /** Revoca refresh tokens de Firebase para el UID del Bearer. */

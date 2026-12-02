@@ -3,11 +3,16 @@ import {
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import {
   FIREBASE_TOKEN_VERIFIER,
   type FirebaseTokenVerifier,
 } from '../auth/firebase-token.verifier';
+import {
+  IdentityDeletionService,
+  type IdentityDeletionStatus,
+} from '../auth/identity-deletion.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { ConsentDto } from './dto/consent.dto';
@@ -20,6 +25,7 @@ export class PrivacyService {
     private readonly storage: StorageService,
     @Inject(FIREBASE_TOKEN_VERIFIER)
     private readonly verifier: FirebaseTokenVerifier,
+    private readonly identityDeletion: IdentityDeletionService,
   ) {}
   notice() {
     return {
@@ -58,6 +64,23 @@ export class PrivacyService {
       select: { privacyConsentAt: true, privacyNoticeVersion: true },
     });
     return user;
+  }
+  /**
+   * Consentimiento registrado por el usuario del token. `upToDate` indica si
+   * la versión aceptada es la vigente, para no volver a pedirlo (#285).
+   */
+  async consentStatus(actor: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: actor },
+      select: { privacyNoticeVersion: true, privacyConsentAt: true },
+    });
+    if (!user) throw new UnauthorizedException('Token inválido');
+    return {
+      privacyNoticeVersion: user.privacyNoticeVersion,
+      privacyConsentAt: user.privacyConsentAt,
+      currentVersion: NOTICE_VERSION,
+      upToDate: user.privacyNoticeVersion === NOTICE_VERSION,
+    };
   }
   async exportData(actor: string, target: string) {
     await this.owned(actor, target);
@@ -100,7 +123,16 @@ export class PrivacyService {
     if (!user) throw new NotFoundException('Usuario no encontrado');
     return { exportedAt: new Date().toISOString(), data: user };
   }
-  async removeAccount(actor: string, target: string) {
+  /**
+   * Cancelación ARCO (I-07, I-08). Borra el perfil y marca la identidad en la
+   * misma transacción; después pide a Firebase borrar la identidad. Si
+   * Firebase falla, los datos ya están borrados y la identidad queda marcada
+   * para reintento: responde `pending` en lugar de un error.
+   */
+  async removeAccount(
+    actor: string,
+    target: string,
+  ): Promise<{ identityDeletion: IdentityDeletionStatus }> {
     const user = await this.owned(actor, target);
     if (user.firebaseUid && !this.verifier.deleteUser)
       throw new ServiceUnavailableException(
@@ -110,15 +142,18 @@ export class PrivacyService {
     try {
       await this.prisma.$transaction(async (tx) => {
         await tx.user.delete({ where: { id: actor } });
+        if (user.firebaseUid)
+          await this.identityDeletion.markPending(tx, user.firebaseUid);
       });
     } catch (error) {
       await files.rollback();
       throw error;
     }
-    // La cascada SQL ya terminó: si Firebase falla queda una identidad sin perfil,
-    // que requiere limpieza administrativa; los datos locales no se restauran.
     try {
-      if (user.firebaseUid) await this.verifier.deleteUser!(user.firebaseUid);
+      const identityDeletion = user.firebaseUid
+        ? await this.identityDeletion.attempt(user.firebaseUid)
+        : 'completed';
+      return { identityDeletion };
     } finally {
       await files.commit();
     }

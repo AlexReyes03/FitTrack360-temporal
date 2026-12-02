@@ -118,3 +118,67 @@ describe('configureApp (W8-08)', () => {
     });
   });
 });
+
+/** Levanta la app de prueba con un NODE_ENV dado y lo restaura al terminar. */
+async function bootstrapWithNodeEnv(
+  nodeEnv: string | undefined,
+): Promise<INestApplication<App>> {
+  const previous = process.env.NODE_ENV;
+  if (nodeEnv === undefined) {
+    delete process.env.NODE_ENV;
+  } else {
+    process.env.NODE_ENV = nodeEnv;
+  }
+  try {
+    return await bootstrapProbeApp();
+  } finally {
+    if (previous === undefined) {
+      delete process.env.NODE_ENV;
+    } else {
+      process.env.NODE_ENV = previous;
+    }
+  }
+}
+
+describe('Swagger según NODE_ENV (AUD-14)', () => {
+  describe('con NODE_ENV=production', () => {
+    let app: INestApplication<App>;
+
+    beforeAll(async () => {
+      app = await bootstrapWithNodeEnv('production');
+    });
+
+    afterAll(async () => {
+      await app.close();
+    });
+
+    it('no monta la UI: /api/docs responde 404', async () => {
+      await request(app.getHttpServer()).get('/api/docs').expect(404);
+      await request(app.getHttpServer()).get('/api/docs/').expect(404);
+    });
+
+    it('no expone el contrato OpenAPI: /api/docs-json responde 404', async () => {
+      await request(app.getHttpServer()).get('/api/docs-json').expect(404);
+    });
+
+    it('sigue sirviendo los endpoints de negocio', async () => {
+      await request(app.getHttpServer()).get('/api/v1/probes').expect(200);
+    });
+  });
+
+  it.each(['development', 'test', undefined])(
+    'con NODE_ENV=%s mantiene /api/docs y /api/docs-json',
+    async (nodeEnv) => {
+      const app = await bootstrapWithNodeEnv(nodeEnv);
+      try {
+        await request(app.getHttpServer())
+          .get('/api/docs')
+          .redirects(1)
+          .expect(200);
+        await request(app.getHttpServer()).get('/api/docs-json').expect(200);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+});

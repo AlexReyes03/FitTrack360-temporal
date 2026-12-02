@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:fit_track_360/core/network/api_client.dart';
+import 'package:fit_track_360/design_system/components/glass_dialog.dart';
+import 'package:fit_track_360/design_system/components/primary_button.dart';
 import 'package:fit_track_360/design_system/tokens/app_colors.dart';
 import 'package:fit_track_360/features/auth/data/auth_api.dart';
 import 'package:fit_track_360/features/workouts/data/workout_session.dart';
@@ -12,7 +14,9 @@ import 'package:fit_track_360/features/workouts/domain/workout_set.dart';
 import 'package:fit_track_360/features/workouts/domain/workout_summary_sharer.dart';
 import 'package:fit_track_360/features/workouts/presentation/workout_detail_page.dart';
 import 'package:fit_track_360/features/workouts/presentation/workout_detail_view_model.dart';
-import 'package:fit_track_360/features/workouts/presentation/workouts_page.dart';
+import 'package:fit_track_360/features/workouts/presentation/tracker_session_page.dart';
+import 'package:fit_track_360/features/workouts/presentation/widgets/tracker_controls.dart';
+import 'package:fit_track_360/features/workouts/presentation/workout_form_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -47,7 +51,7 @@ void main() {
     final api = _RecordingWorkoutsApi();
     await tester.pumpWidget(
       MaterialApp(
-        home: WorkoutsPage(api: api, editingSession: repeatableSession()),
+        home: WorkoutFormPage(api: api, editingSession: repeatableSession()),
       ),
     );
     await tester.pumpAndSettle();
@@ -75,39 +79,123 @@ void main() {
     ]);
   });
 
-  testWidgets('pide confirmación antes de eliminar', (tester) async {
-    final api = _RecordingWorkoutsApi();
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: TextButton(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => WorkoutDetailPage(
-                    sessionId: 'actual',
-                    repository: FakeWorkoutsRepository(
-                      sessions: [repeatableSession()],
-                    ),
-                    api: api,
-                  ),
-                ),
+  group('eliminar desde el detalle (QA-01)', () {
+    Future<FakeWorkoutsRepository> openDetail(
+      WidgetTester tester, {
+      Object? deleteError,
+    }) async {
+      final repository = FakeWorkoutsRepository(
+        sessions: [repeatableSession()],
+        deleteError: deleteError,
+      );
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, _) => Scaffold(
+              body: TextButton(
+                onPressed: () => context.push('/detalle'),
+                child: const Text('Abrir'),
               ),
-              child: const Text('Abrir'),
             ),
           ),
+          GoRoute(
+            path: '/detalle',
+            builder: (_, _) => WorkoutDetailPage(
+              sessionId: 'actual',
+              repository: repository,
+              api: _RecordingWorkoutsApi(),
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.tap(find.text('Abrir'));
+      await tester.pumpAndSettle();
+      return repository;
+    }
+
+    testWidgets('«Eliminar sesión» se ve sin desplazar la pantalla', (
+      tester,
+    ) async {
+      await openDetail(tester);
+
+      expect(find.text('Eliminar sesión').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('pide confirmación glass destructiva antes de eliminar', (
+      tester,
+    ) async {
+      final repository = await openDetail(tester);
+
+      await tester.tap(find.text('Eliminar sesión'));
+      await tester.pumpAndSettle();
+
+      expect(repository.deletedIds, isEmpty);
+      expect(find.byType(GlassDialog), findsOneWidget);
+      expect(find.text('¿Eliminar esta sesión?'), findsOneWidget);
+      final confirm = tester.widget<PrimaryButton>(
+        find.widgetWithText(PrimaryButton, 'Eliminar'),
+      );
+      expect(confirm.variant, PrimaryButtonVariant.destructive);
+
+      await tester.tap(find.text('Eliminar'));
+      await tester.pumpAndSettle();
+
+      expect(repository.deletedIds, ['actual']);
+      expect(find.text('Abrir'), findsOneWidget);
+    });
+
+    testWidgets('cancelar no elimina', (tester) async {
+      final repository = await openDetail(tester);
+
+      await tester.tap(find.text('Eliminar sesión'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+
+      expect(repository.deletedIds, isEmpty);
+      expect(find.text('Sesión'), findsOneWidget);
+    });
+
+    testWidgets('si falla muestra el error y se queda en el detalle', (
+      tester,
+    ) async {
+      await openDetail(tester, deleteError: StateError('red'));
+
+      await tester.tap(find.text('Eliminar sesión'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Eliminar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(workoutDeleteFailedMessage), findsOneWidget);
+      expect(find.text('Sesión'), findsOneWidget);
+    });
+  });
+
+  group('zona del entrenamiento (QA-01)', () {
+    testWidgets('muestra la zona manual capturada', (tester) async {
+      await _pump(
+        tester,
+        FakeWorkoutsRepository(
+          sessions: [fakeSession(location: 'Parque La Mexicana')],
         ),
-      ),
-    );
-    await tester.tap(find.text('Abrir'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Eliminar'));
-    await tester.pumpAndSettle();
-    expect(api.deleted, isEmpty);
-    await tester.tap(find.text('Eliminar').last);
-    await tester.pumpAndSettle();
-    expect(api.deleted, ['actual']);
+      );
+      await tester.pumpAndSettle();
+
+      await _scrollTo(tester, find.text('Parque La Mexicana'));
+      expect(find.text('Ubicación'), findsOneWidget);
+      expect(find.text('Parque La Mexicana'), findsOneWidget);
+    });
+
+    testWidgets('sin zona no muestra la sección', (tester) async {
+      await _pump(tester, FakeWorkoutsRepository(sessions: [fakeSession()]));
+      await tester.pumpAndSettle();
+
+      await _scrollTo(tester, find.text('Notas'));
+      expect(find.text('Ubicación'), findsNothing);
+    });
   });
 
   testWidgets('muestra duración, volumen, series, ejercicios y notas', (
@@ -117,9 +205,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Duración'), findsOneWidget);
-    expect(find.text('1 h 0 min'), findsOneWidget);
+    expect(find.text('1 h'), findsOneWidget);
     expect(find.text('Volumen'), findsOneWidget);
-    expect(find.text('1600 kg'), findsOneWidget);
+    expect(find.text('1,600 kg'), findsOneWidget);
     expect(find.text('Series'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
     expect(find.text('Sentadilla · 2 series'), findsOneWidget);
@@ -135,7 +223,7 @@ void main() {
 
     // Regresión: se usaba el estilo de botón (texto oscuro sobre acento) y no
     // se leía sobre el fondo oscuro.
-    for (final label in ['1 h 0 min', '1600 kg', 'Ejercicios', 'Notas']) {
+    for (final label in ['1 h', '1,600 kg', 'Ejercicios', 'Notas']) {
       final text = tester.widget<Text>(find.text(label));
       expect(text.style?.color, AppColors.textPrimary, reason: label);
     }
@@ -162,7 +250,7 @@ void main() {
     expect(find.text('Comparación con la sesión anterior'), findsOneWidget);
     await _scrollTo(tester, find.text('+2'));
     expect(find.text('+15 min'), findsOneWidget);
-    expect(find.text('+1150 kg'), findsOneWidget);
+    expect(find.text('+1,150 kg'), findsOneWidget);
     expect(find.text('+2'), findsOneWidget);
   });
 
@@ -172,7 +260,7 @@ void main() {
     await _pump(tester, FakeWorkoutsRepository(sessions: [fakeSession()]));
     await tester.pumpAndSettle();
 
-    expect(find.text('1600 kg'), findsOneWidget);
+    expect(find.text('1,600 kg'), findsOneWidget);
     await _scrollTo(
       tester,
       find.text('Aún no hay una sesión anterior para comparar.'),
@@ -183,7 +271,7 @@ void main() {
     );
   });
 
-  testWidgets('sesión en curso y sin series muestra estados claros', (
+  testWidgets('sesión sin fin ni series muestra estados claros', (
     tester,
   ) async {
     await _pump(
@@ -194,7 +282,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('En curso'), findsOneWidget);
+    expect(find.text('Sin registrar'), findsOneWidget);
     expect(find.text('0 kg'), findsOneWidget);
     expect(find.text('Sin ejercicios registrados'), findsOneWidget);
     expect(find.text('Sin notas'), findsOneWidget);
@@ -260,7 +348,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final call = sharer.calls.single;
-      expect(call.text, contains('Volumen: 1600 kg'));
+      expect(call.text, contains('Volumen: 1,600 kg'));
       expect(call.text, isNot(contains('Buen progreso')));
       expect(call.origin, isNotNull);
     });
@@ -312,9 +400,9 @@ void main() {
 
         await tester.tap(find.text('Compartir'));
         await tester.pump();
-        expect(find.text('Compartiendo...'), findsOneWidget);
+        expect(find.text('Compartiendo…'), findsOneWidget);
 
-        await tester.tap(find.text('Compartiendo...'));
+        await tester.tap(find.text('Compartiendo…'));
         await tester.pump();
         expect(sharer.calls, 1);
 
@@ -325,23 +413,15 @@ void main() {
     );
   });
 
-  group('repetir como borrador', () {
-    testWidgets('navega con el borrador y no crea la sesión al pulsar', (
+  group('repetir entrenamiento', () {
+    testWidgets('abre el tracker con el borrador y no crea la sesión', (
       tester,
     ) async {
       final api = _RecordingWorkoutsApi();
+      TrackerSessionArgs? received;
       final router = GoRouter(
         initialLocation: '/app/entrenamientos/actual',
         routes: [
-          GoRoute(
-            path: '/app/entrenamientos',
-            builder: (context, state) => WorkoutsPage(
-              api: api,
-              draft: state.extra is WorkoutSessionDraft
-                  ? state.extra as WorkoutSessionDraft
-                  : null,
-            ),
-          ),
           GoRoute(
             path: '/app/entrenamientos/:id',
             builder: (context, state) => WorkoutDetailPage(
@@ -349,44 +429,57 @@ void main() {
               repository: FakeWorkoutsRepository(
                 sessions: [repeatableSession()],
               ),
+              api: api,
             ),
+          ),
+          GoRoute(
+            path: workoutTrackerRoute,
+            builder: (context, state) {
+              received = state.extra as TrackerSessionArgs?;
+              return const Scaffold(body: Text('Tracker'));
+            },
           ),
         ],
       );
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Repetir como borrador'));
+      await tester.tap(find.text('Repetir entrenamiento'));
       await tester.pumpAndSettle();
 
+      expect(find.text('Tracker'), findsOneWidget);
       expect(api.created, isEmpty);
-      expect(find.text('Sentadilla'), findsOneWidget);
-      expect(find.text('Press banca'), findsOneWidget);
-
-      await tester.scrollUntilVisible(
-        find.text('Registrar entrenamiento'),
-        300,
-        scrollable: find
-            .descendant(
-              of: find.byKey(const Key('workout-form-scroll')),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
-      await tester.ensureVisible(find.text('Registrar entrenamiento'));
-      await tester.drag(
-        find.byKey(const Key('workout-form-scroll')),
-        const Offset(0, -120),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Registrar entrenamiento'));
-      await tester.pumpAndSettle();
-
-      final draft = api.created.single;
+      final draft = received!.draft!;
       expect(draft.routineId, isNull);
-      expect(draft.sets!.map((set) => set.order), [1, 2, 3]);
+      expect(draft.exercises.map((e) => e.exerciseName), [
+        'Sentadilla',
+        'Press banca',
+      ]);
       expect(draft.sets!.map((set) => set.weightKg), [100, 110, 60]);
       expect(draft.sets!.map((set) => set.reps), [5, 3, 10]);
+    });
+
+    testWidgets('las acciones siguen la jerarquía Repetir > Editar/Compartir', (
+      tester,
+    ) async {
+      await _pump(tester, FakeWorkoutsRepository(sessions: [fakeSession()]));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.widgetWithText(PrimaryButton, 'Repetir entrenamiento'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(PrimaryButton, 'Compartir'), findsNothing);
+      expect(find.widgetWithText(TrackerGlassButton, 'Editar'), findsOneWidget);
+      expect(
+        find.widgetWithText(TrackerGlassButton, 'Compartir'),
+        findsOneWidget,
+      );
+      await _scrollTo(tester, find.text('Eliminar sesión'));
+      final delete = tester.widget<TrackerGlassButton>(
+        find.widgetWithText(TrackerGlassButton, 'Eliminar sesión'),
+      );
+      expect(delete.destructive, isTrue);
     });
 
     testWidgets('sin series identificables muestra el aviso y no navega', (
@@ -395,7 +488,7 @@ void main() {
       await _pump(tester, FakeWorkoutsRepository(sessions: [fakeSession()]));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Repetir como borrador'));
+      await tester.tap(find.text('Repetir entrenamiento'));
       await tester.pumpAndSettle();
 
       expect(find.text(workoutRepeatUnavailableMessage), findsOneWidget);
@@ -449,7 +542,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('1600 kg'), findsOneWidget);
+    expect(find.text('1,600 kg'), findsOneWidget);
     await _scrollTo(tester, find.text('No se pudo cargar la comparación.'));
     expect(find.text('No se pudo cargar la comparación.'), findsOneWidget);
   });

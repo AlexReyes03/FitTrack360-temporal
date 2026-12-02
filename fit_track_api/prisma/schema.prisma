@@ -32,6 +32,18 @@ model User {
   deviceTokens         DeviceToken[]
 }
 
+/// Identidad de Firebase cuyo perfil ya se eliminó y cuya identidad falta
+/// borrar (QA-06, I-08). Se crea en la misma transacción que borra el User y
+/// se quita cuando Firebase confirma el borrado o la persona recrea su perfil.
+/// Solo guarda el UID y el código del último error: ningún dato personal.
+model PendingIdentityDeletion {
+  firebaseUid String   @id
+  attempts    Int      @default(0)
+  lastError   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
 enum WeightUnit {
   kg
   lb
@@ -181,19 +193,21 @@ model BodyMetric {
 }
 
 model Photo {
-  id         String      @id @default(uuid())
-  userId     String
-  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  storageKey String
-  mimeType   String
-  sizeBytes  Int
-  width      Int
-  height     Int
-  mealId     String?
-  meal       MealLog?    @relation(fields: [mealId], references: [id], onDelete: SetNull)
-  metricId   String?
-  metric     BodyMetric? @relation(fields: [metricId], references: [id], onDelete: SetNull)
-  createdAt  DateTime    @default(now())
+  id           String      @id @default(uuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storageKey   String
+  mimeType     String
+  sizeBytes    Int
+  width        Int
+  height       Int
+  mealId       String?
+  meal         MealLog?    @relation("MealPhotos", fields: [mealId], references: [id], onDelete: SetNull)
+  metricId     String?
+  metric       BodyMetric? @relation(fields: [metricId], references: [id], onDelete: SetNull)
+  createdAt    DateTime    @default(now())
+  /// Comidas que usan esta foto como `MealLog.photoId` (AUD-06).
+  coverOfMeals MealLog[]   @relation("MealCoverPhoto")
 
   @@index([userId])
 }
@@ -212,13 +226,17 @@ model MealLog {
   eatenAt   DateTime
   mealType  MealType
   notes     String?
+  /// Foto principal de la comida. Debe ser del mismo usuario (lo valida
+  /// MealsService) y queda en null si la foto se borra (AUD-06).
   photoId   String?
+  photo     Photo?     @relation("MealCoverPhoto", fields: [photoId], references: [id], onDelete: SetNull)
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
   items     MealItem[]
-  photos    Photo[]
+  photos    Photo[]    @relation("MealPhotos")
 
   @@index([userId, eatenAt])
+  @@index([photoId])
 }
 
 model MealItem {

@@ -1,15 +1,22 @@
 // Tipos de estado y valores de la pantalla de Progreso. Viven fuera de
 // `widgets/` para que el ViewModel no dependa de la capa visual.
 
+import '../../../../core/units/measurement_units.dart';
+
 /// Estado visual de cada sección de la pantalla de progreso.
 enum ProgressSectionStatus { loading, data, empty, error }
 
+/// Tono del aviso del check-in: éxito, aviso parcial (p. ej. peso guardado
+/// pero foto fallida) o error. La vista lo pinta distinto.
+enum ProgressFeedbackTone { success, warning, error }
+
 /// Rangos de tiempo disponibles para la vista de progreso biométrico.
+/// Las etiquetas de los chips siguen el glosario de copy (`docs/copy/glosario.md`).
 enum ProgressRange {
-  d7('7d', 'Últimos 7 días'),
-  d30('30d', 'Últimos 30 días'),
-  d90('90d', 'Últimos 90 días'),
-  y1('1y', 'Último año');
+  d7('7 días', 'Últimos 7 días'),
+  d30('30 días', 'Últimos 30 días'),
+  d90('90 días', 'Últimos 90 días'),
+  y1('1 año', 'Último año');
 
   const ProgressRange(this.label, this.description);
 
@@ -32,12 +39,24 @@ class ProgressChartData {
     required this.periodDeltaKg,
     required this.averageWeightKg,
     required this.points,
+    this.units = MeasurementUnits.metric,
   });
 
   final double currentWeightKg;
   final double periodDeltaKg;
   final double averageWeightKg;
   final List<ProgressChartPoint> points;
+
+  /// Unidades en que la vista muestra los valores (que siguen en kg).
+  final MeasurementUnits units;
+
+  ProgressChartData withUnits(MeasurementUnits units) => ProgressChartData(
+    currentWeightKg: currentWeightKg,
+    periodDeltaKg: periodDeltaKg,
+    averageWeightKg: averageWeightKg,
+    points: points,
+    units: units,
+  );
 }
 
 /// Registro visual de historial biométrico con variación semanal.
@@ -47,12 +66,25 @@ class ProgressHistoryEntry {
     required this.weightKg,
     this.weeklyDiffKg,
     this.note,
+    this.units = MeasurementUnits.metric,
   });
 
   final String dateLabel;
   final double weightKg;
   final double? weeklyDiffKg;
   final String? note;
+
+  /// Unidades en que la vista muestra el peso (que sigue en kg).
+  final MeasurementUnits units;
+
+  ProgressHistoryEntry withUnits(MeasurementUnits units) =>
+      ProgressHistoryEntry(
+        dateLabel: dateLabel,
+        weightKg: weightKg,
+        weeklyDiffKg: weeklyDiffKg,
+        note: note,
+        units: units,
+      );
 }
 
 /// Datos de presentación para cada panel de comparación de fotos (Inicial / Actual).
@@ -62,8 +94,12 @@ class ProgressPhotoPreviewSlot {
     required this.dateLabel,
     required this.weightLabel,
     this.caption,
+    this.photoId,
   });
 
+  /// Id de la foto en `/photos` para cargar la miniatura real (si hay
+  /// cargador). Sin él la tarjeta muestra un marcador.
+  final String? photoId;
   final String label;
   final String dateLabel;
   final String weightLabel;

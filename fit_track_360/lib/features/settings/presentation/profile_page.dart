@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_client.dart';
@@ -9,14 +11,21 @@ import '../../../core/notifications/reminder_service.dart';
 import '../../../core/notifications/local_reminder_service.dart';
 import '../../../core/security/biometric_service.dart';
 import '../../../core/security/local_biometric_service.dart';
+import '../../../core/widgets/guarded_pop_scope.dart';
 import '../../../core/widgets/offline_banner.dart';
+import '../../../core/widgets/remote_state_views.dart';
+import '../../../design_system/components/glass_dialog.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/components/primary_button.dart';
+import '../../../design_system/components/secondary_button.dart';
 import '../../../design_system/tokens/app_colors.dart';
+import '../../../design_system/tokens/app_radii.dart';
+import '../../../design_system/tokens/app_spacing.dart';
 import '../../../design_system/tokens/app_typography.dart';
 import '../../../design_system/widgets/app_background.dart';
 import '../../../design_system/widgets/ds_text_field.dart';
 import '../../auth/data/logout_service.dart';
+import '../../home/presentation/widgets/app_shell_tab_scope.dart';
 import '../../home/presentation/widgets/home_navigation_shell.dart';
 import '../../notifications/data/push_device_lifecycle_service.dart';
 import '../../notifications/presentation/notifications_scope.dart';
@@ -24,11 +33,13 @@ import '../../notifications/presentation/push_device_scope.dart';
 import '../data/profile_api_repository.dart';
 import '../data/share_plus_export_sharer.dart';
 import '../domain/export_sharer.dart';
+import '../domain/privacy_repository.dart';
 import '../domain/profile_repository.dart';
 import '../domain/profile_validation.dart';
 import '../domain/user_profile.dart';
 import 'privacy_notice_page.dart';
 import 'profile_view_model.dart';
+import 'widgets/profile_controls.dart';
 
 /// Títulos y valores sobre el fondo oscuro: siempre `textPrimary`.
 /// `AppTypography.cta` es solo para texto sobre botones claros.
@@ -42,8 +53,11 @@ const TextStyle _secondary = TextStyle(
   fontSize: 14,
 );
 
-/// Perfil (W12-12): datos, metas, preferencias, P3, O1, exportación,
-/// aviso de privacidad y cierre de sesión.
+/// Perfil (W12-12, UX-11): datos, metas, preferencias, P3, O1, exportación,
+/// aviso de privacidad, eliminación de cuenta y cierre de sesión.
+///
+/// Regla de guardado: el formulario (nombre, metas y descanso) se guarda con
+/// «Guardar cambios»; unidades e interruptores se guardan al tocarlos.
 class ProfilePage extends StatefulWidget {
   const ProfilePage({
     super.key,
@@ -53,6 +67,7 @@ class ProfilePage extends StatefulWidget {
     this.logoutService,
     this.connectivityService,
     this.exportSharer,
+    this.privacyRepository,
     this.pushDeviceService,
   });
 
@@ -62,6 +77,7 @@ class ProfilePage extends StatefulWidget {
   final LogoutService? logoutService;
   final ConnectivityService? connectivityService;
   final ExportSharer? exportSharer;
+  final PrivacyRepository? privacyRepository;
   final PushDeviceLifecycle? pushDeviceService;
 
   @override
@@ -85,10 +101,23 @@ class _ProfilePageState extends State<ProfilePage> {
   final _carbs = TextEditingController();
   final _fat = TextEditingController();
   final _rest = TextEditingController();
-  WeightUnit _weightUnit = WeightUnit.kg;
-  DistanceUnit _distanceUnit = DistanceUnit.km;
   UserProfile? _filledFrom;
   bool _loggingOut = false;
+  bool _redirectingToLogin = false;
+
+  /// Exportar y eliminar muestran su propio aviso de sesión expirada, así que
+  /// mientras corren no se redirige a /login desde el listener.
+  bool _promptingLogin = false;
+
+  /// Ya se confirmó descartar los cambios: el siguiente pop no pregunta.
+  bool _leaving = false;
+
+  /// Hay una pantalla debajo a la cual regresar. En la pestaña raíz del
+  /// shell no la hay: se calcula en cada `build`.
+  bool _canGoBack = true;
+
+  ValueListenable<int>? _shellTab;
+  int? _lastShellTab;
 
   @override
   void didChangeDependencies() {
@@ -114,15 +143,43 @@ class _ProfilePageState extends State<ProfilePage> {
     );
     unawaited(_vm.load());
     _vm.addListener(_onChange);
+    final shellTab = _shellTab = AppShellTabScope.maybeOf(context);
+    if (shellTab != null) {
+      _lastShellTab = shellTab.value;
+      shellTab.addListener(_onShellTabChanged);
+    }
+  }
+
+  /// El shell conserva Perfil montado: al volver desde otra pestaña (donde se
+  /// pudo registrar o eliminar una sesión) se refresca el contador.
+  void _onShellTabChanged() {
+    final tab = _shellTab?.value;
+    final previous = _lastShellTab;
+    _lastShellTab = tab;
+    if (tab == appShellProfileTabIndex && previous != appShellProfileTabIndex) {
+      unawaited(_vm.refreshWorkoutCount());
+    }
   }
 
   void _onChange() {
+    if (_vm.sessionExpired && !_promptingLogin) {
+      _goToLogin();
+      return;
+    }
     final profile = _vm.profile;
-    if (profile != null && !identical(profile, _filledFrom)) {
+    if (profile != null && _formChanged(_filledFrom, profile)) {
       _fill(profile);
     }
     if (mounted) setState(() {});
   }
+
+  /// Una preferencia guardada al instante no debe borrar lo que el usuario
+  /// lleva escrito en el formulario.
+  bool _formChanged(UserProfile? before, UserProfile after) =>
+      before == null ||
+      before.displayName != after.displayName ||
+      before.goals != after.goals ||
+      before.preferences.restSeconds != after.preferences.restSeconds;
 
   void _fill(UserProfile profile) {
     _filledFrom = profile;
@@ -132,12 +189,18 @@ class _ProfilePageState extends State<ProfilePage> {
     _carbs.text = '${profile.goals.carbsGoalG}';
     _fat.text = '${profile.goals.fatGoalG}';
     _rest.text = '${profile.preferences.restSeconds}';
-    _weightUnit = profile.preferences.weightUnit;
-    _distanceUnit = profile.preferences.distanceUnit;
+  }
+
+  /// Igual que Inicio: una sesión rechazada por el API vuelve a `/login`.
+  void _goToLogin() {
+    if (_redirectingToLogin || !mounted) return;
+    _redirectingToLogin = true;
+    context.go('/login');
   }
 
   @override
   void dispose() {
+    _shellTab?.removeListener(_onShellTabChanged);
     if (_initialized) {
       _vm.removeListener(_onChange);
       _vm.dispose();
@@ -153,50 +216,86 @@ class _ProfilePageState extends State<ProfilePage> {
     super.dispose();
   }
 
+  void _onFormEdited(String _) {
+    _vm.formEdited();
+    // Actualiza `GuardedPopScope.canPop` con el estado de cambios sin guardar.
+    if (mounted) setState(() {});
+  }
+
+  ProfileForm _currentForm() => ProfileForm(
+    displayName: _name.text,
+    dailyCalorieGoal: _calories.text,
+    proteinGoalG: _protein.text,
+    carbsGoalG: _carbs.text,
+    fatGoalG: _fat.text,
+    restSeconds: _rest.text,
+  );
+
+  /// UX-07: el formulario tiene cambios que aún no se guardan.
+  bool get _hasUnsavedChanges {
+    final profile = _vm.profile;
+    return profile != null && _currentForm().hasChangesFrom(profile);
+  }
+
   Future<void> _save() async {
     FocusScope.of(context).unfocus();
-    await _vm.save(
-      ProfileForm(
-        displayName: _name.text,
-        dailyCalorieGoal: _calories.text,
-        proteinGoalG: _protein.text,
-        carbsGoalG: _carbs.text,
-        fatGoalG: _fat.text,
-        restSeconds: _rest.text,
+    await _vm.save(_currentForm());
+  }
+
+  /// «Volver»: con cambios sin guardar pregunta antes de salir.
+  void _onBackPressed() {
+    if (_hasUnsavedChanges && !_leaving) {
+      unawaited(_confirmDiscard());
+      return;
+    }
+    _goBack();
+  }
+
+  void _goBack() => context.canPop() ? context.pop() : context.go('/app');
+
+  Future<void> _confirmDiscard() async {
+    final discard = await showGlassDialog<bool>(
+      context: context,
+      builder: (context) => const _ConfirmDialog(
+        title: '¿Descartar cambios?',
+        message: 'Si sales ahora, perderás lo que capturaste.',
+        confirmLabel: 'Descartar',
+        confirmKey: Key('discard-changes-confirm'),
+        cancelLabel: 'Seguir editando',
       ),
-      weightUnit: _weightUnit,
-      distanceUnit: _distanceUnit,
     );
+    if (discard != true || !mounted) return;
+    _discardChanges();
+    // H-04 (QA6): Perfil es una pestaña raíz del shell y sigue montado al
+    // cambiar de pestaña. Descartar restablece los datos guardados; si no hay
+    // pantalla debajo se queda en Perfil en lugar de saltar a Inicio.
+    if (!_canGoBack) return;
+    setState(() => _leaving = true);
+    _goBack();
+  }
+
+  /// Vuelve a llenar el formulario con el perfil guardado.
+  void _discardChanges() {
+    final profile = _vm.profile;
+    if (profile != null) _fill(profile);
+    FocusScope.of(context).unfocus();
+    setState(() {});
   }
 
   /// Comparte el archivo; si el plugin falla, muestra el JSON para copiarlo.
   Future<void> _export() async {
+    _promptingLogin = true;
     final json = await _vm.exportData(origin: _exportOrigin());
-    if (json == null || !mounted) return;
-    await showDialog<void>(
+    _promptingLogin = false;
+    if (!mounted) return;
+    if (_vm.sessionExpired) {
+      await _promptLogin();
+      return;
+    }
+    if (json == null) return;
+    await showGlassDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.bgMid,
-        title: const Text(
-          'Tus datos exportados',
-          style: TextStyle(color: AppColors.textPrimary),
-        ),
-        content: SingleChildScrollView(
-          child: SelectableText(
-            json,
-            style: const TextStyle(color: AppColors.textSecondary),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text(
-              'Cerrar',
-              style: TextStyle(color: AppColors.textPrimary),
-            ),
-          ),
-        ],
-      ),
+      builder: (context) => _ExportFallbackDialog(json: json),
     );
   }
 
@@ -207,7 +306,18 @@ class _ProfilePageState extends State<ProfilePage> {
     return box.localToGlobal(Offset.zero) & box.size;
   }
 
+  /// UX-07: cerrar sesión pide confirmación antes de limpiar la sesión.
   Future<void> _logout() async {
+    final confirmed = await showGlassDialog<bool>(
+      context: context,
+      builder: (context) => const _ConfirmDialog(
+        title: '¿Cerrar sesión?',
+        message: 'Tendrás que volver a iniciar sesión para ver tus datos.',
+        confirmLabel: 'Cerrar sesión',
+        confirmKey: Key('logout-confirm'),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() => _loggingOut = true);
     await _vm.logout();
     if (!mounted) return;
@@ -215,10 +325,69 @@ class _ProfilePageState extends State<ProfilePage> {
     context.go('/login');
   }
 
+  Future<void> _deleteAccount() async {
+    final confirmed = await showGlassDialog<bool>(
+      context: context,
+      builder: (context) => const _ConfirmDialog(
+        title: 'Eliminar mi cuenta',
+        message:
+            'Se solicitará la eliminación de tu cuenta y de los datos '
+            'asociados. Esta acción no se puede deshacer.',
+        confirmLabel: 'Eliminar',
+        confirmKey: Key('delete-account-confirm'),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    _promptingLogin = true;
+    final deleted = await _vm.deleteAccount();
+    _promptingLogin = false;
+    if (!deleted) {
+      if (!mounted) return;
+      if (_vm.sessionExpired) await _promptLogin();
+      return;
+    }
+
+    // Con el 204 (o el 202 de identidad pendiente, QA-06) los datos ya no
+    // existen: la sesión local se limpia de inmediato: no se
+    // espera a cerrar el diálogo, no depende de que la vista siga montada y
+    // no intenta revocar una cuenta que ya no existe.
+    final result = _vm.deletionResult ?? AccountDeletionResult.completed;
+    await _vm.logout(revokeRemote: false);
+    if (!mounted) return;
+
+    await showGlassDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => _NoticeDialog(
+        title: 'Cuenta eliminada',
+        message: deletedAccountMessage(result),
+        actionLabel: 'Entendido',
+      ),
+    );
+    if (!mounted) return;
+    context.go('/login');
+  }
+
+  Future<void> _promptLogin() async {
+    await showGlassDialog<void>(
+      context: context,
+      builder: (context) => const _NoticeDialog(
+        title: 'Sesión expirada',
+        message:
+            'Tu sesión ya no es válida. Inicia sesión de nuevo para continuar.',
+        actionLabel: 'Iniciar sesión',
+      ),
+    );
+    if (!mounted) return;
+    context.go('/login');
+  }
+
   @override
   Widget build(BuildContext context) {
     final embedded = HomeNavigationShell.isEmbedded(context);
-    final showBack = !embedded || context.canPop();
+    final showBack = !embedded || HomeNavigationShell.canGoBack(context);
+    _canGoBack = showBack;
     final content = Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 760),
@@ -238,8 +407,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   if (showBack)
                     IconButton(
                       tooltip: 'Volver',
-                      onPressed: () =>
-                          context.canPop() ? context.pop() : context.go('/app'),
+                      onPressed: _onBackPressed,
                       icon: const Icon(
                         Icons.arrow_back,
                         color: AppColors.textSecondary,
@@ -250,36 +418,69 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ),
             Expanded(
-              child: _vm.state.when(
-                loading: () => const Center(
-                  child: CircularProgressIndicator(
-                    color: AppColors.accentWhite,
-                  ),
-                ),
-                error: (_, _) => _StatusMessage(
-                  text: 'No pudimos cargar tu perfil.',
-                  onRetry: _vm.load,
-                ),
-                empty: () => _StatusMessage(
-                  text: 'Aún no hay datos de perfil.',
-                  onRetry: _vm.load,
-                ),
-                data: (profile) => _content(profile, embedded: embedded),
-              ),
+              // Con datos, el contenido trae su propio scroll; carga, error y
+              // vacío usan las vistas remotas del DS dentro de una lista.
+              child: _vm.profile != null
+                  ? _content(_vm.profile!, embedded: embedded)
+                  : ListView(
+                      padding: const EdgeInsets.all(24),
+                      children: [
+                        AsyncStateView<UserProfile>(
+                          state: _vm.state,
+                          loadingMessage: 'Cargando tu perfil…',
+                          errorTitle: 'No pudimos cargar tu perfil.',
+                          errorMessage:
+                              'Revisa tu conexión e intenta de nuevo.',
+                          onRetry: _vm.load,
+                          emptyTitle: 'Aún no hay datos de perfil.',
+                          emptyMessage: 'Intenta cargarlo de nuevo.',
+                          emptyIcon: Icons.person_outline_rounded,
+                          emptyActionLabel: 'Reintentar',
+                          onEmptyAction: _vm.load,
+                          dataBuilder: (_) => const SizedBox.shrink(),
+                        ),
+                        // QA-11: sin perfil (p. ej. sin red) también se
+                        // puede cerrar sesión.
+                        if (!_vm.state.isLoading) ...[
+                          const SizedBox(height: 24),
+                          PrimaryButton(
+                            key: const Key('profile-error-logout-button'),
+                            label: _loggingOut ? 'Cerrando…' : 'Cerrar sesión',
+                            variant: PrimaryButtonVariant.destructive,
+                            onPressed: _loggingOut ? null : _logout,
+                          ),
+                        ],
+                      ],
+                    ),
             ),
           ],
         ),
       ),
     );
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: embedded ? content : AppBackground(child: SafeArea(child: content)),
+    // UX-07/QA-08: el botón atrás del sistema y el gesto de borde de iOS
+    // también preguntan.
+    return GuardedPopScope(
+      canPop: _leaving || !_hasUnsavedChanges,
+      onBlockedPop: () => unawaited(_confirmDiscard()),
+      // En la pestaña raíz el gesto de borde no navega (igual que sin
+      // cambios); el botón atrás del sistema sí pregunta.
+      guardEdgeSwipe: showBack,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: embedded
+            ? content
+            : AppBackground(child: SafeArea(child: content)),
+      ),
     );
   }
 
   Widget _content(UserProfile profile, {required bool embedded}) {
     final errors = _vm.fieldErrors;
     final prefs = profile.preferences;
+    final formFeedback = _vm.formFeedback;
+    final preferencesFeedback = _vm.preferencesFeedback;
+    final dataFeedback = _vm.dataFeedback;
+    final prefsBusy = _vm.updatingPreferences || _vm.savingForm;
     return ListView(
       padding: EdgeInsets.fromLTRB(24, embedded ? 12 : 24, 24, 32),
       children: [
@@ -328,11 +529,17 @@ class _ProfilePageState extends State<ProfilePage> {
                 key: const Key('goals-calories-value'),
                 style: _sectionTitle.copyWith(fontSize: 16),
               ),
+              const SizedBox(height: 4),
+              const Text(
+                'Edita tus datos y pulsa «Guardar cambios».',
+                style: _secondary,
+              ),
               const SizedBox(height: 12),
               DsTextField(
                 controller: _name,
                 label: 'Nombre',
                 errorText: errors['displayName'],
+                onChanged: _onFormEdited,
               ),
               const SizedBox(height: 12),
               DsTextField(
@@ -340,6 +547,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 label: 'Calorías (kcal)',
                 keyboardType: TextInputType.number,
                 errorText: errors['dailyCalorieGoal'],
+                onChanged: _onFormEdited,
               ),
               const SizedBox(height: 12),
               DsTextField(
@@ -347,6 +555,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 label: 'Proteína (g)',
                 keyboardType: TextInputType.number,
                 errorText: errors['proteinGoalG'],
+                onChanged: _onFormEdited,
               ),
               const SizedBox(height: 12),
               DsTextField(
@@ -354,6 +563,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 label: 'Carbohidratos (g)',
                 keyboardType: TextInputType.number,
                 errorText: errors['carbsGoalG'],
+                onChanged: _onFormEdited,
               ),
               const SizedBox(height: 12),
               DsTextField(
@@ -361,102 +571,92 @@ class _ProfilePageState extends State<ProfilePage> {
                 label: 'Grasa (g)',
                 keyboardType: TextInputType.number,
                 errorText: errors['fatGoalG'],
+                onChanged: _onFormEdited,
               ),
-              const SizedBox(height: 20),
-              Text('Preferencias', style: _sectionTitle),
               const SizedBox(height: 12),
               DsTextField(
                 controller: _rest,
                 label: 'Descanso entre series (s)',
                 keyboardType: TextInputType.number,
                 errorText: errors['restSeconds'],
-              ),
-              const SizedBox(height: 12),
-              _UnitRow<WeightUnit>(
-                label: 'Peso',
-                values: WeightUnit.values,
-                selected: _weightUnit,
-                onSelected: (u) => setState(() => _weightUnit = u),
-              ),
-              _UnitRow<DistanceUnit>(
-                label: 'Distancia',
-                values: DistanceUnit.values,
-                selected: _distanceUnit,
-                onSelected: (u) => setState(() => _distanceUnit = u),
+                onChanged: _onFormEdited,
               ),
               const SizedBox(height: 16),
               PrimaryButton(
-                label: _vm.saving ? 'Guardando...' : 'Guardar cambios',
-                onPressed: _vm.saving ? null : _save,
+                label: _vm.savingForm ? 'Guardando…' : 'Guardar cambios',
+                onPressed: _vm.savingForm || _vm.updatingPreferences
+                    ? null
+                    : _save,
               ),
+              if (formFeedback != null)
+                ProfileFeedbackBanner(
+                  key: const Key('profile-form-feedback'),
+                  feedback: formFeedback,
+                ),
             ],
           ),
         ),
-        if (_vm.message != null) ...[
-          const SizedBox(height: 16),
-          Text(
-            _vm.message!,
-            key: const Key('profile-message'),
-            style: const TextStyle(color: AppColors.warningText),
-          ),
-          if (_vm.showOpenSettings)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: _vm.openSystemSettings,
-                child: const Text(
-                  'Abrir ajustes',
-                  style: TextStyle(color: AppColors.textPrimary),
-                ),
-              ),
-            ),
-        ],
         const SizedBox(height: 16),
         GlassSurface(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Notificaciones y seguridad', style: _sectionTitle),
-              _Transparent(
-                child: SwitchListTile(
-                  key: const Key('reminder-switch'),
-                  contentPadding: EdgeInsets.zero,
-                  activeThumbColor: AppColors.accentWhite,
-                  value: _vm.reminderSupported && prefs.notificationsEnabled,
-                  onChanged: _vm.reminderSupported && !_vm.saving
-                      ? _vm.setReminder
-                      : null,
-                  title: const Text(
-                    'Recordatorio diario',
-                    style: TextStyle(color: AppColors.textPrimary),
-                  ),
-                  subtitle: Text(
-                    _vm.reminderSupported
-                        ? 'Te avisamos una vez al día para entrenar o registrar '
-                              'tu comida. Te pediremos permiso al activarlo.'
-                        : 'Tu dispositivo no admite recordatorios por ahora.',
-                    style: _secondary,
-                  ),
-                ),
+              Text('Preferencias', style: _sectionTitle),
+              const SizedBox(height: 4),
+              const Text(
+                'Estos ajustes se guardan en cuanto los cambias.',
+                style: _secondary,
+              ),
+              const SizedBox(height: 8),
+              ProfileSegmentedSelector<WeightUnit>(
+                key: const Key('weight-unit-selector'),
+                label: 'Unidad de peso',
+                values: WeightUnit.values,
+                selected: prefs.weightUnit,
+                labelOf: (unit) => unit.label,
+                onSelected: prefsBusy ? null : _vm.setWeightUnit,
+              ),
+              ProfileSegmentedSelector<DistanceUnit>(
+                key: const Key('distance-unit-selector'),
+                label: 'Unidad de distancia',
+                values: DistanceUnit.values,
+                selected: prefs.distanceUnit,
+                labelOf: (unit) => unit.label,
+                onSelected: prefsBusy ? null : _vm.setDistanceUnit,
+              ),
+              const SizedBox(height: 4),
+              ProfileSwitchRow(
+                key: const Key('reminder-switch'),
+                title: 'Recordatorio diario',
+                subtitle: _vm.reminderSupported
+                    ? 'Te avisamos una vez al día para entrenar o registrar '
+                          'tu comida. Te pediremos permiso al activarlo.'
+                    : 'Tu dispositivo no admite recordatorios por ahora.',
+                value: _vm.reminderSupported && prefs.notificationsEnabled,
+                onChanged: _vm.reminderSupported && !prefsBusy
+                    ? _vm.setReminder
+                    : null,
               ),
               if (_vm.biometricAvailable)
-                _Transparent(
-                  child: SwitchListTile(
-                    key: const Key('biometric-switch'),
-                    contentPadding: EdgeInsets.zero,
-                    activeThumbColor: AppColors.accentWhite,
-                    value: prefs.biometricEnabled,
-                    onChanged: _vm.saving ? null : _vm.setBiometric,
-                    title: const Text(
-                      'Desbloqueo con biometría',
-                      style: TextStyle(color: AppColors.textPrimary),
-                    ),
-                    subtitle: const Text(
+                ProfileSwitchRow(
+                  key: const Key('biometric-switch'),
+                  title: 'Desbloqueo con biometría',
+                  subtitle:
                       'Usa tu huella o rostro. Ningún dato biométrico sale del '
                       'dispositivo.',
-                      style: _secondary,
-                    ),
-                  ),
+                  value: prefs.biometricEnabled,
+                  onChanged: prefsBusy ? null : _vm.setBiometric,
+                ),
+              if (preferencesFeedback != null)
+                ProfileFeedbackBanner(
+                  key: const Key('profile-preferences-feedback'),
+                  feedback: preferencesFeedback,
+                  action: _vm.showOpenSettings
+                      ? ProfileGlassButton(
+                          label: 'Abrir ajustes',
+                          onPressed: _vm.openSystemSettings,
+                        )
+                      : null,
                 ),
             ],
           ),
@@ -469,28 +669,48 @@ class _ProfilePageState extends State<ProfilePage> {
               Text('Tus datos', style: _sectionTitle),
               KeyedSubtree(
                 key: _exportKey,
-                child: _LinkRow(
-                  label: 'Exportar mis datos',
+                child: ProfileActionRow(
+                  label: _vm.exporting ? 'Exportando…' : 'Exportar mis datos',
                   icon: Icons.ios_share,
+                  busy: _vm.exporting,
                   onTap: _export,
                 ),
               ),
-              _LinkRow(
+              ProfileActionRow(
                 label: 'Aviso de privacidad',
                 icon: Icons.privacy_tip_outlined,
+                // TODO(#230): usar la ruta `/aviso-privacidad` cuando exista.
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => const PrivacyNoticePage(),
+                    builder: (_) => PrivacyNoticePage(
+                      userId: profile.id,
+                      repository: widget.privacyRepository,
+                    ),
                   ),
                 ),
               ),
+              ProfileActionRow(
+                key: const Key('delete-account-row'),
+                label: _vm.deleting
+                    ? 'Eliminando cuenta...'
+                    : 'Eliminar mi cuenta',
+                icon: Icons.delete_outline_rounded,
+                destructive: true,
+                busy: _vm.deleting,
+                onTap: _vm.deleting ? null : _deleteAccount,
+              ),
+              if (dataFeedback != null)
+                ProfileFeedbackBanner(
+                  key: const Key('profile-data-feedback'),
+                  feedback: dataFeedback,
+                ),
             ],
           ),
         ),
         const SizedBox(height: 24),
         PrimaryButton(
           key: const Key('profile-logout-button'),
-          label: _loggingOut ? 'Cerrando...' : 'Cerrar sesión',
+          label: _loggingOut ? 'Cerrando…' : 'Cerrar sesión',
           variant: PrimaryButtonVariant.destructive,
           onPressed: _loggingOut ? null : _logout,
         ),
@@ -499,111 +719,128 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 }
 
-class _StatusMessage extends StatelessWidget {
-  const _StatusMessage({required this.text, required this.onRetry});
+/// Respaldo cuando la hoja de compartir no abre: JSON seleccionable y
+/// botón «Copiar» al portapapeles.
+class _ExportFallbackDialog extends StatefulWidget {
+  const _ExportFallbackDialog({required this.json});
 
-  final String text;
-  final VoidCallback onRetry;
+  final String json;
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: GlassSurface(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                text,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.textPrimary),
-              ),
-              const SizedBox(height: 16),
-              PrimaryButton(label: 'Reintentar', onPressed: onRetry),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  State<_ExportFallbackDialog> createState() => _ExportFallbackDialogState();
 }
 
-class _UnitRow<T extends Enum> extends StatelessWidget {
-  const _UnitRow({
-    required this.label,
-    required this.values,
-    required this.selected,
-    required this.onSelected,
-  });
+class _ExportFallbackDialogState extends State<_ExportFallbackDialog> {
+  bool _copied = false;
 
-  final String label;
-  final List<T> values;
-  final T selected;
-  final ValueChanged<T> onSelected;
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: widget.json));
+    if (mounted) setState(() => _copied = true);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(child: Text(label, style: _secondary)),
-        for (final value in values)
-          Padding(
-            padding: const EdgeInsets.only(left: 8),
-            child: ChoiceChip(
-              label: Text(value.name),
-              selected: value == selected,
-              onSelected: (_) => onSelected(value),
-              selectedColor: AppColors.accentWhite,
-              backgroundColor: AppColors.controlFillIdle,
-              labelStyle: TextStyle(
-                color: value == selected
-                    ? AppColors.textOnAccent
-                    : AppColors.textPrimary,
+    return GlassDialog(
+      title: 'Tus datos exportados',
+      message: 'Copia este texto y guárdalo donde prefieras.',
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 320),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: AppColors.inputFill,
+            borderRadius: BorderRadius.circular(AppRadii.option),
+            border: Border.all(color: AppColors.glassBorder),
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            child: SelectableText(
+              widget.json,
+              style: AppTypography.meta.copyWith(
+                fontWeight: FontWeight.w400,
+                height: 1.4,
               ),
             ),
           ),
+        ),
+      ),
+      actions: [
+        PrimaryButton(
+          key: const Key('export-copy-button'),
+          label: _copied ? 'Copiado' : 'Copiar',
+          onPressed: _copy,
+        ),
+        SecondaryButton(
+          label: 'Cerrar',
+          expand: true,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
       ],
     );
   }
 }
 
-class _LinkRow extends StatelessWidget {
-  const _LinkRow({
-    required this.label,
-    required this.icon,
-    required this.onTap,
+/// Confirmación destructiva glass: devuelve true solo si el usuario confirma
+/// (eliminar cuenta, cerrar sesión y descartar cambios).
+class _ConfirmDialog extends StatelessWidget {
+  const _ConfirmDialog({
+    required this.title,
+    required this.message,
+    required this.confirmLabel,
+    required this.confirmKey,
+    this.cancelLabel = 'Cancelar',
   });
 
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
+  final String title;
+  final String message;
+  final String confirmLabel;
+  final Key confirmKey;
+  final String cancelLabel;
 
   @override
   Widget build(BuildContext context) {
-    return _Transparent(
-      child: ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: Icon(icon, color: AppColors.textSecondary),
-        title: Text(
-          label,
-          style: const TextStyle(color: AppColors.textPrimary),
+    return GlassDialog(
+      title: title,
+      message: message,
+      actions: [
+        PrimaryButton(
+          key: confirmKey,
+          label: confirmLabel,
+          variant: PrimaryButtonVariant.destructive,
+          onPressed: () => Navigator.of(context).pop(true),
         ),
-        trailing: const Icon(Icons.chevron_right, color: AppColors.textMuted),
-        onTap: onTap,
-      ),
+        SecondaryButton(
+          label: cancelLabel,
+          expand: true,
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
+      ],
     );
   }
 }
 
-/// Material transparente para que las filas pinten su tinta sobre el vidrio.
-class _Transparent extends StatelessWidget {
-  const _Transparent({required this.child});
+/// Aviso glass de una sola acción (cuenta eliminada, sesión expirada).
+class _NoticeDialog extends StatelessWidget {
+  const _NoticeDialog({
+    required this.title,
+    required this.message,
+    required this.actionLabel,
+  });
 
-  final Widget child;
+  final String title;
+  final String message;
+  final String actionLabel;
 
   @override
-  Widget build(BuildContext context) =>
-      Material(type: MaterialType.transparency, child: child);
+  Widget build(BuildContext context) {
+    return GlassDialog(
+      title: title,
+      message: message,
+      actions: [
+        PrimaryButton(
+          label: actionLabel,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    );
+  }
 }

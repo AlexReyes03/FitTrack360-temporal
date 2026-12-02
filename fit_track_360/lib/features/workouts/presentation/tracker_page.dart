@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/units/measurement_units.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/components/primary_button.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
@@ -12,6 +13,7 @@ import 'widgets/tracker_controls.dart';
 import 'widgets/tracker_location_section.dart';
 import 'widgets/tracker_sets_section.dart';
 import 'widgets/tracker_timer_section.dart';
+import '../../exercises/presentation/exercise_display_name.dart';
 
 /// Datos visuales del ejercicio activo en el tracker.
 class TrackerExerciseData {
@@ -88,6 +90,7 @@ class TrackerPage extends StatefulWidget {
     this.selectedRestSeconds = 90,
     this.restPresetSeconds = const [60, 90, 120],
     this.sets,
+    this.units,
     this.notesController,
     this.initialNotes = '',
     this.locationMode = TrackerLocationMode.gps,
@@ -97,6 +100,8 @@ class TrackerPage extends StatefulWidget {
     this.finishLabel = 'Finalizar sesión',
     this.onBack,
     this.onChangeExercise,
+    this.onPreviousExercise,
+    this.onNextExercise,
     this.onOpenInstructions,
     this.onToggleTimer,
     this.onResetTimer,
@@ -127,6 +132,9 @@ class TrackerPage extends StatefulWidget {
   final int selectedRestSeconds;
   final List<int> restPresetSeconds;
   final List<TrackerSetItem>? sets;
+
+  /// Unidades del peso (UX-14); por defecto la preferencia de la app.
+  final MeasurementUnits? units;
   final TextEditingController? notesController;
   final String initialNotes;
   final TrackerLocationMode locationMode;
@@ -137,6 +145,10 @@ class TrackerPage extends StatefulWidget {
 
   final VoidCallback? onBack;
   final VoidCallback? onChangeExercise;
+
+  /// Navegación entre ejercicios de una rutina; null oculta el botón.
+  final VoidCallback? onPreviousExercise;
+  final VoidCallback? onNextExercise;
   final VoidCallback? onOpenInstructions;
   final VoidCallback? onToggleTimer;
   final VoidCallback? onResetTimer;
@@ -256,6 +268,8 @@ class _TrackerPageState extends State<TrackerPage> {
                         exercise: exercise,
                         onOpenInstructions: widget.onOpenInstructions ?? _noop,
                         onChangeExercise: widget.onChangeExercise,
+                        onPreviousExercise: widget.onPreviousExercise,
+                        onNextExercise: widget.onNextExercise,
                       ),
                       const SizedBox(height: AppSpacing.md),
                       TrackerTimerSection(
@@ -274,6 +288,7 @@ class _TrackerPageState extends State<TrackerPage> {
                       const SizedBox(height: AppSpacing.md),
                       TrackerSetsSection(
                         sets: sets,
+                        units: widget.units,
                         onWeightChanged: widget.onSetWeightChanged,
                         onRepsChanged: widget.onSetRepsChanged,
                         onIncrementWeight: widget.onIncrementWeight ?? (_) {},
@@ -363,7 +378,8 @@ class _TrackerTopBar extends StatelessWidget {
               ],
             ),
           ),
-          const TrackerTagChip(label: 'Tracker', highlighted: true),
+          // Glosario (#254): «Entrenamiento en curso», no «Tracker».
+          const TrackerTagChip(label: 'En curso', highlighted: true),
         ],
       ),
     );
@@ -375,11 +391,15 @@ class _ExerciseHeaderCard extends StatelessWidget {
     required this.exercise,
     required this.onOpenInstructions,
     this.onChangeExercise,
+    this.onPreviousExercise,
+    this.onNextExercise,
   });
 
   final TrackerExerciseData exercise;
   final VoidCallback onOpenInstructions;
   final VoidCallback? onChangeExercise;
+  final VoidCallback? onPreviousExercise;
+  final VoidCallback? onNextExercise;
 
   @override
   Widget build(BuildContext context) {
@@ -440,7 +460,7 @@ class _ExerciseHeaderCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            exercise.name,
+            exerciseDisplayName(exercise.name),
             style: const TextStyle(
               fontWeight: FontWeight.w800,
               fontSize: 22,
@@ -478,6 +498,34 @@ class _ExerciseHeaderCard extends StatelessWidget {
                 ),
             ],
           ),
+          if (onPreviousExercise != null || onNextExercise != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            // Cada botón ocupa su ancho natural; si no caben juntos, el
+            // segundo baja de línea en vez de cortar el texto.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                TrackerGlassButton(
+                  label: 'Anterior',
+                  semanticLabel: 'Ejercicio anterior',
+                  icon: Icons.chevron_left_rounded,
+                  compact: true,
+                  onPressed: onPreviousExercise,
+                ),
+                TrackerGlassButton(
+                  // Texto corto para que quepa en 393 pt; el lector de
+                  // pantalla anuncia la acción completa.
+                  label: 'Siguiente',
+                  semanticLabel: 'Siguiente ejercicio',
+                  icon: Icons.chevron_right_rounded,
+                  compact: true,
+                  onPressed: onNextExercise,
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -512,7 +560,7 @@ class _NotesSection extends StatelessWidget {
             ),
             cursorColor: AppColors.accentWhite,
             decoration: InputDecoration(
-              hintText: 'Agrega sensaciones, técnica o ajustes para la próxima sesión...',
+              hintText: 'Agrega sensaciones, técnica o ajustes para la próxima sesión…',
               hintStyle: const TextStyle(color: AppColors.textMuted),
               filled: true,
               fillColor: const Color(0xB807080C),

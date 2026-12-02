@@ -7,6 +7,7 @@ import 'package:fit_track_360/features/home/domain/dashboard_repository.dart';
 import 'package:fit_track_360/features/home/domain/dashboard_today.dart';
 import 'package:fit_track_360/features/home/domain/steps_sensor.dart';
 import 'package:fit_track_360/features/home/presentation/home_dashboard_view_model.dart';
+import 'package:fit_track_360/features/home/presentation/widgets/dashboard_session_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_dashboard.dart';
@@ -41,6 +42,7 @@ void main() {
     expect(vm.nutrition.dataOrNull!.targetKcal, 2100);
     expect(vm.session, isA<AsyncData>());
     expect(vm.session.dataOrNull!.title, 'Tren superior');
+    expect(vm.session.dataOrNull!.notes, 'Buen ritmo, subir peso la próxima');
     expect(vm.metric, isA<AsyncData>());
     expect(vm.metric.dataOrNull!.weightValue, '74.2');
     expect(vm.metric.dataOrNull!.deltaLabel, 'Último registro corporal');
@@ -253,7 +255,7 @@ void main() {
       await vm.load();
       await pumpEventQueue();
 
-      expect(vm.steps.dataOrNull!.subtitle, 'Contados desde las 08:05 de hoy');
+      expect(vm.steps.dataOrNull!.subtitle, 'Contados desde las 8:05 de hoy');
       vm.dispose();
     });
   });
@@ -296,6 +298,153 @@ void main() {
     expect(vm.sessionExpired, isFalse);
     expect(vm.nutrition, isA<AsyncData>());
     vm.dispose();
+  });
+
+  test('refresh conserva los bloques visibles mientras recarga', () async {
+    final repo = FakeDashboardRepository(
+      todayResult: sampleDashboard(
+        session: sampleSession(),
+        metric: sampleMetric(),
+      ),
+    );
+    final vm = HomeDashboardViewModel(
+      repository: repo,
+      stepsSensor: FakeStepsSensor(
+        snapshots: [StepsSnapshot.unavailableDevice],
+      ),
+      now: () => fixedNow,
+    );
+    await vm.load();
+
+    repo.todayResult = sampleDashboard(mealsLogged: 0);
+    final pending = vm.refresh();
+
+    // Sin esqueletos: el usuario sigue viendo lo anterior mientras recarga.
+    expect(vm.nutrition, isA<AsyncData>());
+    expect(vm.session, isA<AsyncData>());
+    expect(vm.metric, isA<AsyncData>());
+
+    await pending;
+    expect(repo.todayCalls, 2);
+    expect(vm.nutrition, isA<AsyncEmpty>());
+    expect(vm.session, isA<AsyncEmpty>());
+    expect(vm.metric, isA<AsyncEmpty>());
+
+    vm.dispose();
+  });
+
+  test('refresh tras un error vuelve a mostrar la carga', () async {
+    final repo = FakeDashboardRepository(error: Exception('500'));
+    final vm = HomeDashboardViewModel(
+      repository: repo,
+      stepsSensor: FakeStepsSensor(
+        snapshots: [StepsSnapshot.unavailableDevice],
+      ),
+      now: () => fixedNow,
+    );
+    await vm.load();
+    expect(vm.nutrition, isA<AsyncError>());
+
+    repo
+      ..error = null
+      ..todayResult = sampleDashboard();
+    final pending = vm.refresh();
+    expect(vm.nutrition, isA<AsyncLoading>());
+
+    await pending;
+    expect(vm.nutrition, isA<AsyncData>());
+
+    vm.dispose();
+  });
+  test('una sesión sin fin no ofrece «Continuar entrenamiento»', () async {
+    final vm = HomeDashboardViewModel(
+      repository: FakeDashboardRepository(
+        todayResult: sampleDashboard(
+          session: DaySession(
+            id: 's-legacy',
+            startedAt: DateTime.parse('2026-11-19T13:30:00.000Z'),
+            endedAt: null,
+            notes: null,
+            isToday: true,
+          ),
+        ),
+      ),
+      stepsSensor: FakeStepsSensor(
+        snapshots: [StepsSnapshot.unavailableDevice],
+      ),
+      now: () => fixedNow,
+    );
+    addTearDown(vm.dispose);
+
+    await vm.load();
+
+    final session = vm.session.dataOrNull!;
+    expect(session.summary, 'Sesión registrada');
+    expect(session.ctaLabel, 'Abrir entrenamiento');
+  });
+
+  test('una sesión finalizada muestra su duración', () async {
+    final vm = HomeDashboardViewModel(
+      repository: FakeDashboardRepository(
+        todayResult: sampleDashboard(session: sampleSession()),
+      ),
+      stepsSensor: FakeStepsSensor(
+        snapshots: [StepsSnapshot.unavailableDevice],
+      ),
+      now: () => fixedNow,
+    );
+    addTearDown(vm.dispose);
+
+    await vm.load();
+
+    expect(vm.session.dataOrNull!.summary, 'Duración aproximada: 45 min');
+    expect(vm.session.dataOrNull!.ctaLabel, 'Abrir entrenamiento');
+  });
+
+  group('QA-10: título de la tarjeta de sesión', () {
+    Future<DashboardSessionData> sessionFor(DaySession session) async {
+      final vm = HomeDashboardViewModel(
+        repository: FakeDashboardRepository(
+          todayResult: sampleDashboard(session: session),
+        ),
+        stepsSensor: FakeStepsSensor(
+          snapshots: [StepsSnapshot.unavailableDevice],
+        ),
+        now: () => fixedNow,
+      );
+      addTearDown(vm.dispose);
+      await vm.load();
+      return vm.session.dataOrNull!;
+    }
+
+    test('usa la rutina aunque haya notas largas', () async {
+      final notes = 'n' * 1000;
+      final data = await sessionFor(sampleSession(notes: notes));
+      expect(data.title, 'Tren superior');
+      expect(data.notes, notes);
+    });
+
+    test('sin rutina usa el primer ejercicio', () async {
+      final data = await sessionFor(sampleSession(routineName: null));
+      expect(data.title, 'Press de banca');
+    });
+
+    test('sin rutina ni ejercicio usa «Sesión de entrenamiento»', () async {
+      final data = await sessionFor(
+        sampleSession(
+          routineName: '  ',
+          firstExerciseName: null,
+          notes: 'Solo cardio',
+        ),
+      );
+      expect(data.title, 'Sesión de entrenamiento');
+      expect(data.notes, 'Solo cardio');
+    });
+
+    test('notas vacías o en blanco no se muestran', () async {
+      final data = await sessionFor(sampleSession(notes: '   '));
+      expect(data.notes, isNull);
+    });
   });
 }
 

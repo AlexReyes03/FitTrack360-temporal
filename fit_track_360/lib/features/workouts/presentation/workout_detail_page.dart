@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/async_state.dart';
 import '../../../core/network/api_client.dart';
+import '../../../design_system/components/glass_dialog.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/components/primary_button.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
@@ -12,13 +13,16 @@ import '../../../design_system/tokens/app_typography.dart';
 import '../../auth/data/auth_api.dart';
 import '../data/workouts_api.dart';
 import '../data/workout_session.dart';
-import 'workouts_page.dart';
+import 'tracker_session_page.dart';
+import 'workout_form_page.dart';
+import 'widgets/tracker_controls.dart';
 import '../data/workouts_repository_impl.dart';
 import '../domain/workout_summary.dart';
 import '../domain/workout_summary_sharer.dart';
 import '../domain/workouts_repository.dart';
 import 'workout_detail_format.dart';
 import 'workout_detail_view_model.dart';
+import '../../exercises/presentation/exercise_display_name.dart';
 
 /// Detalle de una sesión (W11-10): resumen, ejercicios, notas y comparación
 /// con la sesión anterior.
@@ -45,17 +49,15 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
   final _shareKey = GlobalKey();
   late final WorkoutDetailViewModel _viewModel;
   bool _repeating = false;
-  bool _deleting = false;
-  String? _editError;
   late final WorkoutsApi _api =
       widget.api ?? WorkoutsApi(_client ??= ApiClient());
 
   Future<void> _editSession() async {
     final session = _viewModel.session;
     if (session == null) return;
-    final changed = await Navigator.of(context).push<bool>(
+    final changed = await Navigator.of(context, rootNavigator: true).push<bool>(
       MaterialPageRoute(
-        builder: (_) => WorkoutsPage(
+        builder: (_) => WorkoutFormPage(
           api: _api,
           editingSession: session,
           profileClient: _client,
@@ -66,44 +68,16 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
   }
 
   Future<void> _deleteSession() async {
-    final confirm = await showDialog<bool>(
+    final confirm = await showGlassConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Eliminar sesión'),
-        content: const Text('¿Deseas eliminar esta sesión?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Eliminar'),
-          ),
-        ],
-      ),
+      title: '¿Eliminar esta sesión?',
+      message: 'Se borrarán sus series y notas. No se puede deshacer.',
+      confirmLabel: 'Eliminar',
+      destructive: true,
     );
-    if (confirm != true || !mounted) return;
-    setState(() {
-      _deleting = true;
-      _editError = null;
-    });
-    try {
-      await _api.delete(widget.sessionId);
-      if (mounted) _goBack();
-    } on SessionExpiredException {
-      if (mounted) context.go('/login');
-    } catch (error) {
-      if (mounted) {
-        setState(
-          () => _editError = error is AuthApiException
-              ? error.message
-              : 'No se pudo eliminar la sesión.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _deleting = false);
-    }
+    if (!confirm || !mounted) return;
+    final deleted = await _viewModel.deleteSession();
+    if (deleted && mounted) _goBack();
   }
 
   @override
@@ -158,7 +132,10 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
     if (draft == null) return;
 
     setState(() => _repeating = true);
-    await context.push('/app/entrenamientos', extra: draft);
+    await context.push(
+      workoutTrackerRoute,
+      extra: TrackerSessionArgs(draft: draft),
+    );
     if (mounted) setState(() => _repeating = false);
   }
 
@@ -208,8 +185,7 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
                     data: (summary) => _DetailContent(
                       summary: summary,
                       session: _viewModel.session!,
-                      editingError: _editError,
-                      deleting: _deleting,
+                      deleting: _viewModel.deleting,
                       onEdit: _editSession,
                       onDelete: _deleteSession,
                       comparison: _viewModel.comparison,
@@ -245,7 +221,6 @@ class _DetailContent extends StatelessWidget {
   const _DetailContent({
     required this.summary,
     required this.session,
-    required this.editingError,
     required this.deleting,
     required this.onEdit,
     required this.onDelete,
@@ -260,7 +235,6 @@ class _DetailContent extends StatelessWidget {
 
   final WorkoutSummary summary;
   final WorkoutSession session;
-  final String? editingError;
   final bool deleting;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
@@ -286,42 +260,37 @@ class _DetailContent extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           PrimaryButton(
-            key: shareKey,
-            label: sharing ? 'Compartiendo...' : 'Compartir',
-            onPressed: sharing ? null : onShare,
+            label: 'Repetir entrenamiento',
+            onPressed: repeating || deleting ? null : onRepeat,
           ),
           const SizedBox(height: AppSpacing.xs),
-          OutlinedButton(
-            onPressed: repeating ? null : onRepeat,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.textPrimary,
-              side: const BorderSide(color: AppColors.glassBorderStrong),
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              minimumSize: const Size.fromHeight(48),
-            ),
-            child: const Text('Repetir como borrador'),
-          ),
           Row(
             children: [
               Expanded(
-                child: TextButton(
+                child: TrackerGlassButton(
+                  label: 'Editar',
+                  icon: Icons.edit_outlined,
                   onPressed: deleting ? null : onEdit,
-                  child: const Text('Editar'),
                 ),
               ),
+              const SizedBox(width: AppSpacing.xs),
               Expanded(
-                child: TextButton(
-                  onPressed: deleting ? null : onDelete,
-                  child: Text(deleting ? 'Eliminando...' : 'Eliminar'),
+                child: TrackerGlassButton(
+                  key: shareKey,
+                  label: sharing ? 'Compartiendo…' : 'Compartir',
+                  icon: Icons.ios_share_rounded,
+                  onPressed: sharing ? null : onShare,
                 ),
               ),
             ],
           ),
-          if (editingError != null)
-            Text(
-              editingError!,
-              style: AppTypography.body.copyWith(color: AppColors.dangerText),
-            ),
+          const SizedBox(height: AppSpacing.xs),
+          TrackerGlassButton(
+            label: deleting ? 'Eliminando…' : 'Eliminar sesión',
+            icon: Icons.delete_outline_rounded,
+            destructive: true,
+            onPressed: deleting ? null : onDelete,
+          ),
           if (actionError != null) ...[
             const SizedBox(height: AppSpacing.xs),
             Text(
@@ -350,13 +319,13 @@ class _DetailContent extends StatelessWidget {
                 : [
                     for (final exercise in summary.exercises)
                       Text(
-                        '$exercise · '
+                        '${exerciseDisplayName(exercise)} · '
                         '${formatSetCount(summary.setsPerExercise[exercise]!)}',
                         style: AppTypography.body,
                       ),
                     for (final set in session.sets)
                       Text(
-                        '${set.exerciseName}: ${set.reps} reps, ${set.weightKg ?? 0} kg',
+                        '${exerciseDisplayName(set.exerciseName)}: ${set.reps} reps, ${formatKg(set.weightKg ?? 0)}',
                         style: AppTypography.body,
                       ),
                   ],
@@ -371,6 +340,13 @@ class _DetailContent extends StatelessWidget {
                 Text(notes, style: AppTypography.body),
             ],
           ),
+          if (summary.location case final location?) ...[
+            const SizedBox(height: AppSpacing.md),
+            _Section(
+              title: 'Ubicación',
+              children: [Text(location, style: AppTypography.body)],
+            ),
+          ],
           const SizedBox(height: AppSpacing.md),
           _ComparisonSection(state: comparison),
         ],

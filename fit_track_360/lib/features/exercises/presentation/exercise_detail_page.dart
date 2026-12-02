@@ -3,6 +3,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/async_state.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/connectivity_service.dart';
+import '../../../core/widgets/offline_banner.dart';
+import '../../../core/widgets/remote_state_views.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
@@ -15,16 +18,25 @@ import '../data/exercise_labels.dart';
 import '../data/exercises_api.dart';
 import 'widgets/exercise_media_view.dart';
 import 'widgets/exercise_tag.dart';
+import 'exercise_display_name.dart';
 
 /// Detalle de un ejercicio: media, instrucciones, pasos, músculos y atribución.
 ///
 /// Los campos opcionales se ocultan cuando llegan nulos o vacíos.
 class ExerciseDetailPage extends StatefulWidget {
-  const ExerciseDetailPage({super.key, required this.exerciseId, this.api});
+  const ExerciseDetailPage({
+    super.key,
+    required this.exerciseId,
+    this.api,
+    this.connectivityService,
+  });
 
   final String exerciseId;
 
   final ExercisesApi? api;
+
+  /// Fuente de conectividad del banner offline; inyectable en pruebas.
+  final ConnectivityService? connectivityService;
 
   @override
   State<ExerciseDetailPage> createState() => _ExerciseDetailPageState();
@@ -85,12 +97,14 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _header(),
+                OfflineBanner(
+                  service: widget.connectivityService,
+                  onRetry: _load,
+                ),
                 Expanded(
                   child: _state.when(
-                    loading: () => const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.accentWhite,
-                      ),
+                    loading: () => _centered(
+                      const RemoteLoadingView(message: 'Cargando ejercicio…'),
                     ),
                     data: (exercise) => _detail(exercise),
                     error: (error, _) => _error(error),
@@ -147,13 +161,13 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
         ),
         const SizedBox(height: AppSpacing.md),
         Text(
-          exercise.name,
+          exerciseTitle(exercise),
           style: AppTypography.pageTitle.copyWith(fontSize: 26),
         ),
         if (exercise.nameEs != null) ...[
           const SizedBox(height: 4),
           Text(
-            exercise.nameEs!,
+            exerciseDisplayName(exercise.name),
             style: AppTypography.body.copyWith(
               color: AppColors.textSecondary,
               fontSize: 16,
@@ -167,21 +181,21 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
           children: [
             ExerciseTag(translateBodyPart(exercise.bodyPart), highlight: true),
             ExerciseTag(translateEquipment(exercise.equipment)),
-            ExerciseTag(translateTarget(exercise.target)),
           ],
         ),
-        if (exercise.level != null) ...[
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Nivel: ${exercise.level!}',
-            style: AppTypography.body.copyWith(color: AppColors.textSecondary),
-          ),
-        ],
-        if (exercise.instructionsEs != null)
-          _section('Instrucciones', Text(exercise.instructionsEs!)),
+        _section('Ficha', _facts(exercise)),
+        if (exercise.instructionsSummaryEs case final instructions?)
+          _section('Instrucciones', Text(instructions)),
         if (exercise.instructionStepsEs.isNotEmpty)
           _section('Pasos', _steps(exercise.instructionStepsEs)),
-        _section('Músculos', _muscles(exercise)),
+        if (_secondaryMuscles(exercise).isNotEmpty)
+          _section(
+            'Músculos',
+            Text(
+              '${ExerciseFieldLabels.secondaryMuscles}: '
+              '${_secondaryMuscles(exercise).join(', ')}',
+            ),
+          ),
         if (exercise.commonErrors != null)
           _section('Errores comunes', Text(exercise.commonErrors!)),
         const SizedBox(height: AppSpacing.sm),
@@ -239,21 +253,39 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
     );
   }
 
-  Widget _muscles(Exercise exercise) {
-    final secondary = exercise.secondaryMuscles
-        .map(translateMuscle)
-        .where((label) => label != translateTarget(exercise.target))
-        .toList(growable: false);
-
+  /// Datos con los mismos nombres que los filtros del catálogo.
+  Widget _facts(Exercise exercise) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Objetivo: ${translateTarget(exercise.target)}'),
-        if (exercise.muscleGroup != null)
-          Text('Grupo: ${translateMuscle(exercise.muscleGroup!)}'),
-        if (secondary.isNotEmpty) Text('Secundarios: ${secondary.join(', ')}'),
+        Text(
+          '${ExerciseFieldLabels.bodyPart}: '
+          '${translateBodyPart(exercise.bodyPart)}',
+        ),
+        Text(
+          '${ExerciseFieldLabels.equipment}: '
+          '${translateEquipment(exercise.equipment)}',
+        ),
+        Text(
+          '${ExerciseFieldLabels.target}: ${translateTarget(exercise.target)}',
+        ),
+        if (exercise.level != null)
+          Text(
+            '${ExerciseFieldLabels.level}: ${translateLevel(exercise.level!)}',
+          ),
       ],
     );
+  }
+
+  /// `muscleGroup` y `secondaryMuscles` en una sola lista, sin repetir el
+  /// músculo objetivo ni duplicados.
+  List<String> _secondaryMuscles(Exercise exercise) {
+    final target = translateTarget(exercise.target);
+    final labels = <String>{
+      if (exercise.muscleGroup != null) translateMuscle(exercise.muscleGroup!),
+      ...exercise.secondaryMuscles.map(translateMuscle),
+    }..remove(target);
+    return labels.toList(growable: false);
   }
 
   Widget _attribution(String attribution) {
@@ -283,56 +315,35 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
     );
   }
 
-  Widget _empty() {
+  Widget _centered(Widget state) {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Este ejercicio no tiene información para mostrar.',
-              textAlign: TextAlign.center,
-              style: AppTypography.body.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            TextButton(
-              onPressed: _goBack,
-              child: const Text(
-                'Volver',
-                style: TextStyle(color: AppColors.textSecondary),
-              ),
-            ),
-          ],
-        ),
+        child: state,
+      ),
+    );
+  }
+
+  Widget _empty() {
+    return _centered(
+      RemoteEmptyView(
+        icon: Icons.fitness_center_rounded,
+        title: 'Sin información',
+        message: 'Este ejercicio no tiene información para mostrar.',
+        actionLabel: 'Volver',
+        onAction: _goBack,
       ),
     );
   }
 
   Widget _error(Object error) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              error is AuthApiException ? error.message : 'No se pudo conectar',
-              textAlign: TextAlign.center,
-              style: AppTypography.body.copyWith(color: AppColors.dangerText),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            TextButton(
-              onPressed: _load,
-              child: const Text(
-                'Reintentar',
-                style: TextStyle(color: AppColors.textSecondary),
-              ),
-            ),
-          ],
-        ),
+    return _centered(
+      RemoteErrorView(
+        title: 'No se pudo cargar el ejercicio',
+        message: error is AuthApiException
+            ? error.message
+            : 'No se pudo conectar',
+        onRetry: _load,
       ),
     );
   }

@@ -6,31 +6,108 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FirebaseTokenVerifier } from '../../src/auth/firebase-token.verifier';
+import { IdentityDeletionService } from '../../src/auth/identity-deletion.service';
 import { RegisterDto } from '../../src/auth/dto/register.dto';
 import { ConsentDto } from '../../src/privacy/dto/consent.dto';
 import { PrivacyService } from '../../src/privacy/privacy.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { StorageService } from '../../src/storage/storage.service';
+import {
+  createPendingIdentityTable,
+  firebaseError,
+} from '../auth/identity-deletion.fakes';
+
+/** Campos de primer nivel que la exportación ARCO puede pedir a Prisma. */
+const EXPORT_ALLOWED_FIELDS = [
+  'id',
+  'email',
+  'username',
+  'displayName',
+  'privacyConsentAt',
+  'privacyNoticeVersion',
+  'createdAt',
+  'updatedAt',
+  'settings',
+  'workoutSessions',
+  'routines',
+  'mealLogs',
+  'bodyMetrics',
+  'photos',
+] as const;
+
+/** Metadatos de foto exportables (sin `storageKey` ni `userId`). */
+const EXPORT_ALLOWED_PHOTO_FIELDS = [
+  'id',
+  'mimeType',
+  'sizeBytes',
+  'width',
+  'height',
+  'mealId',
+  'metricId',
+  'createdAt',
+] as const;
+
+/** Nombres que nunca deben aparecer en el `select` de la exportación. */
+const FORBIDDEN_EXPORT_FIELDS = [
+  'passwordHash',
+  'firebaseUid',
+  'refreshTokens',
+  'passwordResetCodes',
+  'deviceTokens',
+  'storageKey',
+  'userId',
+] as const;
+
+function exportPhotoSelect(select: Record<string, unknown>) {
+  const photos = select.photos as { select?: Record<string, unknown> };
+  expect(photos.select).toBeDefined();
+  return photos.select ?? {};
+}
 
 describe('Privacidad', () => {
-  function setup(failIdentity = false, failDb = false) {
+  function setup(
+    failIdentity: false | true | 'user-not-found' = false,
+    failDb = false,
+  ) {
     const calls: string[] = [];
+    const exportSelects: Record<string, unknown>[] = [];
+    const pending = createPendingIdentityTable();
     const db = {
+      pendingIdentityDeletion: {
+        ...pending,
+        upsert: (args: Parameters<typeof pending.upsert>[0]) => {
+          calls.push('mark-pending');
+          return pending.upsert(args);
+        },
+        update: (args: Parameters<typeof pending.update>[0]) => {
+          calls.push('record-failure');
+          return pending.update(args);
+        },
+        deleteMany: (args: Parameters<typeof pending.deleteMany>[0]) => {
+          calls.push('clear-pending');
+          return pending.deleteMany(args);
+        },
+      },
       user: {
-        findUnique: ({ select }: { select: Record<string, unknown> }) =>
-          Promise.resolve(
-            select.firebaseUid
-              ? { id: 'u1', firebaseUid: 'firebase1' }
-              : {
-                  id: 'u1',
-                  email: 'u@example.test',
-                  workoutSessions: [{ sets: [] }],
-                  routines: [],
-                  mealLogs: [],
-                  photos: [],
-                  bodyMetrics: [],
-                },
-          ),
+        findUnique: ({ select }: { select?: Record<string, unknown> }) => {
+          // La exportación es la única lectura que selecciona `email`.
+          if (select?.email) exportSelects.push(select);
+          return Promise.resolve(
+            !select
+              ? null
+              : select.firebaseUid
+                ? { id: 'u1', firebaseUid: 'firebase1' }
+                : {
+                    id: 'u1',
+                    email: 'u@example.test',
+                    workoutSessions: [{ sets: [] }],
+                    routines: [],
+                    mealLogs: [],
+                    photos: [],
+                    bodyMetrics: [],
+                  },
+          );
+        },
         update: ({ data }: { data: unknown }) => {
           calls.push('consent');
           return Promise.resolve(data);
@@ -67,7 +144,11 @@ describe('Privacidad', () => {
       }),
       deleteUser: async () => {
         calls.push('delete-identity');
-        if (failIdentity) throw new Error('identidad no disponible');
+        if (failIdentity === 'user-not-found') {
+          // FirebaseAdminTokenVerifier ya traduce user-not-found a éxito.
+          return;
+        }
+        if (failIdentity) throw firebaseError('auth/internal-error');
       },
     };
     return {
@@ -75,8 +156,14 @@ describe('Privacidad', () => {
         db as unknown as PrismaService,
         storage as unknown as StorageService,
         verifier as FirebaseTokenVerifier,
+        new IdentityDeletionService(
+          db as unknown as PrismaService,
+          verifier as FirebaseTokenVerifier,
+        ),
       ),
       calls,
+      pending,
+      exportSelects,
     };
   }
   it('publica la versión actual sin marcadores y la exige al registrarse', async () => {
@@ -121,8 +208,21 @@ describe('Privacidad', () => {
     expect(result.privacyConsentAt).toBeInstanceOf(Date);
   });
   it('exporta datos legibles sin secretos de autenticación', async () => {
-    const { service } = setup();
+    const { service, exportSelects } = setup();
     const result = await service.exportData('u1', 'u1');
+    // AUD-16: el mock no devuelve secretos, así que la garantía real está en
+    // el `select` que se manda a Prisma. Lista blanca: cualquier campo nuevo
+    // (passwordHash, firebaseUid, tokens…) rompe la prueba hasta revisarlo.
+    expect(exportSelects).toHaveLength(1);
+    expect(Object.keys(exportSelects[0]).sort()).toEqual(
+      [...EXPORT_ALLOWED_FIELDS].sort(),
+    );
+    expect(Object.keys(exportPhotoSelect(exportSelects[0])).sort()).toEqual(
+      [...EXPORT_ALLOWED_PHOTO_FIELDS].sort(),
+    );
+    for (const secret of FORBIDDEN_EXPORT_FIELDS) {
+      expect(JSON.stringify(exportSelects[0])).not.toContain(`"${secret}"`);
+    }
     expect(result.data).toMatchObject({
       id: 'u1',
       email: 'u@example.test',
@@ -132,33 +232,57 @@ describe('Privacidad', () => {
     expect(JSON.stringify(result)).not.toContain('firebaseUid');
   });
   it('elimina datos, identidad y archivos', async () => {
-    const { service, calls } = setup();
-    await service.removeAccount('u1', 'u1');
+    const { service, calls, pending } = setup();
+    await expect(service.removeAccount('u1', 'u1')).resolves.toEqual({
+      identityDeletion: 'completed',
+    });
     expect(calls).toEqual([
       'stage',
       'delete-db',
+      'mark-pending',
       'transaction-commit',
       'delete-identity',
+      'clear-pending',
       'files-commit',
+    ]);
+    expect(pending.rows).toEqual([]);
+  });
+  it('QA-06: si Firebase falla tras el commit, responde pendiente y deja la identidad marcada', async () => {
+    const { service, calls, pending } = setup(true);
+    await expect(service.removeAccount('u1', 'u1')).resolves.toEqual({
+      identityDeletion: 'pending',
+    });
+    expect(calls).toEqual([
+      'stage',
+      'delete-db',
+      'mark-pending',
+      'transaction-commit',
+      'delete-identity',
+      'record-failure',
+      'files-commit',
+    ]);
+    expect(pending.rows).toEqual([
+      {
+        firebaseUid: 'firebase1',
+        attempts: 1,
+        lastError: 'auth/internal-error',
+      },
     ]);
   });
-  it('elimina archivos y conserva el fallo si Firebase falla después del commit', async () => {
-    const { service, calls } = setup(true);
-    await expect(service.removeAccount('u1', 'u1')).rejects.toThrow();
-    expect(calls).toEqual([
-      'stage',
-      'delete-db',
-      'transaction-commit',
-      'delete-identity',
-      'files-commit',
-    ]);
+  it('QA-06: una identidad que Firebase ya no tiene cuenta como borrada', async () => {
+    const { service, pending } = setup('user-not-found');
+    await expect(service.removeAccount('u1', 'u1')).resolves.toEqual({
+      identityDeletion: 'completed',
+    });
+    expect(pending.rows).toEqual([]);
   });
   it('restaura archivos y no elimina la identidad si falla la base de datos', async () => {
-    const { service, calls } = setup(false, true);
+    const { service, calls, pending } = setup(false, true);
     await expect(service.removeAccount('u1', 'u1')).rejects.toThrow(
       'base de datos no disponible',
     );
     expect(calls).toEqual(['stage', 'delete-db', 'files-rollback']);
+    expect(pending.rows).toEqual([]);
   });
   it('no borra datos si no se puede eliminar la identidad', async () => {
     const storage = {
@@ -178,6 +302,7 @@ describe('Privacidad', () => {
       db as unknown as PrismaService,
       storage as unknown as StorageService,
       verifier,
+      new IdentityDeletionService(db as unknown as PrismaService, verifier),
     );
     await expect(service.removeAccount('u1', 'u1')).rejects.toBeInstanceOf(
       ServiceUnavailableException,

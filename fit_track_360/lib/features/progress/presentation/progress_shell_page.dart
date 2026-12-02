@@ -6,17 +6,25 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../design_system/components/app_snack_bar.dart';
+import '../../../design_system/components/status_banner.dart';
 import '../data/progress_metrics_api.dart';
+import '../data/progress_photo_session_store.dart';
 import '../data/progress_photos_api.dart';
 import '../domain/progress_photo.dart';
 import 'progress_page.dart';
 import 'progress_view_model.dart';
 import 'state/progress_view_state.dart';
+import 'widgets/photo_source_sheet.dart';
 
-/// Abre el selector de fotos; sustituible en pruebas.
-typedef PickCheckInPhoto = Future<XFile?> Function();
+/// Abre la cámara o la galería; sustituible en pruebas.
+typedef PickCheckInPhoto = Future<XFile?> Function(ImageSource source);
+
+/// Pide el permiso de cámara; sustituible en pruebas.
+typedef RequestCameraPermission = Future<PermissionStatus> Function();
 
 /// Host de [ProgressPage]: cablea fotos `/photos` y métricas `/progress`.
 class ProgressShellPage extends StatefulWidget {
@@ -25,11 +33,23 @@ class ProgressShellPage extends StatefulWidget {
     this.viewModel,
     this.apiClient,
     this.pickCheckInPhoto,
+    this.requestCameraPermission,
+    this.photoSession,
+    this.photoLoader,
   });
 
   final ProgressViewModel? viewModel;
   final ApiClient? apiClient;
   final PickCheckInPhoto? pickCheckInPhoto;
+  final RequestCameraPermission? requestCameraPermission;
+
+  /// Fotos de la sesión compartidas con `/app/foto`. Por defecto el registro
+  /// global de la app; solo se usa si el shell crea su propio ViewModel.
+  final ProgressPhotoSessionStore? photoSession;
+
+  /// Miniaturas de la comparación. Por defecto `ProgressPhotosApi` con el
+  /// cliente del shell.
+  final ProgressPhotoLoader? photoLoader;
 
   @override
   State<ProgressShellPage> createState() => _ProgressShellPageState();
@@ -39,6 +59,8 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
   late final ApiClient? _ownedClient;
   late final ProgressViewModel _vm;
   late final bool _ownsVm;
+  ProgressPhotoSessionStore? _ownedPhotoSession;
+  ProgressPhotoLoader? _photoLoader;
   final ImagePicker _picker = ImagePicker();
 
   // Mismas opciones que ProgressPhotoPage (P1, docs/permisos.md).
@@ -56,12 +78,21 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
       _vm = widget.viewModel!;
       _ownsVm = false;
       _ownedClient = null;
+      final client = widget.apiClient;
+      _photoLoader =
+          widget.photoLoader ??
+          (client == null ? null : ProgressPhotosApi(client));
     } else {
       final client = widget.apiClient ?? ApiClient();
       _ownedClient = widget.apiClient == null ? client : null;
+      _ownedPhotoSession =
+          widget.photoSession ?? ProgressPhotoSessionStore.instance;
+      final photosApi = ProgressPhotosApi(client);
+      _photoLoader = widget.photoLoader ?? photosApi;
       _vm = ProgressViewModel(
-        photos: ProgressPhotosApi(client),
+        photos: photosApi,
         metrics: ProgressMetricsApi(client),
+        photoSession: _ownedPhotoSession,
       );
       _ownsVm = true;
     }
@@ -71,6 +102,8 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
 
   void _onVm() {
     if (_vm.sessionExpired && mounted) {
+      // Otra cuenta podría iniciar sesión: no conservar fotos de esta.
+      _ownedPhotoSession?.clear();
       context.go('/login');
     }
   }
@@ -83,37 +116,66 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
     super.dispose();
   }
 
-  Future<XFile?> _pickFromGallery() => _picker.pickImage(
-    source: ImageSource.gallery,
+  Future<XFile?> _pickImage(ImageSource source) => _picker.pickImage(
+    source: source,
     maxWidth: _maxWidth,
     imageQuality: _quality,
   );
 
+  void _showSnack(String message) {
+    showAppSnackBar(
+      context,
+      message: message,
+      variant: StatusBannerVariant.warning,
+    );
+  }
+
+  /// Hoja Cámara/Galería; la cámara pide permiso antes de abrirse (P1).
   Future<void> _selectCheckInPhoto() async {
+    final source = await showPhotoSourceSheet(context);
+    if (source == null || !mounted) return;
+
+    if (source == ImageSource.camera) {
+      final status =
+          await (widget.requestCameraPermission ?? Permission.camera.request)();
+      if (!mounted) return;
+      if (!status.isGranted && !status.isLimited) {
+        _showSnack(
+          'Permiso de cámara denegado. Puedes elegir una foto de la galería.',
+        );
+        return;
+      }
+    }
+
     final XFile? picked;
     try {
-      picked = await (widget.pickCheckInPhoto ?? _pickFromGallery)();
+      picked = await (widget.pickCheckInPhoto ?? _pickImage)(source);
     } on PlatformException {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No se pudo abrir la galería. Intenta de nuevo.'),
-        ),
+      _showSnack(
+        source == ImageSource.camera
+            ? 'No se pudo abrir la cámara. Intenta de nuevo.'
+            : 'No se pudo abrir la galería. Intenta de nuevo.',
       );
       return;
     }
     if (picked == null || !mounted) return;
-    _vm.selectPendingPhoto(File(picked.path), label: _photoLabel(picked));
+    _vm.selectPendingPhoto(File(picked.path), label: _photoLabel(source));
   }
 
-  /// En Windows, `XFile.name` a veces trae la ruta completa si el path usa `/`.
-  static String _photoLabel(XFile file) {
-    final raw = file.name.isNotEmpty ? file.name : file.path;
-    final slash = raw.lastIndexOf('/');
-    final back = raw.lastIndexOf(r'\');
-    final cut = slash > back ? slash : back;
-    return cut >= 0 ? raw.substring(cut + 1) : raw;
+  /// Pull-to-refresh (QA-11): si falla, los datos visibles se quedan y se
+  /// avisa con un snackbar.
+  Future<void> _refresh() async {
+    final ok = await _vm.refreshMetrics();
+    if (ok || !mounted || _vm.sessionExpired) return;
+    _showSnack('No pudimos actualizar tu progreso. Revisa tu conexión.');
   }
+
+  /// Texto amigable para la foto elegida: el nombre que genera el selector
+  /// (`image_picker_…`) no le dice nada al usuario.
+  static String _photoLabel(ImageSource source) => source == ImageSource.camera
+      ? 'Foto tomada con la cámara'
+      : 'Foto elegida de la galería';
 
   @override
   Widget build(BuildContext context) {
@@ -131,8 +193,10 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
           initialPhotoSlot: _vm.initialPhotoSlot,
           currentPhotoSlot: _vm.currentPhotoSlot,
           selectedCheckInPhotoLabel: _vm.selectedCheckInPhotoLabel,
+          selectedCheckInPhotoFile: _vm.pendingPhotoFile,
           isSubmittingCheckIn: _vm.isSubmittingCheckIn,
           checkInFeedback: _vm.checkInFeedback,
+          checkInFeedbackTone: _vm.checkInFeedbackTone,
           checkInSavedCount: _vm.checkInSavedCount,
           onBack: () {
             if (context.canPop()) {
@@ -143,20 +207,23 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
           },
           onRangeChanged: _vm.setRange,
           onSelectCheckInPhoto: _selectCheckInPhoto,
+          onRemoveCheckInPhoto: _vm.clearPendingPhoto,
+          onCheckInEdited: _vm.clearCheckInFeedback,
           // El resultado se muestra dentro del formulario (checkInFeedback).
           onSubmitCheckIn: (ProgressCheckInDraft draft) =>
               _vm.submitCheckIn(draft),
-          onComparePhotos: () {
-            final comparison = _vm.sessionComparison;
-            context.push(
-              '/app/progreso/comparar',
-              extra: comparison ?? const PhotoComparison(),
-            );
-          },
+          // Con una sola foto se abre la vista de foto inicial (nunca una
+          // pantalla vacía); sin fotos la tarjeta no muestra «Ver detalle».
+          onComparePhotos: () => context.push(
+            '/app/progreso/comparar',
+            extra: _vm.sessionComparison ?? const PhotoComparison(),
+          ),
           onAddPhoto: () => context.push('/app/foto'),
           onRetryChart: _vm.reloadMetrics,
           onRetryHistory: _vm.reloadMetrics,
           onRetryComparison: _vm.refreshComparison,
+          onRefresh: _refresh,
+          photoLoader: _photoLoader,
         );
       },
     );

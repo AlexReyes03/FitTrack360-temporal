@@ -1,19 +1,22 @@
 /// Textos de presentación del detalle de sesión (sin lógica de negocio).
 library;
 
+import '../../../core/format/app_format.dart';
+import '../../../core/units/measurement_units.dart';
+import '../../../core/units/units_preference.dart';
+
 String formatDuration(Duration? duration) {
-  if (duration == null) return 'En curso';
+  if (duration == null) return 'Sin registrar';
   final minutes = duration.inMinutes;
   if (minutes < 60) return '$minutes min';
-  return '${minutes ~/ 60} h ${minutes % 60} min';
+  final rest = minutes % 60;
+  return rest == 0 ? '${minutes ~/ 60} h' : '${minutes ~/ 60} h $rest min';
 }
 
-String formatKg(double kg) {
-  final text = kg == kg.roundToDouble()
-      ? kg.toStringAsFixed(0)
-      : kg.toStringAsFixed(1);
-  return '$text kg';
-}
+/// Peso que el API manda en [kg], en la unidad elegida en Perfil (UX-14):
+/// 1 decimal y sin «.0» en enteros (`60 kg`, `62.5 kg`, `132.3 lb`).
+String formatKg(double kg, {MeasurementUnits? units}) =>
+    (units ?? appUnitsPreference.value).formatWeight(kg, trimZero: true);
 
 String formatDateTime(DateTime value) {
   final local = value.toLocal();
@@ -22,7 +25,8 @@ String formatDateTime(DateTime value) {
       '${two(local.hour)}:${two(local.minute)}';
 }
 
-String formatSetCount(int count) => count == 1 ? '1 serie' : '$count series';
+/// Plural de series según el glosario ([AppFormat.sets]).
+String formatSetCount(int count) => AppFormat.sets(count);
 
 String _sign(num value) => value > 0 ? '+' : (value < 0 ? '−' : '');
 

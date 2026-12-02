@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/async_state.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/widgets/remote_state_views.dart';
 import '../../../../design_system/components/glass_surface.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
@@ -110,9 +111,8 @@ class _ComparisonPhotoTileState extends State<ComparisonPhotoTile> {
                 color: AppColors.bgMid,
                 child: _state.when(
                   loading: () => const Center(
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.accentWhite,
+                    child: RemoteLoadingIndicator(
+                      semanticLabel: 'Cargando foto',
                     ),
                   ),
                   data: (bytes) => Image.memory(

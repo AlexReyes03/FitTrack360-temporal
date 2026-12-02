@@ -51,20 +51,45 @@ class QuickActionsRow extends StatelessWidget {
         ],
         LayoutBuilder(
           builder: (context, constraints) {
-            final twoColumns = constraints.maxWidth >= 280;
-            const spacing = AppSpacing.sm;
-            final itemWidth = twoColumns
-                ? (constraints.maxWidth - spacing) / 2
-                : constraints.maxWidth;
-            return Wrap(
-              spacing: spacing,
-              runSpacing: spacing,
+            const spacing = 10.0;
+            final textScaler = MediaQuery.textScalerOf(context);
+            final columnWidth = (constraints.maxWidth - spacing) / 2;
+            final twoColumns =
+                constraints.maxWidth >= 280 &&
+                _wordsFit(actions, columnWidth - _cardChrome, textScaler);
+            if (!twoColumns) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (index, action) in actions.indexed) ...[
+                    if (index > 0) const SizedBox(height: spacing),
+                    _QuickActionCard(action: action),
+                  ],
+                ],
+              );
+            }
+            // Filas de dos tarjetas con la misma altura: si una ocupa dos
+            // renglones, su pareja crece igual (#285).
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final action in actions)
-                  SizedBox(
-                    width: itemWidth,
-                    child: _QuickActionCard(action: action),
+                for (var i = 0; i < actions.length; i += 2) ...[
+                  if (i > 0) const SizedBox(height: spacing),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: _QuickActionCard(action: actions[i])),
+                        const SizedBox(width: spacing),
+                        Expanded(
+                          child: i + 1 < actions.length
+                              ? _QuickActionCard(action: actions[i + 1])
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ),
                   ),
+                ],
               ],
             );
           },
@@ -72,6 +97,49 @@ class QuickActionsRow extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Ancho que ocupa la tarjeta fuera del texto: padding (14 + 14), icono (32)
+/// y separación (10).
+const double _cardChrome = 14 + 14 + 32 + 10;
+
+final TextStyle _labelStyle = AppTypography.body.copyWith(
+  color: AppColors.textPrimary,
+  fontWeight: FontWeight.w600,
+);
+
+final TextStyle _subtitleStyle = AppTypography.micro.copyWith(
+  color: AppColors.textSecondary,
+);
+
+/// Cada palabra de los textos cabe completa en [maxWidth]. Si alguna no cabe
+/// (pantalla chica o texto grande), las tarjetas pasan a una columna para
+/// no cortar palabras ni recortarlas con «…» (#285).
+bool _wordsFit(
+  List<QuickActionItem> actions,
+  double maxWidth,
+  TextScaler textScaler,
+) {
+  for (final action in actions) {
+    final texts = [
+      (action.label, _labelStyle),
+      if (action.subtitle != null) (action.subtitle!, _subtitleStyle),
+    ];
+    for (final (text, style) in texts) {
+      for (final word in text.split(' ')) {
+        final painter = TextPainter(
+          text: TextSpan(text: word, style: style),
+          textDirection: TextDirection.ltr,
+          textScaler: textScaler,
+          maxLines: 1,
+        )..layout();
+        final width = painter.width;
+        painter.dispose();
+        if (width > maxWidth) return false;
+      }
+    }
+  }
+  return true;
 }
 
 class _QuickActionCard extends StatefulWidget {
@@ -93,11 +161,19 @@ class _QuickActionCardState extends State<_QuickActionCard> {
   @override
   Widget build(BuildContext context) {
     final enabled = widget.action.onTap != null;
+    final subtitle = widget.action.subtitle;
+    final hasSubtitle = subtitle != null && subtitle.isNotEmpty;
 
+    // Una sola etiqueta (título + subtítulo): sin excluir la semántica de los
+    // `Text` hijos, VoiceOver repetía el título (#256).
     return Semantics(
       button: true,
       enabled: enabled,
-      label: widget.action.label,
+      label: hasSubtitle
+          ? '${widget.action.label}\n$subtitle'
+          : widget.action.label,
+      onTap: widget.action.onTap,
+      excludeSemantics: true,
       child: Opacity(
         opacity: enabled ? 1 : 0.45,
         child: GestureDetector(
@@ -148,25 +224,13 @@ class _QuickActionCardState extends State<_QuickActionCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        widget.action.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.body.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      // Sin recorte: el título y el subtítulo pasan a otro
+                      // renglón en vez de terminar en «…» (#285).
+                      Text(widget.action.label, style: _labelStyle),
                       if (widget.action.subtitle != null &&
                           widget.action.subtitle!.isNotEmpty) ...[
-                        const SizedBox(height: AppSpacing.hairline),
-                        Text(
-                          widget.action.subtitle!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.micro.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
+                        const SizedBox(height: 2),
+                        Text(widget.action.subtitle!, style: _subtitleStyle),
                       ],
                     ],
                   ),

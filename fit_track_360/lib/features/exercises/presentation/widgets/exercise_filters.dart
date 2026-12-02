@@ -4,7 +4,8 @@ import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../data/exercise_labels.dart';
 
-/// Filtros por grupo muscular, equipo y músculo objetivo.
+/// Filtros por zona del cuerpo, equipo y músculo objetivo. Los nombres vienen
+/// de [ExerciseFieldLabels] para coincidir con el detalle.
 class ExerciseFilters extends StatelessWidget {
   const ExerciseFilters({
     super.key,
@@ -33,21 +34,21 @@ class ExerciseFilters extends StatelessWidget {
       runSpacing: 8,
       children: [
         _FilterDropdown(
-          label: 'Músculo',
+          label: ExerciseFieldLabels.bodyPart,
           value: bodyPart,
           optionLabel: translateBodyPart,
           options: bodyPartOptions,
           onChanged: onBodyPartChanged,
         ),
         _FilterDropdown(
-          label: 'Equipo',
+          label: ExerciseFieldLabels.equipment,
           value: equipment,
           optionLabel: translateEquipment,
           options: equipmentOptions,
           onChanged: onEquipmentChanged,
         ),
         _FilterDropdown(
-          label: 'Objetivo',
+          label: ExerciseFieldLabels.target,
           value: target,
           optionLabel: translateTarget,
           options: targetOptions,
@@ -75,61 +76,65 @@ class _FilterDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 168,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+    // Un nodo por filtro («Zona del cuerpo, Todos»): sin la etiqueta, los
+    // tres se leían solo como «Todos» (QA-11).
+    return MergeSemantics(
+      child: SizedBox(
+        width: 168,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: const Color(0xB807080C),
-              borderRadius: BorderRadius.circular(AppRadii.input),
-              border: Border.all(color: AppColors.glassBorder),
-            ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: value ?? ExerciseFilters.anyValue,
-                isExpanded: true,
-                dropdownColor: AppColors.bgMid,
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xB807080C),
                 borderRadius: BorderRadius.circular(AppRadii.input),
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 13.5,
-                ),
-                iconEnabledColor: AppColors.textMuted,
-                items: [
-                  const DropdownMenuItem<String>(
-                    value: ExerciseFilters.anyValue,
-                    child: Text('Todos'),
+                border: Border.all(color: AppColors.glassBorder),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: value ?? ExerciseFilters.anyValue,
+                  isExpanded: true,
+                  dropdownColor: AppColors.bgMid,
+                  borderRadius: BorderRadius.circular(AppRadii.input),
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 13.5,
                   ),
-                  for (final option in options)
-                    DropdownMenuItem<String>(
-                      value: option,
-                      child: Text(
-                        optionLabel(option),
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                  iconEnabledColor: AppColors.textMuted,
+                  items: [
+                    const DropdownMenuItem<String>(
+                      value: ExerciseFilters.anyValue,
+                      child: Text('Todos'),
                     ),
-                ],
-                onChanged: (selected) => onChanged(
-                  selected == null || selected == ExerciseFilters.anyValue
-                      ? null
-                      : selected,
+                    for (final option in options)
+                      DropdownMenuItem<String>(
+                        value: option,
+                        child: Text(
+                          optionLabel(option),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (selected) => onChanged(
+                    selected == null || selected == ExerciseFilters.anyValue
+                        ? null
+                        : selected,
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

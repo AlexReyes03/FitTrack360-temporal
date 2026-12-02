@@ -15,6 +15,7 @@ Este documento establece los acuerdos de ingeniería, estándares de calidad, co
 | **C-03** | **Revisión obligatoria por pares para merge a `main`:** Ningún Pull Request se fusiona sin la aprobación explícita de al menos una persona distinta de quien abrió el PR. | Auto-aprobar y fusionar los propios cambios sin revisión. | Fomenta la responsabilidad compartida, detecta defectos tempranamente y verifica que la persona asignada al rol de Revisión certifique los estándares. | 2026-10-22 |
 | **C-04** | **Enforcement automatizado con Husky en pre-commit y pre-push:** Verificación local obligatoria de linters (`oxlint`, `dart analyze`), formateadores (`prettier`, `dart format`) y compilación de tipos (`tsc --noEmit`). | Confiar únicamente en la disciplina manual de cada desarrollador antes de hacer push. | Bloquea código defectuoso en el origen antes de que llegue al repositorio remoto, garantizando calidad sin depender de la memoria humana. | 2026-10-22 |
 | **C-05** | **Política de corrección de bugs con prueba asociada:** Todo error reportado y corregido debe incluir la prueba automatizada que lo detecta y previene su regresión. | Corregir únicamente la línea de código afectada sin agregar tests complementarios. | Evita que errores previamente resueltos reaparezcan en refactorizaciones futuras, consolidando una suite de pruebas robusta. | 2026-10-22 |
+| **C-06** | **Copy único en español de México:** Todo texto de la UI y todo mensaje del API que llega a la app sigue `docs/copy/glosario.md` (tono tú, términos canónicos, acentos, formatos es-MX con `AppFormat`, errores mapeados por status sin texto crudo). El sensor `test/copy/copy_guard_test.dart` impide que crezcan los errores de copy. | Que cada pantalla elija sus términos y formatos, y mostrar `e.message` de Firebase o el texto del backend. | La misma acción tenía hasta tres nombres («Entrenos», «Entrenamientos», «Entrenamiento») y en iOS llegaron errores en inglés («Internal server error»). Un glosario con sensor mantiene la consistencia sin revisar a mano cada PR (#225). | 2026-11-30 |
 
 ---
 
@@ -94,6 +95,20 @@ fit-track-360-monorepo/
 - Respuestas tipadas con DTOs de salida para evitar fugas de campos internos (ej. `passwordHash`).
 - Rutas REST en plural y minúsculas: `/api/v1/exercises`, `/api/v1/workouts`.
 
+#### Errores del API
+- Toda respuesta de error sale del filtro global `src/common/filters/http-exception.filter.ts` con el cuerpo `{ code, message, requestId }`, mensaje en español y `code` estable (`VALIDATION_ERROR`, `BAD_REQUEST`, `UNAUTHORIZED`, `NOT_FOUND`, `CONFLICT`, `INTERNAL_ERROR`, …).
+- Errores conocidos de Prisma (AUD-12, #272), con mensaje genérico sin tablas, columnas ni `meta`:
+
+  | Código Prisma | Caso | HTTP | `code` | `message` |
+  | :--- | :--- | :--- | :--- | :--- |
+  | `P2025` | El registro ya no existe (p. ej. dos borrados simultáneos) | 404 | `NOT_FOUND` | Recurso no encontrado |
+  | `P2002` | Valor único duplicado | 409 | `CONFLICT` | Ya existe un registro con esos datos |
+  | `P2003` | Llave foránea (registro en uso o padre borrado por otra petición) | 409 | `CONFLICT` | La operación entra en conflicto con datos relacionados |
+  | Otro (`P2010`, …) | Falla del servidor | 500 | `INTERNAL_ERROR` | Error interno del servidor |
+
+- Si un servicio puede dar un mensaje más específico, captura el error ahí y lanza su `HttpException` (p. ej. `AuthService.register`: P2002 → 409 «El usuario ya esta registrado»); el filtro solo es la red de seguridad.
+- Solo los errores no controlados (500 que no son `HttpException`) se registran con `Logger.error`, con el `requestId` y el stack; los 4xx, incluidos los de Prisma mapeados, no se registran como error del servidor.
+
 ---
 
 ## 6. Estrategia de testing
@@ -166,6 +181,7 @@ pnpm dev
 # 5. O levantar servicios manualmente:
 # En una terminal para base de datos y migraciones:
 cd fit_track_api
+# docker-compose.yml exige POSTGRES_PASSWORD (en .env o en el shell)
 docker compose up -d postgres
 npx prisma migrate dev
 npx prisma db seed

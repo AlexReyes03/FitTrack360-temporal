@@ -1,19 +1,21 @@
 # Compose unico del equipo. Levanta postgres, api y mailpit.
-# Puertos publicados:
-#   API            3000
+# Puertos publicados, solo en 127.0.0.1 (no quedan abiertos a la red WiFi):
+#   API            3000  (API_BIND_ADDRESS=0.0.0.0 para un telefono por WiFi)
 #   Postgres       5432
 #   Mailpit SMTP   1025
 #   Mailpit UI     http://localhost:8025
+# Requiere POSTGRES_PASSWORD (en el shell o en fit_track_api/.env); no hay
+# contrasena por defecto.
 # Se inicia con 'docker compose up -d' desde fit_track_api/.
 
 services:
   postgres:
     image: postgres:16-alpine
     ports:
-      - '5432:5432'
+      - '127.0.0.1:5432:5432'
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-fittrack}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fittrack_dev_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-fittrack_db}
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -28,14 +30,15 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - '3000:3000'
+      - '${API_BIND_ADDRESS:-127.0.0.1}:3000:3000'
     env_file:
       - path: .env
         required: false
     environment:
       PORT: ${PORT:-3000}
-      DATABASE_URL: postgresql://${POSTGRES_USER:-fittrack}:${POSTGRES_PASSWORD:-fittrack_dev_password}@postgres:5432/${POSTGRES_DB:-fittrack_db}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-fittrack}:${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-fittrack_db}
       FIREBASE_AUTH_MODE: ${FIREBASE_AUTH_MODE:-admin}
+      FIREBASE_MESSAGING_MODE: ${FIREBASE_MESSAGING_MODE:-}
       FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
       FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL:-}
       FIREBASE_PRIVATE_KEY: ${FIREBASE_PRIVATE_KEY:-}
@@ -48,12 +51,24 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "const p=process.env.PORT||'3000';fetch('http://127.0.0.1:'+p+'/api/v1/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   mailpit:
     image: axllent/mailpit
     ports:
-      - '1025:1025'
-      - '8025:8025'
+      - '127.0.0.1:1025:1025'
+      - '127.0.0.1:8025:8025'
 
 volumes:
   pgdata:

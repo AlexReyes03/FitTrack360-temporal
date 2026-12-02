@@ -13,6 +13,24 @@ void main() {
       );
     });
 
+    test('AUD-02: 401 con code EMAIL_NOT_VERIFIED -> emailNotVerified', () {
+      expect(
+        classifyAuthApiFailure(
+          const AuthApiException(
+            'x',
+            statusCode: 401,
+            serverMessage: 'Verifica tu correo electrónico para continuar.',
+            errorCode: 'EMAIL_NOT_VERIFIED',
+          ),
+        ),
+        AuthApiFailure.emailNotVerified,
+      );
+    });
+
+    test('QA-06: 401 Cuenta eliminada -> accountDeleted', () {
+      expect(_classify(401, 'Cuenta eliminada'), AuthApiFailure.accountDeleted);
+    });
+
     test('401 Token invalido -> invalidSession (no dispara registro)', () {
       expect(_classify(401, 'Token invalido'), AuthApiFailure.invalidSession);
     });

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/guarded_pop_scope.dart';
 import '../../../design_system/components/glass_dialog.dart';
 import '../../../design_system/components/primary_button.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
@@ -190,11 +191,11 @@ class _MealItemFormPageState extends State<MealItemFormPage> {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: _fields,
-      builder: (context, _) => PopScope<Object?>(
+      // QA-08: con `GuardedPopScope` el gesto de borde de iOS también
+      // pregunta en lugar de quedarse bloqueado sin aviso.
+      builder: (context, _) => GuardedPopScope(
         canPop: _leaving || (!_saving && !_dirty),
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _attemptLeave();
-        },
+        onBlockedPop: _attemptLeave,
         child: AppScaffoldTemplate(
           body: SafeArea(
             // El botón queda fijo debajo de la lista: los errores por campo

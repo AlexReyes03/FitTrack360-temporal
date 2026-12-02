@@ -32,14 +32,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// Línea base medida al abrir #221 (fase A), bajada al migrar los
 /// componentes del DS de #243 y ajustada al valor real tras llevar Comidas y
-/// Rutinas al DS (UX fase B, P2). Solo puede bajar.
+/// Rutinas al DS (UX fase B, P2) y al integrar #245/#246/#310. Solo puede
+/// bajar.
 const Map<String, int> _baseline = {
-  // Valor real: 110. Se deja en 112 (= 110 + 2) a propósito: el PR abierto
-  // #310 (AUD-08) agrega 2 `fontSize:` fijos en `tracker_page.dart` y su CI
-  // fallaría con 110. Cuando #310 entre, bájala al valor real.
-  'fontSize': 112,
-  'hexColor': 19,
-  'whiteAlpha': 67,
+  'fontSize': 103,
+  'hexColor': 17,
+  'whiteAlpha': 54,
   'radiusLiteral': 5,
 };
 

@@ -15,32 +15,46 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import {
+  MAX_ID_LENGTH,
+  ROUTINE_LIMITS,
+} from '../../common/validation/training-limits';
+
+const L = ROUTINE_LIMITS;
 
 export class RoutineExerciseDto {
-  @ApiProperty() @IsString() @IsNotEmpty() exerciseId!: string;
-  @ApiProperty({ minimum: 1 }) @IsInt() @Min(1) position!: number;
-  @ApiProperty({ minimum: 1, maximum: 100 })
+  @ApiProperty({ maxLength: MAX_ID_LENGTH })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(MAX_ID_LENGTH)
+  exerciseId!: string;
+  @ApiProperty({ minimum: 1, maximum: L.maxPosition })
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(L.maxPosition)
+  position!: number;
+  @ApiProperty({ minimum: 1, maximum: L.maxTargetSets })
+  @IsInt()
+  @Min(1)
+  @Max(L.maxTargetSets)
   targetSets!: number;
-  @ApiProperty({ minimum: 1, maximum: 1000 })
+  @ApiProperty({ minimum: 1, maximum: L.maxTargetReps })
   @IsInt()
   @Min(1)
-  @Max(1000)
+  @Max(L.maxTargetReps)
   targetReps!: number;
 }
 export class CreateRoutineDto {
-  @ApiProperty()
+  @ApiProperty({ maxLength: L.maxNameLength })
   @IsString()
   @IsNotEmpty()
   @Matches(/\S/)
-  @MaxLength(120)
+  @MaxLength(L.maxNameLength)
   name!: string;
-  @ApiProperty({ type: [RoutineExerciseDto] })
+  @ApiProperty({ type: [RoutineExerciseDto], maxItems: L.maxExercises })
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(100)
+  @ArrayMaxSize(L.maxExercises)
   @ValidateNested({ each: true })
   @Type(() => RoutineExerciseDto)
   exercises!: RoutineExerciseDto[];

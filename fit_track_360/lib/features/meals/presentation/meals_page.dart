@@ -106,7 +106,7 @@ class _MealsPageState extends State<MealsPage> {
     final ok = await _viewModel.add(entry);
     if (!ok && mounted && !_viewModel.sessionExpired) {
       _showMessage(
-        'No se pudo agregar el alimento.',
+        'No se pudo agregar el alimento',
         variant: StatusBannerVariant.danger,
       );
     }
@@ -127,7 +127,7 @@ class _MealsPageState extends State<MealsPage> {
     );
     if (!mounted || result != MealMutationResult.notFound) return;
     _showMessage(
-      'El alimento ya no existe.',
+      'El alimento ya no existe',
       variant: StatusBannerVariant.warning,
     );
   }
@@ -140,20 +140,20 @@ class _MealsPageState extends State<MealsPage> {
     switch (result) {
       case MealMutationResult.success:
         _showMessage(
-          'Alimento eliminado.',
+          'Alimento eliminado',
           variant: StatusBannerVariant.success,
         );
         break;
       case MealMutationResult.notFound:
         _showMessage(
-          'El alimento ya no existe.',
+          'El alimento ya no existe',
           variant: StatusBannerVariant.warning,
         );
         break;
       case MealMutationResult.failure:
         if (!_viewModel.sessionExpired) {
           _showMessage(
-            'No se pudo eliminar el alimento.',
+            'No se pudo eliminar el alimento',
             variant: StatusBannerVariant.danger,
           );
         }
@@ -195,7 +195,6 @@ class _MealsPageState extends State<MealsPage> {
     ),
   );
 
-  /// Avisos efímeros con el snackbar del DS (UX-02).
   void _showMessage(
     String message, {
     StatusBannerVariant variant = StatusBannerVariant.neutral,
@@ -385,7 +384,7 @@ class _SummaryView extends StatelessWidget {
                   child: Text(
                     '${section.mealType.label} · '
                     '${formatAmount(section.totals.kcal)} kcal',
-                    style: AppTypography.sectionTitle,
+                    style: AppTypography.body,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xs),

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/units/measurement_units.dart';
 import '../../../core/units/units_preference.dart';
+import '../domain/workout_limits.dart';
 import '../domain/workout_session_draft.dart';
 
 /// Serie editable del registro manual: guarda el texto tal como se escribe
@@ -54,8 +55,9 @@ class SessionEditorViewModel extends ChangeNotifier {
     if (initial != null) _loadDraft(initial);
   }
 
-  static const int maxReps = 1000;
-  static const double maxWeightKg = 1000;
+  static const int maxReps = WorkoutLimits.maxReps;
+  static const double maxWeightKg = WorkoutLimits.maxWeightKg;
+  static const int maxSets = WorkoutLimits.maxSets;
 
   /// Unidades en que se muestra y captura el peso.
   final MeasurementUnits units;
@@ -63,7 +65,7 @@ class SessionEditorViewModel extends ChangeNotifier {
   /// Etiqueta del campo de peso (`Peso (kg)` o `Peso (lb)`).
   String get weightLabel => 'Peso (${units.weightSymbol})';
 
-  int get _maxWeightInput => units.maxWeightInput(maxWeightKg);
+  double get _maxWeightInput => units.maxWeightInput(maxWeightKg);
 
   final List<EditableExerciseBlock> _blocks = [];
   int _nextId = 0;
@@ -71,12 +73,26 @@ class SessionEditorViewModel extends ChangeNotifier {
   bool _dirty = false;
   bool _disposed = false;
 
+  /// Se intentó agregar una serie o un ejercicio y no cabía en [maxSets].
+  bool _setsLimitReached = false;
+
   List<EditableExerciseBlock> get blocks => List.unmodifiable(_blocks);
 
   /// true cuando la persona cambió algo respecto a lo que se cargó.
   bool get dirty => _dirty;
 
+  /// Total de series de la sesión, sumando todos los ejercicios.
+  int get totalSets =>
+      _blocks.fold(0, (total, block) => total + block.sets.length);
+
+  /// Error del límite de series: al intentar pasar de [maxSets] o si un
+  /// borrador cargado ya lo supera.
+  String? get setsError => (_setsLimitReached || totalSets > maxSets)
+      ? WorkoutLimits.maxSetsError
+      : null;
+
   bool get isValid {
+    if (totalSets > maxSets) return false;
     for (final block in _blocks) {
       for (final set in block.sets) {
         if (_repsError(set.repsText) != null) return false;
@@ -105,6 +121,7 @@ class SessionEditorViewModel extends ChangeNotifier {
   }
 
   void addExercise({required String exerciseId, required String name}) {
+    if (!_fits(1)) return;
     _blocks.add(
       EditableExerciseBlock(
         exerciseId: exerciseId,
@@ -117,17 +134,20 @@ class SessionEditorViewModel extends ChangeNotifier {
 
   RemovedExercise removeExercise(int index) {
     final block = _blocks.removeAt(index);
+    _setsLimitReached = false;
     _changed();
     return RemovedExercise._(index, block);
   }
 
   void restoreExercise(RemovedExercise removed) {
+    if (!_fits(removed.block.sets.length)) return;
     final index = removed.index.clamp(0, _blocks.length);
     _blocks.insert(index, removed.block);
     _changed();
   }
 
   void addSet(int block) {
+    if (!_fits(1)) return;
     final sets = _blocks[block].sets;
     final last = sets.isEmpty ? null : sets.last;
     sets.add(
@@ -144,6 +164,7 @@ class SessionEditorViewModel extends ChangeNotifier {
     final sets = _blocks[block].sets;
     if (sets.length <= 1) return;
     sets.removeAt(set);
+    _setsLimitReached = false;
     _changed();
   }
 
@@ -251,6 +272,14 @@ class SessionEditorViewModel extends ChangeNotifier {
     }
   }
 
+  /// true si [additionalSets] caben en la sesión; si no, enciende el error.
+  bool _fits(int additionalSets) {
+    if (totalSets + additionalSets <= maxSets) return true;
+    _setsLimitReached = true;
+    _notify();
+    return false;
+  }
+
   String _newId() => 'set-${_nextId++}';
 
   static String? _repsError(String raw) {
@@ -267,7 +296,7 @@ class SessionEditorViewModel extends ChangeNotifier {
     if (raw.trim().isEmpty) return null; // Vacío = peso corporal (0 kg).
     final value = _parseWeight(raw);
     if (value == null || value < 0 || units.weightToKg(value) > maxWeightKg) {
-      return 'De 0 a $_maxWeightInput ${units.weightSymbol}';
+      return 'De 0 a ${units.maxWeightInputText(maxWeightKg)} ${units.weightSymbol}';
     }
     return null;
   }

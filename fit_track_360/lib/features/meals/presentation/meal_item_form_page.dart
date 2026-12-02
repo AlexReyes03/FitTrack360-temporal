@@ -202,9 +202,10 @@ class _MealItemFormPageState extends State<MealItemFormPage> {
         canPop: _leaving || (!_saving && !_dirty),
         onBlockedPop: _attemptLeave,
         child: AppScaffoldTemplate(
-          // Cabecera común de subpantallas (UX-02, #284). Mientras se guarda,
-          // «Volver» no hace nada (`_attemptLeave` lo ignora).
-          header: PageHeader(title: 'Editar alimento', onBack: _attemptLeave),
+          header: PageHeader(
+            title: 'Editar alimento',
+            onBack: _saving ? null : _attemptLeave,
+          ),
           body: SafeArea(
             // El botón queda fijo debajo de la lista: los errores por campo
             // hacen crecer el formulario, pero no lo empujan fuera de la vista.
@@ -224,7 +225,7 @@ class _MealItemFormPageState extends State<MealItemFormPage> {
   Widget _form() => ListView(
     padding: const EdgeInsets.fromLTRB(
       AppSpacing.md,
-      AppSpacing.xs,
+      AppSpacing.md,
       AppSpacing.md,
       AppSpacing.sm,
     ),
@@ -295,10 +296,9 @@ class _MealItemFormPageState extends State<MealItemFormPage> {
           ),
           const SizedBox(height: AppSpacing.sm),
         ],
-        // Spinner dentro del botón (sin indicador suelto): bloquea el doble
-        // envío sin verse deshabilitado (UX-03).
         PrimaryButton(
-          label: _saving ? 'Guardando…' : 'Guardar cambios',
+          label: 'Guardar cambios',
+          loadingLabel: 'Guardando…',
           isLoading: _saving,
           onPressed: _save,
         ),

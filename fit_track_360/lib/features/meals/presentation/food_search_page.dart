@@ -13,7 +13,6 @@ import '../../../design_system/components/secondary_button.dart';
 import '../../../design_system/components/text_link.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
-import '../../../design_system/tokens/app_radii.dart';
 import '../../../design_system/tokens/app_spacing.dart';
 import '../../../design_system/tokens/app_typography.dart';
 import '../../../design_system/widgets/ds_text_field.dart';
@@ -219,7 +218,6 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
         canPop: _leaving || !_manualDirty,
         onBlockedPop: _attemptLeave,
         child: AppScaffoldTemplate(
-          // Cabecera común de subpantallas (UX-02, #284).
           header: PageHeader(title: 'Agregar alimento', onBack: _attemptLeave),
           body: SafeArea(
             // En captura manual el botón queda fijo debajo de la lista: los
@@ -240,12 +238,7 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
   // Formulario corto: `SingleChildScrollView` conserva todos los campos en el
   // árbol para poder llevar a la vista el primero con error.
   Widget _content(TextStyle secondary) => SingleChildScrollView(
-    padding: const EdgeInsets.fromLTRB(
-      AppSpacing.md,
-      AppSpacing.xs,
-      AppSpacing.md,
-      AppSpacing.md,
-    ),
+    padding: const EdgeInsets.all(AppSpacing.md),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -253,8 +246,7 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
           service: widget.connectivityService,
           onRetry: () => _viewModel.onQueryChanged(_query.text),
         ),
-        const SizedBox(height: AppSpacing.xs),
-        Text('Comida de destino', style: AppTypography.label),
+        Text('Comida de destino', style: AppTypography.body),
         const SizedBox(height: AppSpacing.xs),
         Wrap(
           spacing: AppSpacing.xs,
@@ -368,16 +360,14 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
           behavior: HitTestBehavior.opaque,
           onTap: () => _viewModel.select(food),
           child: GlassSurface(
-            padding: const EdgeInsets.all(AppSpacing.base),
-            radius: AppRadii.inner,
+            padding: const EdgeInsets.all(AppSpacing.cardPadding),
             child: Row(
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(food.name, style: AppTypography.cardTitle),
-                      const SizedBox(height: AppSpacing.hairline),
+                      Text(food.name, style: AppTypography.body),
                       Text(
                         '${formatAmount(food.baseServingG)} g · '
                         '${formatMacros(food.macros)}',
@@ -408,16 +398,18 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       state,
-      const SizedBox(height: AppSpacing.sm),
-      SecondaryButton(
-        key: const Key('open-manual'),
-        label: 'Captura manual',
-        icon: Icons.edit_note_rounded,
-        expand: true,
-        onPressed: () {
-          _name.text = _query.text.trim();
-          _setManual(true);
-        },
+      const SizedBox(height: AppSpacing.xs),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: SecondaryButton(
+          key: const Key('open-manual'),
+          label: 'Captura manual',
+          size: SecondaryButtonSize.compact,
+          onPressed: () {
+            _name.text = _query.text.trim();
+            _setManual(true);
+          },
+        ),
       ),
     ],
   );

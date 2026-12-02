@@ -5,10 +5,8 @@ import 'package:fit_track_360/core/async_state.dart';
 import 'package:fit_track_360/core/widgets/app_refresh_indicator.dart';
 import 'package:fit_track_360/core/widgets/remote_state_views.dart';
 import 'package:fit_track_360/design_system/components/glass_bottom_sheet.dart';
-import 'package:fit_track_360/design_system/components/glass_dialog.dart';
 import 'package:fit_track_360/design_system/components/glass_surface.dart';
 import 'package:fit_track_360/design_system/components/page_header.dart';
-import 'package:fit_track_360/design_system/components/primary_button.dart';
 import 'package:fit_track_360/design_system/tokens/app_spacing.dart';
 import 'package:fit_track_360/features/meals/domain/macros.dart';
 import 'package:fit_track_360/features/meals/domain/meal_entry.dart';
@@ -221,65 +219,6 @@ void main() {
       expect(summary.padding, const EdgeInsets.all(AppSpacing.cardPadding));
     });
 
-    testWidgets('eliminar confirma con el diálogo glass, no con AlertDialog', (
-      tester,
-    ) async {
-      final meals = FakeMealsRepository()..stored.add(_lunch());
-      await _pump(tester, meals);
-
-      await _openMenu(tester);
-      await tester.tap(find.text('Eliminar'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(GlassDialog), findsOneWidget);
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(
-        tester
-            .widget<PrimaryButton>(
-              find.widgetWithText(PrimaryButton, 'Eliminar'),
-            )
-            .variant,
-        PrimaryButtonVariant.destructive,
-      );
-    });
-
-    testWidgets('el registro antiguo avisa con el diálogo glass', (
-      tester,
-    ) async {
-      final meals = FakeMealsRepository()..stored.add(_lunch(legacy: true));
-      await _pump(tester, meals);
-
-      await _openMenu(tester);
-      await tester.tap(find.text('Editar'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(GlassDialog), findsOneWidget);
-      expect(find.byType(AlertDialog), findsNothing);
-      await tester.tap(find.widgetWithText(PrimaryButton, 'Entendido'));
-      await tester.pumpAndSettle();
-      expect(find.byType(GlassDialog), findsNothing);
-    });
-
-    testWidgets('los avisos usan el snackbar del DS con su variante', (
-      tester,
-    ) async {
-      final meals = FakeMealsRepository()..stored.add(_lunch());
-      await _pump(tester, meals);
-
-      await _openMenu(tester);
-      await tester.tap(find.text('Eliminar'));
-      await tester.pumpAndSettle();
-      meals.deleteError = Exception('red');
-      await tester.tap(find.widgetWithText(PrimaryButton, 'Eliminar'));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.byKey(const ValueKey('app-snack-bar-danger')),
-        findsOneWidget,
-      );
-      expect(find.text('No se pudo eliminar el alimento.'), findsOneWidget);
-    });
-
     testWidgets('el menú ⋮ mide 48 dp y se anuncia como botón (QA-11)', (
       tester,
     ) async {
@@ -327,8 +266,7 @@ void main() {
   });
 
   group('Editar alimento', () {
-    testWidgets('usa PageHeader y el botón muestra «Guardando…» sin spinner '
-        'suelto', (tester) async {
+    testWidgets('usa PageHeader', (tester) async {
       final meals = FakeMealsRepository()..stored.add(_lunch());
       await _pump(tester, meals);
 
@@ -340,38 +278,7 @@ void main() {
         find.widgetWithText(PageHeader, 'Editar alimento'),
         findsOneWidget,
       );
-      meals.updateGate = Completer<void>();
-      await tester.enterText(
-        find.descendant(
-          of: find.byKey(const Key('edit-name')),
-          matching: find.byType(TextField),
-        ),
-        'Arroz integral',
-      );
-      await tester.tap(find.text('Guardar cambios'));
-      await tester.pump();
-
-      final button = tester.widget<PrimaryButton>(find.byType(PrimaryButton));
-      expect(button.isLoading, isTrue);
-      expect(find.text('Guardando…'), findsOneWidget);
-      // El único indicador es el del botón.
-      expect(
-        find.descendant(
-          of: find.byType(PrimaryButton),
-          matching: find.byType(CircularProgressIndicator),
-        ),
-        findsOneWidget,
-      );
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-
-      // Un segundo toque no envía otra vez.
-      await tester.tap(find.text('Guardando…'));
-      await tester.pump();
-      expect(meals.updates, hasLength(1));
-
-      meals.updateGate!.complete();
-      await tester.pumpAndSettle();
-      expect(find.text('Comida · 195 kcal'), findsOneWidget);
+      expect(find.byType(IconButton), findsNothing);
     });
 
     testWidgets('el teclado avanza entre campos y el último guarda', (

@@ -111,8 +111,6 @@ class _RoutinesPageState extends State<RoutinesPage> {
   Widget build(BuildContext context) {
     final refreshError = _refreshError;
     return AppScaffoldTemplate(
-      // Cabecera común de subpantallas (UX-02, #284); sin historial vuelve a
-      // Inicio.
       header: PageHeader(
         title: 'Rutinas',
         subtitle: 'Tus plantillas de entrenamiento.',
@@ -123,12 +121,7 @@ class _RoutinesPageState extends State<RoutinesPage> {
           onRefresh: _refresh,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.xs,
-              AppSpacing.md,
-              AppSpacing.lg,
-            ),
+            padding: const EdgeInsets.all(AppSpacing.md),
             children: [
               OfflineBanner(
                 service: _connectivity,

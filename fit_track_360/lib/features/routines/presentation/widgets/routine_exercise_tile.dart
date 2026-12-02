@@ -16,9 +16,6 @@ class RoutineExerciseTile extends StatelessWidget {
     required this.exercise,
   });
 
-  /// Diámetro de la insignia del ordinal.
-  static const double _badgeSize = 28;
-
   final int ordinal;
   final RoutineExerciseSummary exercise;
 
@@ -27,24 +24,23 @@ class RoutineExerciseTile extends StatelessWidget {
     final target = exercise.targetLabel;
 
     return GlassSurface(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.base,
-        vertical: AppSpacing.sm,
-      ),
+      padding: const EdgeInsets.all(AppSpacing.sm),
       radius: AppRadii.inner,
       child: Row(
         children: [
           Container(
-            width: _badgeSize,
-            height: _badgeSize,
+            width: 26,
+            height: 26,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: AppColors.glassRimFaint,
               border: Border.all(color: AppColors.glassBorder),
             ),
-            // `textSecondary`: el ordinal es informativo y debe dar ≥ 4.5:1.
-            child: Text('$ordinal', style: AppTypography.meta),
+            child: Text(
+              '$ordinal',
+              style: AppTypography.meta.copyWith(color: AppColors.textMuted),
+            ),
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
@@ -53,7 +49,9 @@ class RoutineExerciseTile extends StatelessWidget {
               children: [
                 Text(
                   exerciseDisplayName(exercise.displayName),
-                  style: AppTypography.cardTitle,
+                  style: AppTypography.body.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 if (target != null) ...[
                   const SizedBox(height: AppSpacing.hairline),

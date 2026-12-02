@@ -60,10 +60,13 @@ class RoutineCard extends StatelessWidget {
                         spacing: AppSpacing.sm,
                         runSpacing: AppSpacing.xxs,
                         children: [
-                          // `textSecondary` (no `textMuted`): ≥ 4.5:1 también
-                          // cuando la tarjeta cae sobre el brillo del fondo.
                           for (final metric in metrics)
-                            Text(metric, style: AppTypography.meta),
+                            Text(
+                              metric,
+                              style: AppTypography.meta.copyWith(
+                                color: AppColors.textMuted,
+                              ),
+                            ),
                         ],
                       ),
                     ],
@@ -71,10 +74,7 @@ class RoutineCard extends StatelessWidget {
                 ),
               ),
               const ExcludeSemantics(
-                child: Icon(
-                  Icons.chevron_right,
-                  color: AppColors.textSecondary,
-                ),
+                child: Icon(Icons.chevron_right, color: AppColors.textMuted),
               ),
             ],
           ),

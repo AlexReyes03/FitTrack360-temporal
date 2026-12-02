@@ -12,6 +12,7 @@ import '../../exercises/data/exercise_labels.dart';
 import '../domain/exercise_reference.dart';
 import '../domain/tracker_finish_payload.dart';
 import '../domain/tracker_location_provider.dart';
+import '../domain/workout_limits.dart';
 import '../domain/workout_session_draft.dart';
 import '../domain/workouts_repository.dart';
 import 'tracker_page.dart';
@@ -233,10 +234,10 @@ class TrackerViewModel extends ChangeNotifier {
     unawaited(loadHistoryReferences());
   }
 
-  /// Limites de captura. El API solo exige minimos (peso >= 0, reps >= 1);
-  /// estos maximos evitan valores absurdos y no finitos antes de enviar.
-  static const double maxWeightKg = 1000;
-  static const int maxReps = 1000;
+  /// Límites de captura: los mismos máximos que valida el API (AUD-08), para
+  /// marcar el campo antes de enviar en lugar de recibir un 400.
+  static const double maxWeightKg = WorkoutLimits.maxWeightKg;
+  static const int maxReps = WorkoutLimits.maxReps;
 
   /// Unidades del peso (UX-14), fijadas al iniciar la sesión para no
   /// reinterpretar lo ya capturado. El API siempre recibe kg.
@@ -569,6 +570,9 @@ class TrackerViewModel extends ChangeNotifier {
     _notify();
   }
 
+  /// Error de las notas (más largas de lo que acepta el API) o null.
+  String? get notesError => WorkoutLimits.notesError(notes);
+
   void updateNotes(String value) {
     notes = value;
     _notify();
@@ -686,6 +690,15 @@ class TrackerViewModel extends ChangeNotifier {
           ),
         );
       }
+    }
+
+    if (notesError != null &&
+        completedCount > 0 &&
+        firstSlotWithError == null) {
+      finishError = notesError;
+      _finishState = AsyncError(finishError!);
+      _notify();
+      return null;
     }
 
     if (completedCount == 0 || firstSlotWithError != null) {

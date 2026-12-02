@@ -4,6 +4,7 @@ import '../../../core/network/api_client.dart';
 import '../../auth/data/auth_api.dart';
 import '../data/workout_session.dart';
 import '../data/workouts_api.dart';
+import '../domain/workout_limits.dart';
 import '../domain/workout_session_draft.dart';
 import 'session_editor_view_model.dart';
 
@@ -122,6 +123,9 @@ class WorkoutFormViewModel extends ChangeNotifier {
     return null;
   }
 
+  /// Error de las notas: se muestra en cuanto pasan del máximo del API.
+  String? get notesError => WorkoutLimits.notesError(_notes);
+
   void setStartedAt(DateTime value) {
     _startedAt = value;
     _formDirty = true;
@@ -162,6 +166,7 @@ class WorkoutFormViewModel extends ChangeNotifier {
     editor.revealErrors();
     if (durationError != null ||
         restError != null ||
+        notesError != null ||
         exercisesError != null ||
         !editor.isValid) {
       _notify();

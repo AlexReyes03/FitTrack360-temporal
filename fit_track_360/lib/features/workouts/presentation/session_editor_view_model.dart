@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/units/measurement_units.dart';
 import '../../../core/units/units_preference.dart';
+import '../domain/workout_limits.dart';
 import '../domain/workout_session_draft.dart';
 
 /// Serie editable del registro manual: guarda el texto tal como se escribe
@@ -54,8 +55,8 @@ class SessionEditorViewModel extends ChangeNotifier {
     if (initial != null) _loadDraft(initial);
   }
 
-  static const int maxReps = 1000;
-  static const double maxWeightKg = 1000;
+  static const int maxReps = WorkoutLimits.maxReps;
+  static const double maxWeightKg = WorkoutLimits.maxWeightKg;
 
   /// Unidades en que se muestra y captura el peso.
   final MeasurementUnits units;

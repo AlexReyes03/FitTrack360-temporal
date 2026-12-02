@@ -299,7 +299,7 @@ class _MealItemFormPageState extends State<MealItemFormPage> {
           const SizedBox(height: AppSpacing.sm),
         ],
         PrimaryButton(
-          label: _saving ? 'Guardando...' : 'Guardar cambios',
+          label: _saving ? 'Guardando…' : 'Guardar cambios',
           onPressed: _saving ? null : _save,
         ),
       ],

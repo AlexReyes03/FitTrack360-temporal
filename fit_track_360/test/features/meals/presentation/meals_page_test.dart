@@ -605,7 +605,7 @@ void main() {
 
     await tester.tap(find.text('Guardar cambios'));
     await tester.pump();
-    expect(find.text('Guardando...'), findsOneWidget);
+    expect(find.text('Guardando…'), findsOneWidget);
 
     meals.updateGate!.complete();
     await tester.pumpAndSettle();

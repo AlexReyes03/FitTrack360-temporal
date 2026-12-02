@@ -1,10 +1,10 @@
 import 'dart:async';
 
+import 'package:fit_track_360/design_system/components/page_header.dart';
 import 'package:fit_track_360/design_system/templates/form_page_template.dart';
 import 'package:fit_track_360/features/auth/data/auth_api.dart';
 import 'package:fit_track_360/features/auth/domain/auth_messages.dart';
 import 'package:fit_track_360/features/auth/presentation/register_page.dart';
-import 'package:fit_track_360/features/auth/presentation/widgets/auth_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fit_track_360/features/auth/domain/email_verification.dart';
@@ -81,17 +81,19 @@ Future<void> _tapSubmit(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('usa FormPageTemplate, AuthHeader y copy con acentos', (
-    tester,
-  ) async {
-    await _pumpRegister(tester, FakeAuthService());
+  testWidgets(
+    'usa FormPageTemplate, PageHeader con «Volver» y copy con acentos',
+    (tester) async {
+      await _pumpRegister(tester, FakeAuthService());
 
-    expect(find.byType(FormPageTemplate), findsOneWidget);
-    expect(find.byType(AuthHeader), findsOneWidget);
-    expect(find.text(AuthMessages.registerTitle), findsOneWidget);
-    expect(find.text(AuthMessages.privacyConsentLabel), findsOneWidget);
-    expect(find.text(AuthMessages.loginPrompt), findsOneWidget);
-  });
+      expect(find.byType(FormPageTemplate), findsOneWidget);
+      expect(find.byType(PageHeader), findsOneWidget);
+      expect(find.byType(GlassBackButton), findsOneWidget);
+      expect(find.text(AuthMessages.registerTitle), findsOneWidget);
+      expect(find.text(AuthMessages.privacyConsentLabel), findsOneWidget);
+      expect(find.text(AuthMessages.loginPrompt), findsOneWidget);
+    },
+  );
 
   testWidgets('checkbox de consentimiento expone checked y mide 48dp', (
     tester,

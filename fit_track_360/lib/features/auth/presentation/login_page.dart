@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../design_system/components/glass_surface.dart';
@@ -43,6 +44,7 @@ class _LoginPageState extends State<LoginPage> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final FocusNode _emailFocusNode = FocusNode();
+  final FocusNode _passwordFocusNode = FocusNode();
   final GlobalKey _bannerKey = GlobalKey();
 
   bool _emailTouched = false;
@@ -95,6 +97,7 @@ class _LoginPageState extends State<LoginPage> {
     _emailController.dispose();
     _passwordController.dispose();
     _emailFocusNode.dispose();
+    _passwordFocusNode.dispose();
     super.dispose();
   }
 
@@ -106,12 +109,16 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _submit() async {
+    // «Listo» del teclado no envía si el CTA está deshabilitado.
+    if (_busy) return;
     setState(() => _emailTouched = true);
     final ok = await _viewModel.submit(
       email: _emailController.text,
       password: _passwordController.text,
     );
     if (ok) {
+      // Solo con credenciales válidas se ofrece guardarlas en el llavero.
+      TextInput.finishAutofillContext();
       _enterApp();
     } else if (_viewModel.emailVerificationRequired && mounted) {
       context.go(appVerifyEmailPath);
@@ -148,70 +155,79 @@ class _LoginPageState extends State<LoginPage> {
         subtitle: AuthMessages.loginSubtitle,
       ),
       fields: GlassSurface(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            DsTextField(
-              controller: _emailController,
-              focusNode: _emailFocusNode,
-              label: AuthMessages.emailLabel,
-              hint: AuthMessages.emailHint,
-              keyboardType: TextInputType.emailAddress,
-              errorText: _emailError,
-              enabled: !_busy,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            DsTextField(
-              controller: _passwordController,
-              label: AuthMessages.passwordLabel,
-              obscureText: true,
-              enabled: !_busy,
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: AuthTextLink(
-                label: AuthMessages.forgotPasswordLink,
-                onPressed: _busy ? null : _openForgotPassword,
+        child: AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DsTextField(
+                controller: _emailController,
+                focusNode: _emailFocusNode,
+                label: AuthMessages.emailLabel,
+                hint: AuthMessages.emailHint,
+                keyboardType: TextInputType.emailAddress,
+                autofillHints: const [AutofillHints.email],
+                textInputAction: TextInputAction.next,
+                onSubmitted: (_) => _passwordFocusNode.requestFocus(),
+                errorText: _emailError,
+                enabled: !_busy,
               ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            AuthSubmitButton(
-              label: AuthMessages.loginSubmit,
-              loadingLabel: AuthMessages.loginSubmitting,
-              isLoading: _viewModel.isSubmitting,
-              onPressed: _anyGoogleLoading ? null : _submit,
-            ),
-            if (error != null) ...[
               const SizedBox(height: AppSpacing.sm),
-              AuthStatusBanner(key: _bannerKey, message: error),
-            ],
-            if (error != null && _viewModel.profileMissing)
+              DsTextField(
+                controller: _passwordController,
+                focusNode: _passwordFocusNode,
+                label: AuthMessages.passwordLabel,
+                obscureText: true,
+                autofillHints: const [AutofillHints.password],
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _submit(),
+                enabled: !_busy,
+              ),
               Align(
+                alignment: Alignment.centerRight,
                 child: AuthTextLink(
-                  key: const Key('recreate-profile-link'),
-                  label: AuthMessages.recreateProfileLink,
-                  // QA-11: el registro llega con el correo ya escrito.
-                  onPressed: _busy
-                      ? null
-                      : () => context.push(
-                          '/register',
-                          extra: _emailController.text.trim(),
-                        ),
+                  label: AuthMessages.forgotPasswordLink,
+                  onPressed: _busy ? null : _openForgotPassword,
                 ),
               ),
-            const SizedBox(height: AppSpacing.md),
-            GoogleAuthSection(
-              onGooglePressed: _submitGoogle,
-              isLoading: _anyGoogleLoading,
-              enabled: !_viewModel.isSubmitting,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            AuthLinkRow(
-              prompt: AuthMessages.registerPrompt,
-              label: AuthMessages.registerLink,
-              onPressed: _busy ? null : () => context.push('/register'),
-            ),
-          ],
+              const SizedBox(height: AppSpacing.xs),
+              AuthSubmitButton(
+                label: AuthMessages.loginSubmit,
+                loadingLabel: AuthMessages.loginSubmitting,
+                isLoading: _viewModel.isSubmitting,
+                onPressed: _anyGoogleLoading ? null : _submit,
+              ),
+              if (error != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                AuthStatusBanner(key: _bannerKey, message: error),
+              ],
+              if (error != null && _viewModel.profileMissing)
+                Align(
+                  child: AuthTextLink(
+                    key: const Key('recreate-profile-link'),
+                    label: AuthMessages.recreateProfileLink,
+                    // QA-11: el registro llega con el correo ya escrito.
+                    onPressed: _busy
+                        ? null
+                        : () => context.push(
+                            '/register',
+                            extra: _emailController.text.trim(),
+                          ),
+                  ),
+                ),
+              const SizedBox(height: AppSpacing.md),
+              GoogleAuthSection(
+                onGooglePressed: _submitGoogle,
+                isLoading: _anyGoogleLoading,
+                enabled: !_viewModel.isSubmitting,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              AuthLinkRow(
+                prompt: AuthMessages.registerPrompt,
+                label: AuthMessages.registerLink,
+                onPressed: _busy ? null : () => context.push('/register'),
+              ),
+            ],
+          ),
         ),
       ),
     );

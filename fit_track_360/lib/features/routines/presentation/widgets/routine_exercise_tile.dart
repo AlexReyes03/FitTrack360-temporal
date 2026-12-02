@@ -16,6 +16,9 @@ class RoutineExerciseTile extends StatelessWidget {
     required this.exercise,
   });
 
+  /// Diámetro de la insignia del ordinal.
+  static const double _badgeSize = 28;
+
   final int ordinal;
   final RoutineExerciseSummary exercise;
 
@@ -25,29 +28,23 @@ class RoutineExerciseTile extends StatelessWidget {
 
     return GlassSurface(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: 10,
+        horizontal: AppSpacing.base,
+        vertical: AppSpacing.sm,
       ),
       radius: AppRadii.inner,
       child: Row(
         children: [
           Container(
-            width: 26,
-            height: 26,
+            width: _badgeSize,
+            height: _badgeSize,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: AppColors.glassRimFaint,
               border: Border.all(color: AppColors.glassBorder),
             ),
-            child: Text(
-              '$ordinal',
-              style: const TextStyle(
-                color: AppColors.textMuted,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+            // `textSecondary`: el ordinal es informativo y debe dar ≥ 4.5:1.
+            child: Text('$ordinal', style: AppTypography.meta),
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
@@ -56,19 +53,11 @@ class RoutineExerciseTile extends StatelessWidget {
               children: [
                 Text(
                   exerciseDisplayName(exercise.displayName),
-                  style: AppTypography.body.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: AppTypography.cardTitle,
                 ),
                 if (target != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    target,
-                    style: AppTypography.body.copyWith(
-                      fontSize: 13,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
+                  const SizedBox(height: AppSpacing.hairline),
+                  Text(target, style: AppTypography.caption),
                 ],
               ],
             ),

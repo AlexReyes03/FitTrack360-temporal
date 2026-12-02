@@ -52,8 +52,19 @@ export interface SessionComparison {
   setCountDelta: number;
 }
 
+/**
+ * Redondea a centésimas. Con las cotas de AUD-08 el volumen máximo de una
+ * sesión es 1e10; aun así, datos guardados antes de las cotas nunca deben
+ * producir `Infinity`/`NaN` (JSON los serializa como `null`): se saturan al
+ * mayor número finito y NaN cuenta como 0.
+ */
 export function roundVolume(value: number): number {
-  return Math.round(value * 100) / 100;
+  if (Number.isNaN(value)) return 0;
+  if (!Number.isFinite(value)) {
+    return value > 0 ? Number.MAX_VALUE : -Number.MAX_VALUE;
+  }
+  const rounded = Math.round(value * 100) / 100;
+  return Number.isFinite(rounded) ? rounded : value;
 }
 
 export function setVolume(weight: number, reps: number): number {

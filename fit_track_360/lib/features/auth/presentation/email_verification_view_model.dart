@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../data/firebase_auth_service.dart';
+import '../data/verification_email_send_log.dart';
 import '../domain/auth_messages.dart';
 import '../domain/email_verification.dart';
 import 'auth_error_messages.dart';
@@ -15,7 +16,9 @@ const emailVerificationResendCooldown = Duration(seconds: 60);
 ///
 /// - [confirmVerified]: «Ya lo verifiqué». Recarga el usuario, fuerza un ID
 ///   token nuevo y crea el perfil pendiente o resuelve la sesión.
-/// - [resend]: «Reenviar correo», con espera de [resendCooldown].
+/// - [resend]: «Reenviar correo», con espera de [resendCooldown]. La hora
+///   del último envío se guarda ([VerificationEmailSendLog]) para que la
+///   espera siga al cerrar y volver a abrir la app (QA-11).
 /// - [useAnotherAccount]: «Usar otra cuenta», cierra la sesión.
 class EmailVerificationViewModel extends ChangeNotifier {
   /// [repository] se resuelve de forma perezosa: sin inyección se usa
@@ -24,15 +27,26 @@ class EmailVerificationViewModel extends ChangeNotifier {
     EmailVerificationRepository? repository,
     bool emailJustSent = false,
     this.resendCooldown = emailVerificationResendCooldown,
+    VerificationEmailSendLog? sendLog,
+    DateTime Function()? clock,
   }) : _injected = repository,
-       _emailJustSent = emailJustSent {
-    if (emailJustSent) _startCooldown();
+       _emailJustSent = emailJustSent,
+       _sendLog = sendLog ?? SecureVerificationEmailSendLog(),
+       _clock = clock ?? DateTime.now {
+    if (emailJustSent) {
+      _startCooldown(resendCooldown);
+      _recordSent();
+    } else {
+      unawaited(_restoreCooldown());
+    }
   }
 
   final EmailVerificationRepository? _injected;
   late final EmailVerificationRepository _repository =
       _injected ?? FirebaseAuthService();
   final Duration resendCooldown;
+  final VerificationEmailSendLog _sendLog;
+  final DateTime Function() _clock;
 
   bool _emailJustSent;
   bool _checking = false;
@@ -113,7 +127,8 @@ class EmailVerificationViewModel extends ChangeNotifier {
     } finally {
       _resending = false;
       // También tras un fallo: reintentar de inmediato solo empeora el límite.
-      _startCooldown();
+      _startCooldown(resendCooldown);
+      _recordSent();
       _notify();
     }
   }
@@ -133,9 +148,35 @@ class EmailVerificationViewModel extends ChangeNotifier {
     }
   }
 
-  void _startCooldown() {
+  /// Guarda la hora del envío para respetar la espera tras relanzar.
+  void _recordSent() {
+    final email = this.email;
+    if (email == null) return;
+    unawaited(_sendLog.recordSent(email, _clock()));
+  }
+
+  /// Al abrir la pantalla sin un envío nuevo (login o app relanzada), sigue
+  /// la espera que quedó pendiente del último envío.
+  Future<void> _restoreCooldown() async {
+    final email = this.email;
+    if (email == null) return;
+    final DateTime? lastSent;
+    try {
+      lastSent = await _sendLog.lastSentAt(email);
+    } catch (_) {
+      return;
+    }
+    if (lastSent == null || _disposed || _resendSecondsLeft > 0) return;
+    final remaining = resendCooldown - _clock().difference(lastSent);
+    if (remaining <= Duration.zero) return;
+    _startCooldown(remaining);
+    _notify();
+  }
+
+  void _startCooldown(Duration duration) {
     _cooldownTimer?.cancel();
-    _resendSecondsLeft = resendCooldown.inSeconds;
+    // Redondea hacia arriba: con 39.5 s restantes se muestran 40.
+    _resendSecondsLeft = (duration.inMilliseconds / 1000).ceil();
     if (_resendSecondsLeft <= 0) return;
     _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       _resendSecondsLeft = _resendSecondsLeft > 0 ? _resendSecondsLeft - 1 : 0;

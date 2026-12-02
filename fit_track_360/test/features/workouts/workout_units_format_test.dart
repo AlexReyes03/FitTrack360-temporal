@@ -44,6 +44,6 @@ void main() {
         notes: null,
       ),
     );
-    expect(text, contains('Volumen: 2204.6 lb'));
+    expect(text, contains('Volumen: 2,204.6 lb'));
   });
 }

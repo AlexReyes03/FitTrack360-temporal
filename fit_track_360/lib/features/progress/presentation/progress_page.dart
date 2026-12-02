@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/app_refresh_indicator.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_spacing.dart';
@@ -49,6 +50,7 @@ class ProgressPage extends StatefulWidget {
     this.onRetryChart,
     this.onRetryHistory,
     this.onRetryComparison,
+    this.onRefresh,
     this.photoLoader,
   });
 
@@ -86,6 +88,9 @@ class ProgressPage extends StatefulWidget {
   final VoidCallback? onRetryChart;
   final VoidCallback? onRetryHistory;
   final VoidCallback? onRetryComparison;
+
+  /// Pull-to-refresh común (UX-03, QA-11). Sin él la lista no se jala.
+  final RefreshCallback? onRefresh;
 
   /// Carga las miniaturas de la comparación; sin él se muestra un marcador.
   final ProgressPhotoLoader? photoLoader;
@@ -238,6 +243,10 @@ class _ProgressPageState extends State<ProgressPage> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: AppSpacing.contentMaxWidth),
         child: ListView(
+          // Jalable aunque el contenido sea corto (pull-to-refresh).
+          physics: widget.onRefresh == null
+              ? null
+              : const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(
             AppSpacing.md,
             embedded ? AppSpacing.sm : AppSpacing.md,
@@ -307,10 +316,14 @@ class _ProgressPageState extends State<ProgressPage> {
       ),
     );
 
+    final onRefresh = widget.onRefresh;
+    final body = onRefresh == null
+        ? content
+        : AppRefreshIndicator(onRefresh: onRefresh, child: content);
     if (embedded) {
-      return Scaffold(backgroundColor: Colors.transparent, body: content);
+      return Scaffold(backgroundColor: Colors.transparent, body: body);
     }
-    return AppScaffoldTemplate(body: SafeArea(child: content));
+    return AppScaffoldTemplate(body: SafeArea(child: body));
   }
 }
 

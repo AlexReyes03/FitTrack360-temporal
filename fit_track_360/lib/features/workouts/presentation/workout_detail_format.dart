@@ -9,7 +9,8 @@ String formatDuration(Duration? duration) {
   if (duration == null) return 'Sin registrar';
   final minutes = duration.inMinutes;
   if (minutes < 60) return '$minutes min';
-  return '${minutes ~/ 60} h ${minutes % 60} min';
+  final rest = minutes % 60;
+  return rest == 0 ? '${minutes ~/ 60} h' : '${minutes ~/ 60} h $rest min';
 }
 
 /// Peso que el API manda en [kg], en la unidad elegida en Perfil (UX-14):

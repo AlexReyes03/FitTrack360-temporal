@@ -68,6 +68,8 @@ class _TrackerGlassButtonState extends State<TrackerGlassButton> {
 
     final semanticLabel = widget.semanticLabel;
     return Semantics(
+      // Nodo propio: en un diálogo no se funde con el texto (QA-11).
+      container: true,
       button: true,
       enabled: enabled,
       selected: widget.selected ? true : null,
@@ -192,6 +194,9 @@ class _TrackerIconControlState extends State<TrackerIconControl> {
       label: widget.tooltip,
       child: Tooltip(
         message: widget.tooltip,
+        // La etiqueta ya está en `Semantics`; sin esto iOS lee «Volver |
+        // Volver» (QA-11).
+        excludeFromSemantics: true,
         child: Opacity(
           opacity: enabled ? 1 : 0.45,
           child: GestureDetector(

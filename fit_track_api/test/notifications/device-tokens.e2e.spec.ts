@@ -156,6 +156,41 @@ describe('Ciclo de vida de DeviceToken /api/v1/notifications/devices (NOTIF-BE-0
     expect(betoDevice.body.id).toBe(betoReg.body.id);
   });
 
+  it('I-14: al cerrar sesión la app da de baja el token y otro usuario lo toma en el mismo teléfono sin que una baja tardía de A lo borre', async () => {
+    const sharedToken = 'shared-phone-fcm-token-i14';
+
+    await request(server())
+      .post('/api/v1/notifications/devices')
+      .set('Authorization', `Bearer ${anaToken}`)
+      .send({ token: sharedToken, platform: 'ios' })
+      .expect(200);
+
+    // Logout de Ana: la app llama a la baja antes de cerrar la sesión.
+    await request(server())
+      .post('/api/v1/notifications/devices/revoke')
+      .set('Authorization', `Bearer ${anaToken}`)
+      .send({ token: sharedToken })
+      .expect(204);
+    expect(store.deviceTokens).toHaveLength(0);
+
+    // Beto inicia sesión en el mismo teléfono: el token es suyo.
+    await request(server())
+      .post('/api/v1/notifications/devices')
+      .set('Authorization', `Bearer ${betoToken}`)
+      .send({ token: sharedToken, platform: 'ios' })
+      .expect(200);
+
+    // Una baja repetida o tardía de Ana responde 204 y no toca la fila de Beto.
+    await request(server())
+      .post('/api/v1/notifications/devices/revoke')
+      .set('Authorization', `Bearer ${anaToken}`)
+      .send({ token: sharedToken })
+      .expect(204);
+
+    expect(store.deviceTokens).toHaveLength(1);
+    expect(store.deviceTokens[0].userId).toBe('user-beto');
+  });
+
   it('soporta rotación de token y revocación por :id y por token eliminando las filas', async () => {
     const initial = await request(server())
       .post('/api/v1/notifications/devices')

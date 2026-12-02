@@ -35,6 +35,15 @@ export class UserPreferencesDto {
 
   @ApiProperty()
   biometricEnabled!: boolean;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: -360,
+    description:
+      'Desfase UTC del dispositivo en minutos; null si la app aún no lo envía (A-13).',
+  })
+  utcOffsetMinutes!: number | null;
 }
 
 /** Perfil del usuario autenticado. Nunca incluye passwordHash. */

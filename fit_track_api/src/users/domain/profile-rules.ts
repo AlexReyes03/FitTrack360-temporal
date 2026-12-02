@@ -1,5 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
 import { DistanceUnit, WeightUnit } from '@prisma/client';
+import {
+  UTC_OFFSET_MAX,
+  UTC_OFFSET_MIN,
+} from '../../dashboard/domain/day-summary';
 
 /** Catálogo de unidades de peso que acepta el perfil. */
 export const WEIGHT_UNITS = Object.values(WeightUnit);
@@ -35,6 +39,8 @@ export const DEFAULT_SETTINGS = {
   restSeconds: 90,
   notificationsEnabled: false,
   biometricEnabled: false,
+  /** Sin desfase reportado por la app: los recordatorios usan UTC (A-13). */
+  utcOffsetMinutes: null,
 } as const;
 
 export interface GoalsInput {
@@ -50,6 +56,7 @@ export interface PreferencesInput {
   restSeconds?: number;
   notificationsEnabled?: boolean;
   biometricEnabled?: boolean;
+  utcOffsetMinutes?: number;
 }
 
 const isInteger = (value: number) => Number.isInteger(value);
@@ -103,12 +110,26 @@ export function settingsChanges(
   );
 }
 
-/** Reglas de las preferencias: unidades del catálogo y descanso acotado. */
+/**
+ * Reglas de las preferencias: unidades del catálogo, descanso acotado y
+ * desfase UTC en minutos dentro de [UTC-12, UTC+14], como el dashboard.
+ */
 export function assertValidPreferences(
   preferences: PreferencesInput | undefined,
 ): void {
   if (!preferences) return;
-  const { weightUnit, distanceUnit, restSeconds } = preferences;
+  const { weightUnit, distanceUnit, restSeconds, utcOffsetMinutes } =
+    preferences;
+  if (
+    utcOffsetMinutes !== undefined &&
+    (!isInteger(utcOffsetMinutes) ||
+      utcOffsetMinutes < UTC_OFFSET_MIN ||
+      utcOffsetMinutes > UTC_OFFSET_MAX)
+  ) {
+    throw new BadRequestException(
+      `utcOffsetMinutes debe ser un entero entre ${UTC_OFFSET_MIN} y ${UTC_OFFSET_MAX}`,
+    );
+  }
   if (weightUnit !== undefined && !WEIGHT_UNITS.includes(weightUnit)) {
     throw new BadRequestException(
       `weightUnit debe ser uno de: ${WEIGHT_UNITS.join(', ')}`,

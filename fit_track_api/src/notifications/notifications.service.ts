@@ -15,6 +15,8 @@ export interface CreateNotificationInput {
   body: string;
   targetRoute?: string | null;
   metadata?: Prisma.InputJsonValue;
+  /** Clave única por usuario y tipo; null si la notificación no deduplica. */
+  dedupeKey?: string | null;
 }
 
 @Injectable()
@@ -31,6 +33,7 @@ export class NotificationsService {
         isRead: false,
         targetRoute: input.targetRoute ?? null,
         metadata: input.metadata,
+        dedupeKey: input.dedupeKey ?? null,
       },
     });
   }

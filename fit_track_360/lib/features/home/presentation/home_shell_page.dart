@@ -12,6 +12,8 @@ import '../../../core/widgets/offline_banner.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../notifications/data/push_device_lifecycle_service.dart';
 import '../../notifications/presentation/push_device_scope.dart';
+import '../../settings/data/utc_offset_api_repository.dart';
+import '../../settings/domain/utc_offset_sync.dart';
 import '../data/dashboard_api_repository.dart';
 import '../data/pedometer_steps_sensor.dart';
 import '../domain/steps_sensor.dart';
@@ -40,6 +42,7 @@ class HomeShellPage extends StatefulWidget {
     this.dashboardViewModel,
     this.stepsSensor,
     this.pushDeviceService,
+    this.utcOffsetSync,
   });
 
   /// Dependencias sustituibles en pruebas; por defecto usa las reales.
@@ -50,16 +53,23 @@ class HomeShellPage extends StatefulWidget {
   final StepsSensor? stepsSensor;
   final PushDeviceLifecycle? pushDeviceService;
 
+  /// Envía el desfase UTC del dispositivo a la configuración (A-13).
+  final UtcOffsetSync? utcOffsetSync;
+
   @override
   State<HomeShellPage> createState() => _HomeShellPageState();
 }
 
-class _HomeShellPageState extends State<HomeShellPage> {
+class _HomeShellPageState extends State<HomeShellPage>
+    with WidgetsBindingObserver {
   late final SessionStorage _storage =
       widget.sessionStorage ?? appSessionStorage;
   late final ApiClient _api = widget.apiClient ?? ApiClient(storage: _storage);
   late final ConnectivityService _connectivity =
       widget.connectivityService ?? ConnectivityService();
+  late final UtcOffsetSync _utcOffsetSync =
+      widget.utcOffsetSync ??
+      UtcOffsetSync(repository: UtcOffsetApiRepository(_api));
   PushDeviceLifecycle? _pushDeviceService;
   PushDeviceLifecycle? _ownedPushDeviceService;
   bool _didInitializeDependencies = false;
@@ -92,6 +102,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (widget.dashboardViewModel != null) {
       _dashboard = widget.dashboardViewModel!;
       _ownsDashboard = false;
@@ -147,8 +158,18 @@ class _HomeShellPageState extends State<HomeShellPage> {
     context.go('/login');
   }
 
+  /// Al volver a la app el dispositivo pudo cambiar de zona (viaje u horario
+  /// de verano): se reenvía el desfase solo si cambió.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_utcOffsetSync.sync());
+    }
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _connectivitySubscription?.cancel();
     _shellTab?.removeListener(_onShellTabChanged);
     _dashboard.removeListener(_onDashboardChanged);
@@ -173,6 +194,8 @@ class _HomeShellPageState extends State<HomeShellPage> {
       final profile = await _api.me();
       if (!mounted) return;
       setState(() => _displayName = profile.displayName);
+      // A-13: los recordatorios usan el mismo día local que este dashboard.
+      unawaited(_utcOffsetSync.syncFromProfile(profile.utcOffsetMinutes));
       if (syncPush) {
         unawaited(_syncPushSilently(profile.notificationsEnabled));
       }

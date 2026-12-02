@@ -11,6 +11,7 @@ import 'package:fit_track_360/features/meals/domain/meals_repository.dart';
 import 'package:fit_track_360/features/meals/presentation/food_search_page.dart';
 import 'package:fit_track_360/features/meals/presentation/food_search_view_model.dart';
 import 'package:fit_track_360/core/widgets/remote_state_views.dart';
+import 'package:fit_track_360/design_system/components/primary_button.dart';
 import 'package:fit_track_360/features/meals/presentation/meals_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -184,10 +185,8 @@ void main() {
     await tester.pump(FoodSearchViewModel.debounceDuration);
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('La búsqueda no está disponible. ¿Quieres capturarlo a mano?'),
-      findsOneWidget,
-    );
+    expect(find.text('La búsqueda no está disponible'), findsOneWidget);
+    expect(find.text('¿Quieres capturarlo a mano?'), findsOneWidget);
     // Regresión: con el aviso visible había dos botones «Captura manual».
     expect(find.text('Captura manual'), findsOneWidget);
     await tester.tap(find.byKey(const Key('open-manual')));
@@ -356,7 +355,7 @@ void main() {
     await _addManually(tester, 'Avena', '150');
 
     expect(find.text('login'), findsOneWidget);
-    expect(find.text('No se pudo agregar el alimento'), findsNothing);
+    expect(find.text('No se pudo agregar el alimento.'), findsNothing);
   });
 
   testWidgets('otro error al agregar muestra el aviso y no navega', (
@@ -367,7 +366,7 @@ void main() {
 
     await _addManually(tester, 'Avena', '150');
 
-    expect(find.text('No se pudo agregar el alimento'), findsOneWidget);
+    expect(find.text('No se pudo agregar el alimento.'), findsOneWidget);
     expect(find.text('login'), findsNothing);
   });
 
@@ -481,7 +480,7 @@ void main() {
     await _openItemMenu(tester, 'm1', 0);
     await tester.tap(find.text('Eliminar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Eliminar'));
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Eliminar'));
     await tester.pumpAndSettle();
 
     expect(meals.deletes, ['m1']);
@@ -499,7 +498,7 @@ void main() {
     await _openItemMenu(tester, 'm1', 0);
     await tester.tap(find.text('Eliminar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Eliminar'));
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Eliminar'));
     await tester.pumpAndSettle();
 
     expect(meals.deletes, isEmpty);
@@ -539,10 +538,10 @@ void main() {
     await tester.tap(find.text('Eliminar'));
     await tester.pumpAndSettle();
     meals.deleteError = Exception('red');
-    await tester.tap(find.widgetWithText(TextButton, 'Eliminar'));
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Eliminar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('No se pudo eliminar el alimento'), findsOneWidget);
+    expect(find.text('No se pudo eliminar el alimento.'), findsOneWidget);
     expect(find.textContaining('Arroz · 150 g'), findsOneWidget);
   });
 
@@ -560,7 +559,7 @@ void main() {
     await tester.tap(find.text('Guardar cambios'));
     await tester.pumpAndSettle();
 
-    expect(find.text('El alimento ya no existe'), findsOneWidget);
+    expect(find.text('El alimento ya no existe.'), findsOneWidget);
     expect(find.text('Editar alimento'), findsNothing);
   });
 
@@ -605,7 +604,7 @@ void main() {
 
     await tester.tap(find.text('Guardar cambios'));
     await tester.pump();
-    expect(find.text('Guardando...'), findsOneWidget);
+    expect(find.text('Guardando…'), findsOneWidget);
 
     meals.updateGate!.complete();
     await tester.pumpAndSettle();
@@ -651,7 +650,7 @@ void main() {
     await _openItemMenu(tester, 'm1', 0);
     await tester.tap(find.text('Eliminar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Eliminar'));
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Eliminar'));
     await tester.pumpAndSettle();
 
     expect(meals.deletes, ['m1']);

@@ -7,11 +7,15 @@ import '../../../app/router.dart';
 import '../../../core/async_state.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/connectivity_service.dart';
+import '../../../core/widgets/app_refresh_indicator.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/remote_state_views.dart';
+import '../../../design_system/components/app_snack_bar.dart';
 import '../../../design_system/components/glass_bottom_sheet.dart';
+import '../../../design_system/components/glass_dialog.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/components/primary_button.dart';
+import '../../../design_system/components/status_banner.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_spacing.dart';
@@ -101,8 +105,9 @@ class _MealsPageState extends State<MealsPage> {
     if (entry == null || !mounted) return;
     final ok = await _viewModel.add(entry);
     if (!ok && mounted && !_viewModel.sessionExpired) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudo agregar el alimento')),
+      _showMessage(
+        'No se pudo agregar el alimento.',
+        variant: StatusBannerVariant.danger,
       );
     }
   }
@@ -121,7 +126,10 @@ class _MealsPageState extends State<MealsPage> {
       ),
     );
     if (!mounted || result != MealMutationResult.notFound) return;
-    _showMessage('El alimento ya no existe');
+    _showMessage(
+      'El alimento ya no existe.',
+      variant: StatusBannerVariant.warning,
+    );
   }
 
   Future<void> _deleteItem(MealEntry entry, int index) async {
@@ -131,14 +139,23 @@ class _MealsPageState extends State<MealsPage> {
     if (!mounted) return;
     switch (result) {
       case MealMutationResult.success:
-        _showMessage('Alimento eliminado');
+        _showMessage(
+          'Alimento eliminado.',
+          variant: StatusBannerVariant.success,
+        );
         break;
       case MealMutationResult.notFound:
-        _showMessage('El alimento ya no existe');
+        _showMessage(
+          'El alimento ya no existe.',
+          variant: StatusBannerVariant.warning,
+        );
         break;
       case MealMutationResult.failure:
         if (!_viewModel.sessionExpired) {
-          _showMessage('No se pudo eliminar el alimento');
+          _showMessage(
+            'No se pudo eliminar el alimento.',
+            variant: StatusBannerVariant.danger,
+          );
         }
         break;
       case MealMutationResult.busy:
@@ -146,73 +163,44 @@ class _MealsPageState extends State<MealsPage> {
     }
   }
 
-  Future<bool> _confirmDelete(MealEntry entry, MealItem item) async {
+  /// Confirmación destructiva con el diálogo glass del DS (UX-02).
+  Future<bool> _confirmDelete(MealEntry entry, MealItem item) {
     final last = entry.items.length == 1;
-    final confirmed = await showDialog<bool>(
+    return showGlassConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.bgMid,
-        title: const Text(
-          'Eliminar alimento',
-          style: TextStyle(color: AppColors.textPrimary),
-        ),
-        content: Text(
-          last
-              ? '«${item.name}» es el último alimento de esta comida. '
-                    'Se eliminará el registro completo.'
-              : '¿Eliminar «${item.name}»? Esta acción no se puede deshacer.',
-          style: const TextStyle(color: AppColors.textSecondary),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text(
-              'Cancelar',
-              style: TextStyle(color: AppColors.textPrimary),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text(
-              'Eliminar',
-              style: TextStyle(color: AppColors.dangerText),
-            ),
-          ),
-        ],
-      ),
+      title: 'Eliminar alimento',
+      message: last
+          ? '«${item.name}» es el último alimento de esta comida. '
+                'Se eliminará el registro completo.'
+          : '¿Eliminar «${item.name}»? Esta acción no se puede deshacer.',
+      confirmLabel: 'Eliminar',
+      destructive: true,
     );
-    return confirmed ?? false;
   }
 
-  Future<void> _showLegacyMessage() => showDialog<void>(
+  Future<void> _showLegacyMessage() => showGlassDialog<void>(
     context: context,
-    builder: (context) => AlertDialog(
-      backgroundColor: AppColors.bgMid,
-      title: const Text(
-        'No se puede editar',
-        style: TextStyle(color: AppColors.textPrimary),
-      ),
-      content: const Text(
-        'Este registro antiguo no guarda porción ni macros separadas. '
-        'Editarlo podría convertir sus valores en cero. Puedes eliminarlo y '
-        'registrarlo de nuevo.',
-        style: TextStyle(color: AppColors.textSecondary),
-      ),
+    builder: (dialogContext) => GlassDialog(
+      title: 'No se puede editar',
+      message:
+          'Este registro antiguo no guarda porción ni macros separadas. '
+          'Editarlo podría convertir sus valores en cero. Puedes eliminarlo y '
+          'registrarlo de nuevo.',
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text(
-            'Entendido',
-            style: TextStyle(color: AppColors.textPrimary),
-          ),
+        PrimaryButton(
+          label: 'Entendido',
+          onPressed: () => Navigator.of(dialogContext).pop(),
         ),
       ],
     ),
   );
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+  /// Avisos efímeros con el snackbar del DS (UX-02).
+  void _showMessage(
+    String message, {
+    StatusBannerVariant variant = StatusBannerVariant.neutral,
+  }) {
+    showAppSnackBar(context, message: message, variant: variant);
   }
 
   @override
@@ -220,52 +208,10 @@ class _MealsPageState extends State<MealsPage> {
     final embedded = HomeNavigationShell.isEmbedded(context);
     final content = ListenableBuilder(
       listenable: _viewModel,
-      builder: (context, _) => ListView(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          embedded ? AppSpacing.sm : AppSpacing.md,
-          AppSpacing.md,
-          28,
-        ),
-        children: [
-          OfflineBanner(service: _connectivity, onRetry: _load),
-          Text('Comidas de hoy', style: AppTypography.pageTitle),
-          const SizedBox(height: AppSpacing.sm),
-          PrimaryButton(
-            label: 'Agregar alimento',
-            onPressed: _viewModel.busy ? null : _openSearch,
-          ),
-          if (_viewModel.busy) ...[
-            const SizedBox(height: AppSpacing.sm),
-            const LinearProgressIndicator(
-              key: Key('meals-busy'),
-              color: AppColors.accentWhite,
-              backgroundColor: Colors.transparent,
-            ),
-          ],
-          const SizedBox(height: AppSpacing.md),
-          AsyncStateView<DailySummary>(
-            state: _viewModel.state,
-            onRetry: _load,
-            loadingMessage: 'Cargando comidas…',
-            emptyTitle: 'Aún no registras comidas hoy',
-            emptyMessage: 'Agrega un alimento para ver el resumen del día.',
-            errorTitle: 'No se pudo cargar',
-            errorBuilder: (error, _) => RemoteErrorView(
-              title: 'No se pudo cargar',
-              message: error is AuthApiException
-                  ? error.message
-                  : 'No se pudo cargar tus comidas',
-              onRetry: _load,
-            ),
-            dataBuilder: (summary) => _SummaryView(
-              summary: summary,
-              actionsEnabled: !_viewModel.busy,
-              onEdit: _editItem,
-              onDelete: _deleteItem,
-            ),
-          ),
-        ],
+      // Pull-to-refresh (UX-03): recarga sin vaciar el resumen visible.
+      builder: (context, _) => AppRefreshIndicator(
+        onRefresh: _viewModel.refresh,
+        child: _list(embedded),
       ),
     );
     if (embedded) {
@@ -273,6 +219,77 @@ class _MealsPageState extends State<MealsPage> {
     }
     return AppScaffoldTemplate(body: SafeArea(child: content));
   }
+
+  Widget _list(bool embedded) {
+    final refreshError = _viewModel.refreshError;
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        embedded ? AppSpacing.sm : AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.lg,
+      ),
+      children: [
+        // «Reintentar» conserva el resumen visible si ya había uno.
+        OfflineBanner(
+          service: _connectivity,
+          onRetry: () => unawaited(_viewModel.refresh()),
+        ),
+        Semantics(
+          header: true,
+          child: Text('Comidas de hoy', style: AppTypography.pageTitle),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        PrimaryButton(
+          label: 'Agregar alimento',
+          onPressed: _viewModel.busy ? null : _openSearch,
+        ),
+        if (_viewModel.busy) ...[
+          const SizedBox(height: AppSpacing.sm),
+          const LinearProgressIndicator(
+            key: Key('meals-busy'),
+            color: AppColors.accentWhite,
+            backgroundColor: Colors.transparent,
+          ),
+        ],
+        const SizedBox(height: AppSpacing.md),
+        if (refreshError != null) ...[
+          RemoteErrorView(
+            key: const Key('meals-refresh-error'),
+            compact: true,
+            title: 'No se pudo actualizar',
+            message: _errorMessage(refreshError),
+            onRetry: _viewModel.refresh,
+          ),
+          const SizedBox(height: AppSpacing.sectionGap),
+        ],
+        AsyncStateView<DailySummary>(
+          state: _viewModel.state,
+          onRetry: _load,
+          loadingMessage: 'Cargando comidas…',
+          emptyTitle: 'Aún no registras comidas hoy',
+          emptyMessage: 'Agrega un alimento para ver el resumen del día.',
+          errorTitle: 'No se pudo cargar',
+          errorBuilder: (error, _) => RemoteErrorView(
+            title: 'No se pudo cargar',
+            message: _errorMessage(error),
+            onRetry: _load,
+          ),
+          dataBuilder: (summary) => _SummaryView(
+            summary: summary,
+            actionsEnabled: !_viewModel.busy,
+            onEdit: _editItem,
+            onDelete: _deleteItem,
+          ),
+        ),
+      ],
+    );
+  }
+
+  static String _errorMessage(Object error) => error is AuthApiException
+      ? error.message
+      : 'No se pudieron cargar tus comidas.';
 }
 
 class _SummaryView extends StatelessWidget {
@@ -335,6 +352,7 @@ class _SummaryView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         GlassSurface(
+          padding: const EdgeInsets.all(AppSpacing.cardPadding),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -356,15 +374,19 @@ class _SummaryView extends StatelessWidget {
           ),
         ),
         for (final section in summary.sections) ...[
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.sectionGap),
           GlassSurface(
+            padding: const EdgeInsets.all(AppSpacing.cardPadding),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '${section.mealType.label} · '
-                  '${formatAmount(section.totals.kcal)} kcal',
-                  style: AppTypography.body,
+                Semantics(
+                  header: true,
+                  child: Text(
+                    '${section.mealType.label} · '
+                    '${formatAmount(section.totals.kcal)} kcal',
+                    style: AppTypography.sectionTitle,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 if (section.entries.isEmpty)

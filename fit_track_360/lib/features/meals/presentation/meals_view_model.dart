@@ -31,6 +31,14 @@ class MealsViewModel extends ChangeNotifier {
   bool _sessionExpired = false;
   bool get sessionExpired => _sessionExpired;
 
+  /// Recarga en curso de [refresh]: no pasa por [AsyncLoading].
+  bool _refreshing = false;
+
+  /// Error de la última recarga con el resumen en pantalla (UX-03): la vista
+  /// lo muestra encima de los datos, que se conservan.
+  Object? _refreshError;
+  Object? get refreshError => _refreshError;
+
   Future<void> load() async {
     _set(const AsyncLoading());
     final now = _now();
@@ -121,7 +129,33 @@ class MealsViewModel extends ChangeNotifier {
     return result;
   }
 
+  /// Pull-to-refresh (UX-03): con el resumen o el vacío en pantalla recarga
+  /// sin pasar por «cargando» y, si falla, conserva lo visible y expone
+  /// [refreshError]. Sin nada cargado equivale a [load].
+  Future<void> refresh() async {
+    final hasContent =
+        _state is AsyncData<DailySummary> || _state is AsyncEmpty<DailySummary>;
+    if (!hasContent) return load();
+    if (_refreshing || _busy) return;
+    _refreshing = true;
+    try {
+      await load();
+    } finally {
+      _refreshing = false;
+      _notify();
+    }
+  }
+
   void _set(AsyncState<DailySummary> value) {
+    if (_refreshing && !_sessionExpired) {
+      if (value is AsyncLoading<DailySummary>) return;
+      if (value is AsyncError<DailySummary>) {
+        _refreshError = value.error;
+        _notify();
+        return;
+      }
+    }
+    _refreshError = null;
     _state = value;
     _notify();
   }

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/widgets/guarded_pop_scope.dart';
 import '../../../design_system/components/glass_dialog.dart';
+import '../../../design_system/components/page_header.dart';
 import '../../../design_system/components/primary_button.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
@@ -177,11 +178,15 @@ class _MealItemFormPageState extends State<MealItemFormPage> {
     String label,
     MealItemField field, {
     ValueChanged<String>? onChanged,
+    bool last = false,
   }) => DsTextField(
     key: Key(key),
     controller: controller,
     label: label,
     keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    // El teclado avanza campo por campo y el último guarda (UX-06, #226).
+    textInputAction: last ? TextInputAction.done : TextInputAction.next,
+    onSubmitted: last ? (_) => _save() : null,
     enabled: !_saving,
     errorText: _fieldErrors[field],
     onChanged: onChanged ?? (_) => _clearError(field),
@@ -197,6 +202,9 @@ class _MealItemFormPageState extends State<MealItemFormPage> {
         canPop: _leaving || (!_saving && !_dirty),
         onBlockedPop: _attemptLeave,
         child: AppScaffoldTemplate(
+          // Cabecera común de subpantallas (UX-02, #284). Mientras se guarda,
+          // «Volver» no hace nada (`_attemptLeave` lo ignora).
+          header: PageHeader(title: 'Editar alimento', onBack: _attemptLeave),
           body: SafeArea(
             // El botón queda fijo debajo de la lista: los errores por campo
             // hacen crecer el formulario, pero no lo empujan fuera de la vista.
@@ -216,28 +224,17 @@ class _MealItemFormPageState extends State<MealItemFormPage> {
   Widget _form() => ListView(
     padding: const EdgeInsets.fromLTRB(
       AppSpacing.md,
-      AppSpacing.md,
+      AppSpacing.xs,
       AppSpacing.md,
       AppSpacing.sm,
     ),
     children: [
-      Row(
-        children: [
-          IconButton(
-            tooltip: 'Volver',
-            onPressed: _saving ? null : _attemptLeave,
-            icon: const Icon(Icons.arrow_back, color: AppColors.textSecondary),
-          ),
-          const Expanded(
-            child: Text('Editar alimento', style: AppTypography.pageTitle),
-          ),
-        ],
-      ),
-      const SizedBox(height: AppSpacing.sm),
       DsTextField(
         key: const Key('edit-name'),
         controller: _name,
         label: 'Nombre',
+        textInputAction: TextInputAction.next,
+        textCapitalization: TextCapitalization.sentences,
         // Sin autocorrección: «Avena casera» no debe volverse «Avena camera».
         autocorrect: false,
         enableSuggestions: false,
@@ -270,7 +267,13 @@ class _MealItemFormPageState extends State<MealItemFormPage> {
         MealItemField.carbs,
       ),
       const SizedBox(height: AppSpacing.sm),
-      _numberField('edit-fat', _fat, 'Grasa (g)', MealItemField.fat),
+      _numberField(
+        'edit-fat',
+        _fat,
+        'Grasa (g)',
+        MealItemField.fat,
+        last: true,
+      ),
     ],
   );
 
@@ -292,15 +295,12 @@ class _MealItemFormPageState extends State<MealItemFormPage> {
           ),
           const SizedBox(height: AppSpacing.sm),
         ],
-        if (_saving) ...[
-          const Center(
-            child: CircularProgressIndicator(color: AppColors.accentWhite),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-        ],
+        // Spinner dentro del botón (sin indicador suelto): bloquea el doble
+        // envío sin verse deshabilitado (UX-03).
         PrimaryButton(
-          label: _saving ? 'Guardando...' : 'Guardar cambios',
-          onPressed: _saving ? null : _save,
+          label: _saving ? 'Guardando…' : 'Guardar cambios',
+          isLoading: _saving,
+          onPressed: _save,
         ),
       ],
     ),

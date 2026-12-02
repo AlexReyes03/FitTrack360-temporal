@@ -125,4 +125,27 @@ void main() {
     },
     variant: const TargetPlatformVariant(<TargetPlatform>{TargetPlatform.iOS}),
   );
+
+  testWidgets(
+    'iOS: con guardEdgeSwipe en false el gesto de borde no avisa',
+    (tester) async {
+      final blocked = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GuardedPopScope(
+            canPop: false,
+            guardEdgeSwipe: false,
+            onBlockedPop: () => blocked.add('bloqueado'),
+            child: const Scaffold(body: Center(child: Text('Raíz'))),
+          ),
+        ),
+      );
+
+      await _edgeSwipe(tester);
+
+      expect(blocked, isEmpty);
+      expect(find.text('Raíz'), findsOneWidget);
+    },
+    variant: const TargetPlatformVariant(<TargetPlatform>{TargetPlatform.iOS}),
+  );
 }

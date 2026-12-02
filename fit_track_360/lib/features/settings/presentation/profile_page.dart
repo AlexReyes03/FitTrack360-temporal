@@ -11,6 +11,7 @@ import '../../../core/notifications/reminder_service.dart';
 import '../../../core/notifications/local_reminder_service.dart';
 import '../../../core/security/biometric_service.dart';
 import '../../../core/security/local_biometric_service.dart';
+import '../../../core/widgets/guarded_pop_scope.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/remote_state_views.dart';
 import '../../../design_system/components/glass_dialog.dart';
@@ -110,6 +111,10 @@ class _ProfilePageState extends State<ProfilePage> {
 
   /// Ya se confirmó descartar los cambios: el siguiente pop no pregunta.
   bool _leaving = false;
+
+  /// Hay una pantalla debajo a la cual regresar. En la pestaña raíz del
+  /// shell no la hay: se calcula en cada `build`.
+  bool _canGoBack = true;
 
   ValueListenable<int>? _shellTab;
   int? _lastShellTab;
@@ -213,7 +218,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   void _onFormEdited(String _) {
     _vm.formEdited();
-    // Actualiza `PopScope.canPop` con el estado de cambios sin guardar.
+    // Actualiza `GuardedPopScope.canPop` con el estado de cambios sin guardar.
     if (mounted) setState(() {});
   }
 
@@ -260,8 +265,21 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
     );
     if (discard != true || !mounted) return;
+    _discardChanges();
+    // H-04 (QA6): Perfil es una pestaña raíz del shell y sigue montado al
+    // cambiar de pestaña. Descartar restablece los datos guardados; si no hay
+    // pantalla debajo se queda en Perfil en lugar de saltar a Inicio.
+    if (!_canGoBack) return;
     setState(() => _leaving = true);
     _goBack();
+  }
+
+  /// Vuelve a llenar el formulario con el perfil guardado.
+  void _discardChanges() {
+    final profile = _vm.profile;
+    if (profile != null) _fill(profile);
+    FocusScope.of(context).unfocus();
+    setState(() {});
   }
 
   /// Comparte el archivo; si el plugin falla, muestra el JSON para copiarlo.
@@ -369,6 +387,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget build(BuildContext context) {
     final embedded = HomeNavigationShell.isEmbedded(context);
     final showBack = !embedded || HomeNavigationShell.canGoBack(context);
+    _canGoBack = showBack;
     final content = Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 760),
@@ -438,12 +457,14 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
       ),
     );
-    // UX-07: el gesto de volver del sistema también pregunta.
-    return PopScope<Object?>(
+    // UX-07/QA-08: el botón atrás del sistema y el gesto de borde de iOS
+    // también preguntan.
+    return GuardedPopScope(
       canPop: _leaving || !_hasUnsavedChanges,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(_confirmDiscard());
-      },
+      onBlockedPop: () => unawaited(_confirmDiscard()),
+      // En la pestaña raíz el gesto de borde no navega (igual que sin
+      // cambios); el botón atrás del sistema sí pregunta.
+      guardEdgeSwipe: showBack,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: embedded

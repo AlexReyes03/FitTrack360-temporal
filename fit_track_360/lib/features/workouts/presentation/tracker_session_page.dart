@@ -328,6 +328,7 @@ class _TrackerSessionPageState extends State<TrackerSessionPage> {
       sets: vm.setItems,
       units: vm.units,
       notesController: _notesController,
+      notesError: vm.notesError,
       locationMode: vm.locationMode,
       gpsStatusLabel: vm.gpsStatusLabel,
       manualZoneController: _manualZoneController,

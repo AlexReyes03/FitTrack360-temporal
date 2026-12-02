@@ -97,9 +97,12 @@ void main() {
 
     test('máximo capturable en la unidad elegida, sin pasarse del límite', () {
       expect(metric.maxWeightInput(1000), 1000);
-      expect(imperial.maxWeightInput(1000), 2204);
+      expect(metric.maxWeightInputText(1000), '1000');
+      // 1000 kg = 2204.62 lb: se anuncia 2204.6, 1 decimal hacia abajo.
+      expect(imperial.maxWeightInput(1000), 2204.6);
+      expect(imperial.maxWeightInputText(1000), '2204.6');
       expect(
-        imperial.weightToKg(imperial.maxWeightInput(1000).toDouble()),
+        imperial.weightToKg(imperial.maxWeightInput(1000)),
         lessThanOrEqualTo(1000),
       );
     });

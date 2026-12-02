@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ROUTINE_LIMITS } from '../common/validation/training-limits';
 import { PrismaService } from '../prisma/prisma.service';
 import { WorkoutsService } from '../workouts/workouts.service';
 import {
@@ -102,8 +103,9 @@ export class RoutinesService {
           !e.exerciseId.trim() ||
           e.position < 1 ||
           e.targetSets < 1 ||
-          e.targetSets > 100 ||
-          e.targetReps < 1,
+          e.targetSets > ROUTINE_LIMITS.maxTargetSets ||
+          e.targetReps < 1 ||
+          e.targetReps > ROUTINE_LIMITS.maxTargetReps,
       )
     )
       throw new BadRequestException('Ejercicios inválidos');

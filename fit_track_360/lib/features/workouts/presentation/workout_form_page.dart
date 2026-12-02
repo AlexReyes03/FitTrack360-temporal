@@ -208,9 +208,16 @@ class _WorkoutFormPageState extends State<WorkoutFormPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Cuándo',
-                style: AppTypography.cta.copyWith(color: AppColors.textPrimary),
+              // Encabezado propio: no se funde con el campo de abajo (QA-11).
+              Semantics(
+                container: true,
+                header: true,
+                child: Text(
+                  'Cuándo',
+                  style: AppTypography.cta.copyWith(
+                    color: AppColors.textPrimary,
+                  ),
+                ),
               ),
               const SizedBox(height: AppSpacing.sm),
               TrackerGlassButton(

@@ -8,6 +8,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { BODY_METRIC_LIMITS } from '../../common/validation/training-limits';
 import { IsNotFutureDate } from '../validators/not-future-date.validator';
 
 export class UpdateBodyMetricDto {
@@ -26,10 +27,11 @@ export class UpdateBodyMetricDto {
   measuredAt?: string;
 
   @ApiPropertyOptional({
-    description: 'Peso corporal en kilogramos (estrictamente positivo)',
+    description: 'Peso corporal en kilogramos (mayor a 0, máximo 500)',
     example: 73.8,
     minimum: 0,
     exclusiveMinimum: true,
+    maximum: BODY_METRIC_LIMITS.maxWeightKg,
   })
   @ValidateIf((_, value) => value !== undefined)
   @IsNumber(
@@ -37,6 +39,9 @@ export class UpdateBodyMetricDto {
     { message: 'weightKg debe ser un número válido' },
   )
   @IsPositive({ message: 'weightKg debe ser estrictamente mayor a 0' })
+  @Max(BODY_METRIC_LIMITS.maxWeightKg, {
+    message: `weightKg no puede exceder ${BODY_METRIC_LIMITS.maxWeightKg} kg`,
+  })
   weightKg?: number;
 
   @ApiPropertyOptional({
@@ -57,9 +62,10 @@ export class UpdateBodyMetricDto {
   bodyFatPercent?: number | null;
 
   @ApiPropertyOptional({
-    description: 'Medida de cintura en centímetros (mayor o igual a 0)',
+    description: 'Medida de cintura en centímetros (de 0 a 300)',
     example: 80.5,
     minimum: 0,
+    maximum: BODY_METRIC_LIMITS.maxWaistCm,
     nullable: true,
     type: Number,
   })
@@ -69,5 +75,8 @@ export class UpdateBodyMetricDto {
     { message: 'waistCm debe ser un número válido' },
   )
   @Min(0, { message: 'waistCm debe ser mayor o igual a 0' })
+  @Max(BODY_METRIC_LIMITS.maxWaistCm, {
+    message: `waistCm no puede exceder ${BODY_METRIC_LIMITS.maxWaistCm} cm`,
+  })
   waistCm?: number | null;
 }

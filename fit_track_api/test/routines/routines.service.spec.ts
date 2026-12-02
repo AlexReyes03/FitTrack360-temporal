@@ -7,6 +7,7 @@ import {
   CreateRoutineDto,
   UpdateRoutineDto,
 } from '../../src/routines/dto/routine.dto';
+import { CreateWorkoutDto } from '../../src/workouts/dto/create-workout.dto';
 import { WorkoutsService } from '../../src/workouts/workouts.service';
 
 const entry = { exerciseId: 'ex1', position: 1, targetSets: 2, targetReps: 8 };
@@ -16,13 +17,13 @@ const routine = {
   name: 'Fuerza',
   exercises: [{ id: 're1', routineId: 'r1', ...entry }],
 };
-function setup(owner = true) {
+function setup(owner = true, source: typeof routine = routine) {
   const calls: Record<string, unknown>[] = [];
   const db = {
     routine: {
       findFirst: (args: unknown) => {
         calls.push({ findFirst: args });
-        return Promise.resolve(owner ? routine : null);
+        return Promise.resolve(owner ? source : null);
       },
       findMany: (args: unknown) => {
         calls.push({ findMany: args });
@@ -167,5 +168,42 @@ describe('Rutinas', () => {
         },
       },
     });
+  });
+  it('inicia la rutina más grande permitida y sus series pasan la validación de la sesión (AUD-08)', async () => {
+    const exercises = Array.from({ length: 100 }, (_, index) => ({
+      id: `re${index}`,
+      routineId: 'r1',
+      exerciseId: 'ex1',
+      position: index + 1,
+      targetSets: 100,
+      targetReps: 1000,
+    }));
+    const validRoutine = plainToInstance(CreateRoutineDto, {
+      name: 'Máxima',
+      exercises: exercises.map(
+        ({ exerciseId, position, targetSets, targetReps }) => ({
+          exerciseId,
+          position,
+          targetSets,
+          targetReps,
+        }),
+      ),
+    });
+    expect(await validate(validRoutine)).toHaveLength(0);
+
+    const { service, calls } = setup(true, { ...routine, exercises });
+    await service.start('u1', 'r1', '2026-11-16T12:00:00.000Z');
+    const { dto } = (calls[1] as { workout: { dto: CreateWorkoutDto } })
+      .workout;
+    expect(dto.sets).toHaveLength(10_000);
+    expect(dto.sets?.at(-1)).toEqual({
+      exerciseId: 'ex1',
+      order: 10_000,
+      weight: 0,
+      reps: 1000,
+    });
+    expect(await validate(plainToInstance(CreateWorkoutDto, dto))).toHaveLength(
+      0,
+    );
   });
 });

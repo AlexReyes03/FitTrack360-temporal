@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
+import '../../../../design_system/tokens/app_typography.dart';
 import 'dashboard_block_shell.dart';
 
 /// Modelo visual para el bloque de sesión de entrenamiento en el dashboard.
@@ -12,9 +13,14 @@ class DashboardSessionData {
     required this.relativeDate,
     required this.summary,
     required this.ctaLabel,
+    this.notes,
   });
 
+  /// Rutina, primer ejercicio o «Sesión de entrenamiento» (QA-10).
   final String title;
+
+  /// Notas de la sesión; se muestran recortadas bajo el título.
+  final String? notes;
   final String relativeDate;
   final String summary;
   final String ctaLabel;
@@ -72,6 +78,9 @@ class DashboardSessionCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         data.title,
+                        key: const Key('dashboard-session-title'),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: AppColors.textPrimary,
                           fontSize: 16,
@@ -101,6 +110,16 @@ class DashboardSessionCard extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (data.notes case final notes?) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    notes,
+                    key: const Key('dashboard-session-notes'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.meta,
+                  ),
+                ],
                 const SizedBox(height: 6),
                 Text(
                   data.summary,

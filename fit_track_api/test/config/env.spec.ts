@@ -230,4 +230,21 @@ describe('validateEnv (W12-14)', () => {
       expect(message).not.toContain(SECRET_KEY);
     });
   });
+
+  describe('AUD-11: REQUEST_TIMEOUT_MS', () => {
+    it.each(['', '30000', ' 45000 '])('acepta %p', (value) => {
+      expect(() =>
+        validateEnv(mockEnv({ REQUEST_TIMEOUT_MS: value })),
+      ).not.toThrow();
+    });
+
+    it.each(['30s', '0', '-5', '1.5', 'abc'])(
+      'falla al arrancar con "%s" nombrando la variable',
+      (value) => {
+        expect(() =>
+          validateEnv(mockEnv({ REQUEST_TIMEOUT_MS: value })),
+        ).toThrow(`REQUEST_TIMEOUT_MS inválido: "${value}"`);
+      },
+    );
+  });
 });

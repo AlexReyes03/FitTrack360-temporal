@@ -97,6 +97,35 @@ void main() {
     });
   });
 
+  group('series por sesión (maxSets)', () {
+    test('permite 10000 series y rechaza la 10001', () {
+      final vm = SessionEditorViewModel();
+      addTearDown(vm.dispose);
+      vm.addExercise(exerciseId: '0001', name: 'Sentadilla');
+      for (var i = 1; i < WorkoutLimits.maxSets; i++) {
+        vm.addSet(0);
+      }
+
+      expect(vm.totalSets, WorkoutLimits.maxSets);
+      expect(vm.isValid, isTrue);
+      expect(vm.setsError, isNull);
+
+      vm.addSet(0);
+      expect(vm.totalSets, WorkoutLimits.maxSets);
+      expect(vm.setsError, WorkoutLimits.maxSetsError);
+
+      vm.addExercise(exerciseId: '0002', name: 'Press de banca');
+      expect(vm.blocks, hasLength(1));
+      expect(vm.totalSets, WorkoutLimits.maxSets);
+
+      vm.removeSet(0, 0);
+      expect(vm.setsError, isNull);
+      vm.addSet(0);
+      expect(vm.totalSets, WorkoutLimits.maxSets);
+      expect(vm.setsError, isNull);
+    });
+  });
+
   group('peso en lb convertido a kg', () {
     // El kg exacto depende de si la conversión redondea a 2 decimales
     // (2204.62 lb → 1000 kg) o no (→ 999.9988 kg, desde UX-14): las pruebas

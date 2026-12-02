@@ -12,6 +12,9 @@ abstract final class WorkoutLimits {
   /// Series por sesión: ejercicios × series de la rutina más grande.
   static const int maxSets = 10000;
 
+  /// Error al intentar pasar de [maxSets] en una sesión.
+  static const String maxSetsError = 'Máximo 10,000 series por sesión.';
+
   static const int maxNotesLength = 1000;
   static const int maxLocationLength = 120;
 

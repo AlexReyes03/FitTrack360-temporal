@@ -107,9 +107,12 @@ class WorkoutFormViewModel extends ChangeNotifier {
     return null;
   }
 
-  /// Error del bloque de ejercicios: solo tras intentar guardar un registro
-  /// nuevo sin series. Editar una sesión existente no lo exige.
+  /// Error del bloque de ejercicios: el límite de series o, solo tras
+  /// intentar guardar un registro nuevo, la falta de series. Editar una
+  /// sesión existente no exige series.
   String? get exercisesError {
+    final limit = editor.setsError;
+    if (limit != null) return limit;
     if (!_submitted || isEditing) return null;
     return editor.sets.isEmpty ? noExercisesMessage : null;
   }

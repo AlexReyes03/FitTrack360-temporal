@@ -57,6 +57,7 @@ class SessionEditorViewModel extends ChangeNotifier {
 
   static const int maxReps = WorkoutLimits.maxReps;
   static const double maxWeightKg = WorkoutLimits.maxWeightKg;
+  static const int maxSets = WorkoutLimits.maxSets;
 
   /// Unidades en que se muestra y captura el peso.
   final MeasurementUnits units;
@@ -72,12 +73,26 @@ class SessionEditorViewModel extends ChangeNotifier {
   bool _dirty = false;
   bool _disposed = false;
 
+  /// Se intentó agregar una serie o un ejercicio y no cabía en [maxSets].
+  bool _setsLimitReached = false;
+
   List<EditableExerciseBlock> get blocks => List.unmodifiable(_blocks);
 
   /// true cuando la persona cambió algo respecto a lo que se cargó.
   bool get dirty => _dirty;
 
+  /// Total de series de la sesión, sumando todos los ejercicios.
+  int get totalSets =>
+      _blocks.fold(0, (total, block) => total + block.sets.length);
+
+  /// Error del límite de series: al intentar pasar de [maxSets] o si un
+  /// borrador cargado ya lo supera.
+  String? get setsError => (_setsLimitReached || totalSets > maxSets)
+      ? WorkoutLimits.maxSetsError
+      : null;
+
   bool get isValid {
+    if (totalSets > maxSets) return false;
     for (final block in _blocks) {
       for (final set in block.sets) {
         if (_repsError(set.repsText) != null) return false;
@@ -106,6 +121,7 @@ class SessionEditorViewModel extends ChangeNotifier {
   }
 
   void addExercise({required String exerciseId, required String name}) {
+    if (!_fits(1)) return;
     _blocks.add(
       EditableExerciseBlock(
         exerciseId: exerciseId,
@@ -118,17 +134,20 @@ class SessionEditorViewModel extends ChangeNotifier {
 
   RemovedExercise removeExercise(int index) {
     final block = _blocks.removeAt(index);
+    _setsLimitReached = false;
     _changed();
     return RemovedExercise._(index, block);
   }
 
   void restoreExercise(RemovedExercise removed) {
+    if (!_fits(removed.block.sets.length)) return;
     final index = removed.index.clamp(0, _blocks.length);
     _blocks.insert(index, removed.block);
     _changed();
   }
 
   void addSet(int block) {
+    if (!_fits(1)) return;
     final sets = _blocks[block].sets;
     final last = sets.isEmpty ? null : sets.last;
     sets.add(
@@ -145,6 +164,7 @@ class SessionEditorViewModel extends ChangeNotifier {
     final sets = _blocks[block].sets;
     if (sets.length <= 1) return;
     sets.removeAt(set);
+    _setsLimitReached = false;
     _changed();
   }
 
@@ -250,6 +270,14 @@ class SessionEditorViewModel extends ChangeNotifier {
         ),
       );
     }
+  }
+
+  /// true si [additionalSets] caben en la sesión; si no, enciende el error.
+  bool _fits(int additionalSets) {
+    if (totalSets + additionalSets <= maxSets) return true;
+    _setsLimitReached = true;
+    _notify();
+    return false;
   }
 
   String _newId() => 'set-${_nextId++}';

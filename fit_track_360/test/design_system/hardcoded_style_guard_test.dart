@@ -32,13 +32,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// Línea base medida al abrir #221 (fase A), bajada al migrar los
 /// componentes del DS de #243, ajustada al valor real de `main` y tras llevar
-/// Comidas y Rutinas al DS (UX fase B, P2), integrar #245/#246/#310 y
-/// completar los tokens del núcleo del DS (DsTextField, GlassSurface,
-/// AppBackground; UX P8). Solo puede bajar.
+/// Comidas y Rutinas al DS (UX fase B, P2), integrar #245/#246/#310, llevar
+/// Progreso al DS (UX fase B, P4) y completar los tokens del núcleo del DS
+/// (DsTextField, GlassSurface, AppBackground; UX P8). Solo puede bajar.
 const Map<String, int> _baseline = {
-  'fontSize': 48,
+  'fontSize': 20,
   'hexColor': 3,
-  'whiteAlpha': 28,
+  'whiteAlpha': 14,
   'radiusLiteral': 0,
 };
 

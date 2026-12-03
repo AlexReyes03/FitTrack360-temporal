@@ -27,7 +27,7 @@ void main() {
     expect(find.text('90 días'), findsOneWidget);
     expect(find.text('1 año'), findsOneWidget);
     expect(find.text('Evolución de peso'), findsOneWidget);
-    expect(find.text('Nuevo check-in'), findsOneWidget);
+    expect(find.text('Nueva medición'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('Historial de registros'),
@@ -146,13 +146,13 @@ void main() {
       ),
     );
 
-    await tester.ensureVisible(find.text('Guardar check-in'));
+    await tester.ensureVisible(find.text('Guardar medición'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Guardar check-in'));
+    await tester.tap(find.text('Guardar medición'));
     await tester.pump();
     expect(
-      find.text('Ingresa tu peso en kg para guardar el check-in.'),
+      find.text('Ingresa tu peso en kg para guardar la medición.'),
       findsOneWidget,
     );
     expect(submitted, isNull);
@@ -194,9 +194,9 @@ void main() {
     await tester.pump();
     expect(photoTapped, 1);
 
-    await tester.ensureVisible(find.text('Guardar check-in'));
+    await tester.ensureVisible(find.text('Guardar medición'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Guardar check-in'));
+    await tester.tap(find.text('Guardar medición'));
     await tester.pump();
     expect(submitted, isNotNull);
     expect(submitted!.weightKg, 73.8);
@@ -231,9 +231,9 @@ void main() {
       await tester.ensureVisible(find.byType(TextField).first);
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, weight);
-      await tester.ensureVisible(find.text('Guardar check-in'));
+      await tester.ensureVisible(find.text('Guardar medición'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Guardar check-in'));
+      await tester.tap(find.text('Guardar medición'));
       await tester.pump();
       return submitted;
     }
@@ -283,9 +283,9 @@ void main() {
       await tester.enterText(fieldFor('checkin-body-fat-field'), '105');
       await tester.enterText(fieldFor('checkin-waist-field'), '0');
 
-      await tester.ensureVisible(find.text('Guardar check-in'));
+      await tester.ensureVisible(find.text('Guardar medición'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Guardar check-in'));
+      await tester.tap(find.text('Guardar medición'));
       await tester.pump();
 
       expect(submitted, isNull);
@@ -313,9 +313,9 @@ void main() {
       await tester.enterText(fieldFor('checkin-waist-field'), '80,5');
       await tester.enterText(fieldFor('checkin-notes-field'), 'En ayunas');
 
-      await tester.ensureVisible(find.text('Guardar check-in'));
+      await tester.ensureVisible(find.text('Guardar medición'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Guardar check-in'));
+      await tester.tap(find.text('Guardar medición'));
       await tester.pump();
       expect(submitted?.bodyFatPercent, 17.2);
       expect(submitted?.waistCm, 80.5);
@@ -327,7 +327,7 @@ void main() {
         wrap(
           const ProgressPage(
             isSubmittingCheckIn: false,
-            checkInFeedback: 'No se pudo completar el check-in.',
+            checkInFeedback: 'No se pudo guardar la medición.',
           ),
         ),
       );
@@ -346,7 +346,7 @@ void main() {
         wrap(
           const ProgressPage(
             isSubmittingCheckIn: false,
-            checkInFeedback: 'Check-in registrado correctamente.',
+            checkInFeedback: 'Medición registrada correctamente.',
             checkInSavedCount: 1,
           ),
         ),
@@ -367,14 +367,12 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      wrap(
-        const ProgressPage(checkInFeedback: 'Tu peso aún no se guarda (#122).'),
-      ),
+      wrap(const ProgressPage(checkInFeedback: 'Tu peso aún no se guarda.')),
     );
-    await tester.ensureVisible(find.text('Guardar check-in'));
+    await tester.ensureVisible(find.text('Guardar medición'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Tu peso aún no se guarda (#122).'), findsOneWidget);
+    expect(find.text('Tu peso aún no se guarda.'), findsOneWidget);
   });
 
   group('#229 check-in y gráfica', () {
@@ -406,12 +404,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('checkin-photo-thumbnail')), findsOneWidget);
-      expect(find.text('Quitar'), findsOneWidget);
+      expect(find.text('Eliminar'), findsOneWidget);
       await tester.tap(remove);
       expect(removed, 1);
     });
 
-    testWidgets('sin foto elegida no ofrece «Quitar»', (tester) async {
+    testWidgets('sin foto elegida no ofrece «Eliminar»', (tester) async {
       await tester.pumpWidget(wrap(ProgressPage(onRemoveCheckInPhoto: () {})));
       expect(find.byKey(const Key('checkin-remove-photo')), findsNothing);
       expect(find.byKey(const Key('checkin-photo-thumbnail')), findsNothing);
@@ -423,7 +421,7 @@ void main() {
       await tester.pumpWidget(
         wrap(
           const ProgressPage(
-            checkInFeedback: 'Check-in registrado correctamente.',
+            checkInFeedback: 'Medición registrada correctamente.',
             checkInFeedbackTone: ProgressFeedbackTone.success,
           ),
         ),

@@ -4,16 +4,18 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/units/measurement_units.dart';
 import '../../../../design_system/components/primary_button.dart';
+import '../../../../design_system/components/secondary_button.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
+import '../../../../design_system/tokens/app_typography.dart';
 import '../../../../design_system/widgets/ds_text_field.dart';
 import '../../domain/body_weight_validation.dart';
 import '../state/progress_view_state.dart';
 import 'progress_section_shell.dart';
 import 'progress_status_banner.dart';
 
-/// Formulario Liquid Glass de check-in diario: peso, medidas opcionales, notas y foto P1.
+/// Formulario Liquid Glass de medición diaria: peso, medidas opcionales, notas y foto P1.
 class ProgressCheckInCard extends StatefulWidget {
   const ProgressCheckInCard({
     super.key,
@@ -175,14 +177,16 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
     final hasPhoto = widget.selectedPhotoLabel != null;
 
     return ProgressSectionShell(
-      title: 'Nuevo check-in',
+      title: 'Nueva medición',
       subtitle: 'Registra tu peso, una nota breve y una foto opcional',
       status: widget.status,
       emptyTitle: 'Formulario no disponible',
       emptyDescription: 'Intenta nuevamente en unos momentos.',
-      errorMessage: 'No se pudo cargar el formulario de check-in.',
+      emptyIcon: Icons.monitor_weight_outlined,
+      loadingMessage: 'Cargando formulario…',
+      errorMessage: 'No se pudo cargar el formulario de medición.',
       onRetry: widget.onRetry,
-      skeletonHeight: 168,
+      skeletonLines: 4,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -206,7 +210,7 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
               },
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpacing.sm),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -257,7 +261,7 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpacing.sm),
           DsTextField(
             key: const Key('checkin-notes-field'),
             controller: _notesController,
@@ -266,7 +270,7 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
             enabled: !widget.isSubmitting,
             onChanged: (_) => widget.onEdited?.call(),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpacing.sm),
           _PhotoSlotButton(
             selectedPhotoLabel: widget.selectedPhotoLabel,
             selectedPhotoFile: widget.selectedPhotoFile,
@@ -275,29 +279,27 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
             onTap: widget.onSelectPhoto,
           ),
           if (hasPhoto && widget.onRemovePhoto != null)
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                key: const Key('checkin-remove-photo'),
-                onPressed: widget.isSubmitting ? null : widget.onRemovePhoto,
-                icon: const Icon(
-                  Icons.close_rounded,
-                  size: 18,
-                  color: AppColors.textSecondary,
-                ),
-                label: const Text(
-                  'Quitar',
-                  style: TextStyle(color: AppColors.textSecondary),
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: SecondaryButton(
+                  key: const Key('checkin-remove-photo'),
+                  label: 'Eliminar',
+                  semanticLabel: 'Eliminar la foto elegida',
+                  icon: Icons.close_rounded,
+                  size: SecondaryButtonSize.compact,
+                  onPressed: widget.isSubmitting ? null : widget.onRemovePhoto,
                 ),
               ),
             ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.base),
           PrimaryButton(
-            label: widget.isSubmitting ? 'Guardando…' : 'Guardar check-in',
+            label: widget.isSubmitting ? 'Guardando…' : 'Guardar medición',
             onPressed: widget.isSubmitting ? null : _handleSubmit,
           ),
           if (widget.feedbackMessage != null) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.sm),
             ProgressStatusBanner(
               message: widget.feedbackMessage!,
               tone: widget.feedbackTone,
@@ -326,79 +328,87 @@ class _PhotoSlotButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        key: const Key('checkin-photo-slot'),
-        onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(AppRadii.inner),
-        child: Ink(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadii.inner),
-            color: AppColors.controlFillIdle,
-            border: Border.all(
-              color: hasPhoto
-                  ? AppColors.glassBorderStrong
-                  : AppColors.glassBorder,
+    final title = hasPhoto
+        ? 'Foto adjunta a la medición'
+        : 'Agregar foto de progreso';
+    final subtitle =
+        selectedPhotoLabel ?? 'Opcional · Cámara o galería privada';
+    final action = enabled ? onTap : null;
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: action != null,
+      label: '$title. $subtitle',
+      onTap: action,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: const Key('checkin-photo-slot'),
+          onTap: action,
+          borderRadius: BorderRadius.circular(AppRadii.inner),
+          child: Ink(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadii.inner),
+              color: AppColors.controlFillIdle,
+              border: Border.all(
+                color: hasPhoto
+                    ? AppColors.glassBorderStrong
+                    : AppColors.glassBorder,
+              ),
             ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(AppRadii.option),
-                  color: Colors.white.withValues(alpha: 0.08),
-                  border: Border.all(color: AppColors.glassBorder),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadii.option),
+                    color: AppColors.glassDivider,
+                    border: Border.all(color: AppColors.glassBorder),
+                  ),
+                  child: hasPhoto && selectedPhotoFile != null
+                      ? Image.file(
+                          selectedPhotoFile!,
+                          key: const Key('checkin-photo-thumbnail'),
+                          fit: BoxFit.cover,
+                          semanticLabel: 'Miniatura de la foto elegida',
+                          errorBuilder: (context, error, stackTrace) =>
+                              const _PhotoSlotIcon(hasPhoto: true),
+                        )
+                      : _PhotoSlotIcon(hasPhoto: hasPhoto),
                 ),
-                child: hasPhoto && selectedPhotoFile != null
-                    ? Image.file(
-                        selectedPhotoFile!,
-                        key: const Key('checkin-photo-thumbnail'),
-                        fit: BoxFit.cover,
-                        semanticLabel: 'Miniatura de la foto elegida',
-                        errorBuilder: (context, error, stackTrace) =>
-                            const _PhotoSlotIcon(hasPhoto: true),
-                      )
-                    : _PhotoSlotIcon(hasPhoto: hasPhoto),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      hasPhoto
-                          ? 'Foto adjunta al check-in'
-                          : 'Agregar foto de progreso',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: AppTypography.label.copyWith(
+                          color: AppColors.textPrimary,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      selectedPhotoLabel ??
-                          'Opcional · Cámara o galería privada',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
+                      const SizedBox(height: AppSpacing.hairline),
+                      Text(
+                        subtitle,
+                        style: AppTypography.meta.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textSecondary,
-                size: 20,
-              ),
-            ],
+                const SizedBox(width: AppSpacing.xs),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.textSecondary,
+                  size: 20,
+                ),
+              ],
+            ),
           ),
         ),
       ),

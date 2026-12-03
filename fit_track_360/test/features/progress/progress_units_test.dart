@@ -133,8 +133,8 @@ void main() {
         find.byKey(const Key('checkin-weight-field')),
         '150',
       );
-      await tester.ensureVisible(find.text('Guardar check-in'));
-      await tester.tap(find.text('Guardar check-in'));
+      await tester.ensureVisible(find.text('Guardar medición'));
+      await tester.tap(find.text('Guardar medición'));
       await tester.pump();
 
       expect(submitted?.weightKg, closeTo(68.0388555, 1e-6));
@@ -148,8 +148,8 @@ void main() {
         find.byKey(const Key('checkin-weight-field')),
         '30',
       );
-      await tester.ensureVisible(find.text('Guardar check-in'));
-      await tester.tap(find.text('Guardar check-in'));
+      await tester.ensureVisible(find.text('Guardar medición'));
+      await tester.tap(find.text('Guardar medición'));
       await tester.pump();
 
       expect(

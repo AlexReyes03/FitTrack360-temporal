@@ -2,9 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
+import '../../../../design_system/tokens/app_spacing.dart';
+import '../../../../design_system/tokens/app_typography.dart';
 import '../state/progress_view_state.dart';
 
 /// Selector segmentado Liquid Glass para elegir rango temporal (7 días a 1 año).
+///
+/// Cada opción mide al menos [minTapHeight] (48 dp, UX-06 #226) y se anuncia
+/// como botón con su estado «seleccionado».
 class ProgressRangeSelector extends StatelessWidget {
   const ProgressRangeSelector({
     super.key,
@@ -12,13 +17,16 @@ class ProgressRangeSelector extends StatelessWidget {
     required this.onSelected,
   });
 
+  /// Alto mínimo del área táctil de cada opción.
+  static const double minTapHeight = 48;
+
   final ProgressRange selected;
   final ValueChanged<ProgressRange> onSelected;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(AppSpacing.xxs),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadii.pill),
         color: AppColors.controlFillIdle,
@@ -32,23 +40,28 @@ class ProgressRangeSelector extends StatelessWidget {
               button: true,
               selected: isSelected,
               label: range.description,
+              excludeSemantics: true,
+              onTap: () => onSelected(range),
               child: GestureDetector(
+                key: Key('progress-range-${range.name}'),
                 onTap: () => onSelected(range),
                 behavior: HitTestBehavior.opaque,
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
                   curve: Curves.easeOut,
+                  constraints: const BoxConstraints(minHeight: minTapHeight),
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(AppRadii.pill),
                     color: isSelected
                         ? AppColors.accentWhite
                         : Colors.transparent,
                     boxShadow: isSelected
-                        ? [
+                        ? const [
                             BoxShadow(
-                              color: Colors.white.withValues(alpha: 0.16),
+                              color: AppColors.glassFillSelected,
                               blurRadius: 12,
-                              offset: const Offset(0, 4),
+                              offset: Offset(0, 4),
                             ),
                           ]
                         : null,
@@ -56,8 +69,7 @@ class ProgressRangeSelector extends StatelessWidget {
                   // Con texto grande en pantallas chicas la etiqueta se reduce
                   // en vez de cortarse («30 dí…»).
                   padding: const EdgeInsets.symmetric(
-                    vertical: 10,
-                    horizontal: 4,
+                    horizontal: AppSpacing.xxs,
                   ),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
@@ -65,8 +77,7 @@ class ProgressRangeSelector extends StatelessWidget {
                       range.label,
                       maxLines: 1,
                       softWrap: false,
-                      style: TextStyle(
-                        fontSize: 13.5,
+                      style: AppTypography.label.copyWith(
                         fontWeight: isSelected
                             ? FontWeight.w800
                             : FontWeight.w600,

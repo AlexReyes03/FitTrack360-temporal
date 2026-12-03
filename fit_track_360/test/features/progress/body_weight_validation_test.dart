@@ -11,7 +11,7 @@ void main() {
   test('vacío pide capturar el peso', () {
     final result = validateBodyWeightKg('   ');
     expect(result.weightKg, isNull);
-    expect(result.error, 'Ingresa tu peso en kg para guardar el check-in.');
+    expect(result.error, 'Ingresa tu peso en kg para guardar la medición.');
   });
 
   test('rechaza texto, cero, negativos, no finitos y fuera de rango', () {

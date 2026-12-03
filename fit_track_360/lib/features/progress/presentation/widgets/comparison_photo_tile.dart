@@ -6,6 +6,7 @@ import '../../../../core/async_state.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/widgets/remote_state_views.dart';
 import '../../../../design_system/components/glass_surface.dart';
+import '../../../../design_system/components/text_link.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
@@ -90,14 +91,19 @@ class _ComparisonPhotoTileState extends State<ComparisonPhotoTile> {
         children: [
           Row(
             children: [
-              Text(widget.label, style: _labelStyle),
+              Text(
+                widget.label,
+                style: AppTypography.caption.copyWith(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               const Spacer(),
               if (takenAt != null)
                 Text(
                   formatPhotoDate(takenAt),
-                  style: AppTypography.body.copyWith(
-                    color: AppColors.textSecondary,
-                    fontSize: 12,
+                  style: AppTypography.meta.copyWith(
+                    fontWeight: FontWeight.w400,
                   ),
                 ),
             ],
@@ -135,7 +141,7 @@ class _ComparisonPhotoTileState extends State<ComparisonPhotoTile> {
   Widget _failure() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(4),
+        padding: const EdgeInsets.all(AppSpacing.xxs),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -144,28 +150,16 @@ class _ComparisonPhotoTileState extends State<ComparisonPhotoTile> {
               color: AppColors.textMuted,
               size: 28,
             ),
-            const SizedBox(height: 4),
-            const Text(
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
               'No se pudo cargar la foto.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+              style: AppTypography.meta.copyWith(fontWeight: FontWeight.w500),
             ),
-            TextButton(
-              onPressed: _load,
-              child: const Text(
-                'Reintentar',
-                style: TextStyle(color: AppColors.textSecondary),
-              ),
-            ),
+            TextLink(label: 'Reintentar', subtle: true, onPressed: _load),
           ],
         ),
       ),
     );
   }
 }
-
-const _labelStyle = TextStyle(
-  color: AppColors.textPrimary,
-  fontSize: 13,
-  fontWeight: FontWeight.w700,
-);

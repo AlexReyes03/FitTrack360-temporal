@@ -39,14 +39,14 @@ void main() {
     final submitted = await pumpCard(tester);
     await fill(tester, 'checkin-weight-field', '70');
     await fill(tester, 'checkin-waist-field', '301');
-    await tester.tap(find.text('Guardar check-in'));
+    await tester.tap(find.text('Guardar medición'));
     await tester.pumpAndSettle();
 
     expect(find.text(kWaistInvalidError), findsOneWidget);
     expect(submitted, isEmpty);
 
     await fill(tester, 'checkin-waist-field', '300');
-    await tester.tap(find.text('Guardar check-in'));
+    await tester.tap(find.text('Guardar medición'));
     await tester.pumpAndSettle();
 
     expect(find.text(kWaistInvalidError), findsNothing);
@@ -59,7 +59,7 @@ void main() {
     final submitted = await pumpCard(tester);
     await fill(tester, 'checkin-weight-field', '70');
     await fill(tester, 'checkin-body-fat-field', '101');
-    await tester.tap(find.text('Guardar check-in'));
+    await tester.tap(find.text('Guardar medición'));
     await tester.pumpAndSettle();
 
     expect(find.text(kBodyFatInvalidError), findsOneWidget);

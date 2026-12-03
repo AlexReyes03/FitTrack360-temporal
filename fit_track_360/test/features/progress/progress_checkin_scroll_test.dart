@@ -37,7 +37,7 @@ void main() {
   testWidgets('peso vacío: se desplaza al campo de peso', (tester) async {
     await pumpCard(tester);
     final weight = find.byKey(const Key('checkin-weight-field'));
-    final save = find.text('Guardar check-in');
+    final save = find.text('Guardar medición');
 
     await tester.scrollUntilVisible(save, 200);
     await tester.pumpAndSettle();
@@ -67,7 +67,7 @@ void main() {
       '0',
     );
     await tester.scrollUntilVisible(
-      find.text('Guardar check-in'),
+      find.text('Guardar medición'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
@@ -76,7 +76,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(fullyVisible(tester, waist), isFalse);
 
-    await tester.tap(find.text('Guardar check-in'));
+    await tester.tap(find.text('Guardar medición'));
     await tester.pumpAndSettle();
 
     expect(find.text(kWaistInvalidError), findsOneWidget);

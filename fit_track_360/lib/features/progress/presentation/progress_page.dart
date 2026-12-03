@@ -2,9 +2,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/network/connectivity_service.dart';
 import '../../../core/widgets/app_refresh_indicator.dart';
+import '../../../core/widgets/offline_banner.dart';
+import '../../../design_system/components/page_header.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
-import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_spacing.dart';
 import '../../../design_system/tokens/app_typography.dart';
 import '../../home/presentation/widgets/home_navigation_shell.dart';
@@ -51,6 +53,8 @@ class ProgressPage extends StatefulWidget {
     this.onRetryHistory,
     this.onRetryComparison,
     this.onRefresh,
+    this.onRetryConnection,
+    this.connectivityService,
     this.photoLoader,
   });
 
@@ -91,6 +95,12 @@ class ProgressPage extends StatefulWidget {
 
   /// Pull-to-refresh común (UX-03, QA-11). Sin él la lista no se jala.
   final RefreshCallback? onRefresh;
+
+  /// «Reintentar» del aviso sin conexión: vuelve a pedir los datos.
+  final VoidCallback? onRetryConnection;
+
+  /// Fuente de conectividad del aviso sin conexión; inyectable en pruebas.
+  final ConnectivityService? connectivityService;
 
   /// Carga las miniaturas de la comparación; sin él se muestra un marcador.
   final ProgressPhotoLoader? photoLoader;
@@ -254,20 +264,25 @@ class _ProgressPageState extends State<ProgressPage> {
             AppSpacing.lg,
           ),
           children: [
-            _Header(onBack: showBack ? widget.onBack : null),
-            const SizedBox(height: 18),
+            PageHeader(
+              title: 'Progreso',
+              subtitle: 'Evolución biométrica e historial',
+              showBack: showBack,
+              onBack: widget.onBack,
+            ),
+            const SizedBox(height: AppSpacing.base),
             ProgressRangeSelector(
               selected: _selectedRange,
               onSelected: _handleRangeSelected,
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: AppSpacing.sectionGap),
             ProgressWeightChartCard(
               range: _selectedRange,
               status: widget.chartStatus,
               data: chartData,
               onRetry: widget.onRetryChart,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.sectionGap),
             ProgressCheckInCard(
               units: chartData.units,
               status: widget.checkInStatus,
@@ -282,13 +297,13 @@ class _ProgressPageState extends State<ProgressPage> {
               onSubmit: widget.onSubmitCheckIn,
               onEdited: widget.onCheckInEdited,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.sectionGap),
             ProgressHistoryCard(
               status: widget.historyStatus,
               entries: historyEntries,
               onRetry: widget.onRetryHistory,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.sectionGap),
             ProgressPhotoComparisonCard(
               status: widget.comparisonStatus,
               initialSlot: initialPhoto,
@@ -304,10 +319,9 @@ class _ProgressPageState extends State<ProgressPage> {
               child: Text(
                 'Seguimiento personal orientativo. No sustituye valoración ni diagnóstico médico.',
                 textAlign: TextAlign.center,
-                style: AppTypography.caption.copyWith(
-                  fontSize: 12,
+                style: AppTypography.meta.copyWith(
+                  fontWeight: FontWeight.w500,
                   height: 1.4,
-                  color: AppColors.textMuted,
                 ),
               ),
             ),
@@ -317,50 +331,24 @@ class _ProgressPageState extends State<ProgressPage> {
     );
 
     final onRefresh = widget.onRefresh;
-    final body = onRefresh == null
+    final list = onRefresh == null
         ? content
         : AppRefreshIndicator(onRefresh: onRefresh, child: content);
+    // El aviso sin conexión queda fijo arriba; los datos visibles se
+    // conservan y «Reintentar» vuelve a pedirlos (UX-03, #223).
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OfflineBanner(
+          service: widget.connectivityService,
+          onRetry: () => widget.onRetryConnection?.call(),
+        ),
+        Expanded(child: list),
+      ],
+    );
     if (embedded) {
       return Scaffold(backgroundColor: Colors.transparent, body: body);
     }
     return AppScaffoldTemplate(body: SafeArea(child: body));
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header({this.onBack});
-
-  final VoidCallback? onBack;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        if (onBack != null) ...[
-          IconButton(
-            onPressed: onBack,
-            tooltip: 'Volver',
-            icon: const Icon(Icons.arrow_back, color: AppColors.textSecondary),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-        ],
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Progreso', style: AppTypography.pageTitle),
-              const SizedBox(height: 4),
-              Text(
-                'Evolución biométrica e historial',
-                style: AppTypography.body.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
   }
 }

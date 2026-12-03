@@ -74,6 +74,24 @@ fi
   done
 } > "$TMP"
 
+# Cuenta de servicio en JSON (Firebase consola > Cuentas de servicio > Generar
+# nueva clave privada). Si se pasa SA_JSON=/ruta/clave.json, sus valores
+# reemplazan a los del .env. Nunca se imprimen.
+if [ -n "${SA_JSON:-}" ]; then
+  [ -f "$SA_JSON" ] || fail "No existe SA_JSON=$SA_JSON."
+  sed -i.bak -E '/^FIREBASE_(PROJECT_ID|CLIENT_EMAIL|PRIVATE_KEY)=/d' "$TMP" && rm -f "$TMP.bak"
+  python3 -I - "$SA_JSON" >> "$TMP" <<'PY' || fail "SA_JSON no es una clave de cuenta de servicio válida."
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d.get("type") == "service_account"
+key = d["private_key"].replace("\n", "\\n")
+print("FIREBASE_PROJECT_ID=" + d["project_id"])
+print("FIREBASE_CLIENT_EMAIL=" + d["client_email"])
+print('FIREBASE_PRIVATE_KEY="' + key + '"')
+PY
+  log "Credenciales de Firebase Admin tomadas de la cuenta de servicio (SA_JSON)"
+fi
+
 # FIREBASE_PROJECT_ID no es secreto: si el .env local no lo trae (la API local
 # lo hereda de .env.example), se toma de la plantilla versionada.
 if ! grep -Eq '^FIREBASE_PROJECT_ID=.+' "$TMP"; then

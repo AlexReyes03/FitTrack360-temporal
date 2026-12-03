@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:fit_track_360/core/network/api_client.dart';
+import 'package:fit_track_360/design_system/components/secondary_button.dart';
 import 'package:fit_track_360/features/exercises/data/exercise.dart';
 import 'package:fit_track_360/features/exercises/data/exercises_api.dart';
 import 'package:fit_track_360/features/exercises/presentation/widgets/exercise_media_view.dart';
@@ -15,9 +16,52 @@ import 'package:http/testing.dart';
 
 import 'fake_workouts_repository.dart';
 
+/// Ubicación configurable para los tres estados de P2.
+class _ScriptedLocation implements TrackerLocationProvider {
+  _ScriptedLocation({required this.access, required this.result});
+
+  TrackerLocationAccess access;
+  TrackerLocationResult result;
+  int requests = 0;
+  int appSettings = 0;
+  int locationSettings = 0;
+
+  @override
+  Future<TrackerLocationAccess> checkAccess() async => access;
+
+  @override
+  Future<TrackerLocationResult> getApproximateLocation() async {
+    requests++;
+    return result;
+  }
+
+  @override
+  Future<bool> openAppSettings() async {
+    appSettings++;
+    return true;
+  }
+
+  @override
+  Future<bool> openLocationSettings() async {
+    locationSettings++;
+    return true;
+  }
+}
+
 class _NoLocation implements TrackerLocationProvider {
   @override
-  Future<TrackerGpsFix?> getApproximateLocation() async => null;
+  Future<TrackerLocationResult> getApproximateLocation() async =>
+      const TrackerLocationResult.failed(TrackerLocationIssue.unavailable);
+
+  @override
+  Future<TrackerLocationAccess> checkAccess() async =>
+      TrackerLocationAccess.granted;
+
+  @override
+  Future<bool> openAppSettings() async => true;
+
+  @override
+  Future<bool> openLocationSettings() async => true;
 }
 
 Map<String, Object?> _exerciseJson(String id, String name) => {
@@ -105,6 +149,7 @@ Future<void> _pumpTracker(
   TrackerSessionArgs? args,
   FakeWorkoutsRepository? repository,
   List<String>? paths,
+  TrackerLocationProvider? location,
 }) async {
   final client = ApiClient(
     storage: FakeSessionStorage(),
@@ -130,7 +175,7 @@ Future<void> _pumpTracker(
           workoutsRepository:
               repository ?? FakeWorkoutsRepository(sessions: const []),
           exercisesApi: ExercisesApi(client),
-          locationProvider: _NoLocation(),
+          locationProvider: location ?? _NoLocation(),
           apiClient: client,
         ),
       ),
@@ -366,6 +411,158 @@ void main() {
 
       expect(find.text('¿Descartar la sesión?'), findsNothing);
       expect(find.text('Inicio'), findsOneWidget);
+    });
+  });
+
+  group('P2 ubicación: pantalla previa, tres estados y GPS apagado', () {
+    void pressButton(WidgetTester tester, Finder label) {
+      final button = tester.widget<SecondaryButton>(
+        find.ancestor(of: label, matching: find.byType(SecondaryButton)),
+      );
+      button.onPressed!();
+    }
+
+    Future<void> tapUseLocation(WidgetTester tester) async {
+      // Pantalla alta: el aviso y sus botones caben sin quedar bajo la barra.
+      tester.view.physicalSize = const Size(800, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final button = find.text('Usar ubicación actual');
+      await _scrollTo(tester, button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('concedido: pantalla previa y luego la ubicación aproximada', (
+      tester,
+    ) async {
+      final location = _ScriptedLocation(
+        access: TrackerLocationAccess.needsPrompt,
+        result: const TrackerLocationResult.found(
+          TrackerGpsFix(latitude: 18.85, longitude: -99.2),
+        ),
+      );
+      await _pumpTracker(
+        tester,
+        args: const TrackerSessionArgs(exercise: _crunch),
+        location: location,
+      );
+      await tapUseLocation(tester);
+
+      expect(find.text('¿Usar tu ubicación?'), findsOneWidget);
+      expect(location.requests, 0);
+      await tester.tap(find.byKey(const Key('permission-rationale-continue')));
+      await tester.pumpAndSettle();
+
+      expect(location.requests, 1);
+      expect(
+        find.text('Ubicación aproximada: 18.8500, -99.2000'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('tracker-clear-gps')), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('«Ahora no» no pide la ubicación', (tester) async {
+      final location = _ScriptedLocation(
+        access: TrackerLocationAccess.needsPrompt,
+        result: const TrackerLocationResult.failed(TrackerLocationIssue.denied),
+      );
+      await _pumpTracker(
+        tester,
+        args: const TrackerSessionArgs(exercise: _crunch),
+        location: location,
+      );
+      await tapUseLocation(tester);
+      await tester.tap(find.byKey(const Key('permission-rationale-cancel')));
+      await tester.pumpAndSettle();
+
+      expect(location.requests, 0);
+      expect(find.byKey(const Key('tracker-location-notice')), findsNothing);
+      await _unmount(tester);
+    });
+
+    testWidgets('denegado: aviso con zona manual y «Reintentar»', (
+      tester,
+    ) async {
+      final location = _ScriptedLocation(
+        access: TrackerLocationAccess.needsPrompt,
+        result: const TrackerLocationResult.failed(TrackerLocationIssue.denied),
+      );
+      await _pumpTracker(
+        tester,
+        args: const TrackerSessionArgs(exercise: _crunch),
+        location: location,
+      );
+      await tapUseLocation(tester);
+      await tester.tap(find.byKey(const Key('permission-rationale-continue')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Permiso de ubicación denegado'), findsOneWidget);
+      expect(find.text('Reintentar'), findsOneWidget);
+      expect(find.text('Abrir ajustes'), findsNothing);
+
+      final manual = find.text('Escribir la zona');
+      await tester.ensureVisible(manual);
+      await tester.tap(manual);
+      await tester.pumpAndSettle();
+      expect(find.text('Ej. Gimnasio Norte'), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets(
+      'denegado para siempre: sin pantalla previa y «Abrir ajustes»',
+      (tester) async {
+        final location = _ScriptedLocation(
+          access: TrackerLocationAccess.permanentlyDenied,
+          result: const TrackerLocationResult.failed(
+            TrackerLocationIssue.permanentlyDenied,
+          ),
+        );
+        await _pumpTracker(
+          tester,
+          args: const TrackerSessionArgs(exercise: _crunch),
+          location: location,
+        );
+        await tapUseLocation(tester);
+
+        expect(find.text('¿Usar tu ubicación?'), findsNothing);
+        expect(
+          find.textContaining('El sistema ya no pregunta'),
+          findsOneWidget,
+        );
+        final settings = find.text('Abrir ajustes');
+        pressButton(tester, settings);
+        await tester.pumpAndSettle();
+        expect(location.appSettings, 1);
+        await _unmount(tester);
+      },
+    );
+
+    testWidgets('GPS apagado: lo informa y ofrece «Activar ubicación»', (
+      tester,
+    ) async {
+      final location = _ScriptedLocation(
+        access: TrackerLocationAccess.serviceDisabled,
+        result: const TrackerLocationResult.failed(
+          TrackerLocationIssue.serviceDisabled,
+        ),
+      );
+      await _pumpTracker(
+        tester,
+        args: const TrackerSessionArgs(exercise: _crunch),
+        location: location,
+      );
+      await tapUseLocation(tester);
+
+      expect(find.text('Ubicación apagada'), findsOneWidget);
+      final activate = find.text('Activar ubicación');
+      // La barra fija de «Finalizar» tapa el final del aviso en la prueba;
+      // se invoca la acción del botón directamente.
+      pressButton(tester, activate);
+      await tester.pumpAndSettle();
+      expect(location.locationSettings, 1);
+      await _unmount(tester);
     });
   });
 }

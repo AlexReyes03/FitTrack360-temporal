@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fit_track_360/core/network/api_client.dart';
 import 'package:fit_track_360/core/notifications/reminder_service.dart';
+import 'package:fit_track_360/core/security/biometric_service.dart';
 import 'package:fit_track_360/core/widgets/remote_state_views.dart';
 import 'package:fit_track_360/design_system/components/glass_dialog.dart';
 import 'package:fit_track_360/design_system/components/glass_surface.dart';
@@ -281,18 +282,55 @@ void main() {
   });
 
   group('P3 recordatorio diario', () {
-    testWidgets('permiso concedido: programa y guarda', (tester) async {
-      final deps = _Deps();
+    Future<void> continueRationale(WidgetTester tester) async {
+      expect(find.text('¿Permitir notificaciones?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('permission-rationale-continue')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('permiso concedido: pantalla previa, programa y guarda', (
+      tester,
+    ) async {
+      final deps = _Deps(
+        reminders: FakeReminderService(status: ReminderPermission.denied),
+      );
       await _pump(tester, deps);
       await tester.tap(find.byKey(const Key('reminder-switch')));
       await tester.pumpAndSettle();
+      expect(deps.reminders.requests, 0, reason: 'primero la pantalla previa');
+      await continueRationale(tester);
       expect(deps.reminders.requests, 1);
       expect(deps.reminders.scheduled, 1);
       expect(deps.repository.profile!.preferences.notificationsEnabled, isTrue);
       expect(_switch(tester, 'reminder-switch').value, isTrue);
     });
 
-    testWidgets('permiso denegado: el interruptor vuelve a apagado', (
+    testWidgets('ya concedido: no repite la pantalla previa', (tester) async {
+      final deps = _Deps();
+      await _pump(tester, deps);
+      await tester.tap(find.byKey(const Key('reminder-switch')));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Permitir notificaciones?'), findsNothing);
+      expect(deps.reminders.scheduled, 1);
+    });
+
+    testWidgets('«Ahora no»: no pide permiso y el interruptor sigue apagado', (
+      tester,
+    ) async {
+      final deps = _Deps(
+        reminders: FakeReminderService(status: ReminderPermission.denied),
+      );
+      await _pump(tester, deps);
+      await tester.tap(find.byKey(const Key('reminder-switch')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('permission-rationale-cancel')));
+      await tester.pumpAndSettle();
+      expect(deps.reminders.requests, 0);
+      expect(_switch(tester, 'reminder-switch').value, isFalse);
+      expect(deps.repository.updates, isEmpty);
+    });
+
+    testWidgets('permiso denegado: queda activo solo dentro de la app', (
       tester,
     ) async {
       final deps = _Deps(
@@ -301,14 +339,21 @@ void main() {
       await _pump(tester, deps);
       await tester.tap(find.byKey(const Key('reminder-switch')));
       await tester.pumpAndSettle();
-      expect(_switch(tester, 'reminder-switch').value, isFalse);
+      await continueRationale(tester);
+      expect(_switch(tester, 'reminder-switch').value, isTrue);
       expect(find.text(reminderDeniedMessage), findsOneWidget);
+      expect(
+        find.textContaining('Activo solo dentro de la app'),
+        findsOneWidget,
+      );
       expect(find.text('Abrir ajustes'), findsNothing);
       expect(deps.reminders.scheduled, 0);
-      expect(deps.repository.updates, isEmpty);
+      expect(deps.repository.profile!.preferences.notificationsEnabled, isTrue);
     });
 
-    testWidgets('denegado permanente: ofrece Abrir ajustes', (tester) async {
+    testWidgets('denegado permanente: sin pantalla previa y «Abrir ajustes»', (
+      tester,
+    ) async {
       final deps = _Deps(
         reminders: FakeReminderService(
           permission: ReminderPermission.permanentlyDenied,
@@ -317,11 +362,63 @@ void main() {
       await _pump(tester, deps);
       await tester.tap(find.byKey(const Key('reminder-switch')));
       await tester.pumpAndSettle();
-      expect(_switch(tester, 'reminder-switch').value, isFalse);
+      expect(find.text('¿Permitir notificaciones?'), findsNothing);
+      expect(_switch(tester, 'reminder-switch').value, isTrue);
       expect(find.text(reminderPermanentlyDeniedMessage), findsOneWidget);
       await tester.tap(find.text('Abrir ajustes'));
       await tester.pumpAndSettle();
       expect(deps.reminders.settingsOpened, 1);
+    });
+
+    testWidgets('detecta notificaciones apagadas en el sistema al abrir', (
+      tester,
+    ) async {
+      final deps = _Deps(
+        repository: FakeProfileRepository(
+          profile: sampleProfileWithNotifications(true),
+        ),
+        reminders: FakeReminderService(
+          status: ReminderPermission.permanentlyDenied,
+        ),
+      );
+      await _pump(tester, deps);
+      expect(
+        find.byKey(const Key('profile-reminder-system-off')),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Activo solo dentro de la app'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Abrir ajustes'));
+      await tester.pumpAndSettle();
+      expect(deps.reminders.settingsOpened, 1);
+    });
+
+    testWidgets('al volver de los ajustes con permiso, programa el aviso', (
+      tester,
+    ) async {
+      final deps = _Deps(
+        repository: FakeProfileRepository(
+          profile: sampleProfileWithNotifications(true),
+        ),
+        reminders: FakeReminderService(
+          status: ReminderPermission.permanentlyDenied,
+        ),
+      );
+      await _pump(tester, deps);
+      expect(deps.reminders.scheduled, 0);
+
+      deps.reminders.status = ReminderPermission.granted;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(deps.reminders.scheduled, 1);
+      expect(
+        find.byKey(const Key('profile-reminder-system-off')),
+        findsNothing,
+      );
     });
 
     testWidgets('no soportado: la fila se degrada sin romper', (tester) async {
@@ -337,13 +434,35 @@ void main() {
   });
 
   group('O1 biometría', () {
-    testWidgets('no disponible: la opción se oculta', (tester) async {
+    Future<void> continueRationale(WidgetTester tester) async {
+      expect(find.text('¿Usar tu huella o rostro?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('permission-rationale-continue')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('sin sensor: la opción se oculta', (tester) async {
       await _pump(
         tester,
         _Deps(biometrics: FakeBiometricService(available: false)),
       );
       expect(find.byKey(const Key('biometric-switch')), findsNothing);
-      expect(find.text('Desbloqueo con biometría'), findsNothing);
+      expect(find.text('Confirmar con biometría'), findsNothing);
+    });
+
+    testWidgets('sin registro o Face ID negado: explica y abre ajustes', (
+      tester,
+    ) async {
+      final deps = _Deps(
+        biometrics: FakeBiometricService(
+          availability: BiometricAvailability.needsSetup,
+        ),
+      );
+      await _pump(tester, deps);
+      expect(_switch(tester, 'biometric-switch').onChanged, isNull);
+      expect(find.textContaining('No disponible'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('biometric-open-settings')));
+      await tester.pumpAndSettle();
+      expect(deps.biometrics.settingsOpened, 1);
     });
 
     testWidgets('autenticación fallida: no se activa', (tester) async {
@@ -351,10 +470,39 @@ void main() {
       await _pump(tester, deps);
       await tester.tap(find.byKey(const Key('biometric-switch')));
       await tester.pumpAndSettle();
+      await continueRationale(tester);
       expect(deps.biometrics.attempts, 1);
       expect(deps.repository.updates, isEmpty);
       expect(_switch(tester, 'biometric-switch').value, isFalse);
       expect(find.text(biometricFailedMessage), findsOneWidget);
+    });
+
+    testWidgets('bloqueada por el sistema: explica y ofrece «Abrir ajustes»', (
+      tester,
+    ) async {
+      final deps = _Deps(
+        biometrics: FakeBiometricService(result: BiometricResult.blocked),
+      );
+      await _pump(tester, deps);
+      await tester.tap(find.byKey(const Key('biometric-switch')));
+      await tester.pumpAndSettle();
+      await continueRationale(tester);
+      expect(find.text(biometricBlockedMessage), findsOneWidget);
+      await tester.tap(find.text('Abrir ajustes'));
+      await tester.pumpAndSettle();
+      expect(deps.biometrics.settingsOpened, 1);
+      expect(deps.repository.updates, isEmpty);
+    });
+
+    testWidgets('«Ahora no» no muestra el diálogo del sistema', (tester) async {
+      final deps = _Deps();
+      await _pump(tester, deps);
+      await tester.tap(find.byKey(const Key('biometric-switch')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('permission-rationale-cancel')));
+      await tester.pumpAndSettle();
+      expect(deps.biometrics.attempts, 0);
+      expect(_switch(tester, 'biometric-switch').value, isFalse);
     });
 
     testWidgets('autenticación correcta: guarda biometricEnabled', (
@@ -364,8 +512,36 @@ void main() {
       await _pump(tester, deps);
       await tester.tap(find.byKey(const Key('biometric-switch')));
       await tester.pumpAndSettle();
+      await continueRationale(tester);
       expect(deps.repository.profile!.preferences.biometricEnabled, isTrue);
       expect(_switch(tester, 'biometric-switch').value, isTrue);
+    });
+
+    testWidgets('con biometría activa, eliminar la cuenta la pide', (
+      tester,
+    ) async {
+      final deps = _Deps(
+        repository: FakeProfileRepository(
+          profile: UserProfile(
+            id: sampleProfile.id,
+            email: sampleProfile.email,
+            username: sampleProfile.username,
+            displayName: sampleProfile.displayName,
+            goals: sampleProfile.goals,
+            preferences: samplePreferences.copyWith(biometricEnabled: true),
+          ),
+        ),
+        biometrics: FakeBiometricService(succeeds: false),
+      );
+      await _pump(tester, deps);
+      await tester.tap(find.text('Eliminar mi cuenta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('delete-account-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(deps.biometrics.reasons.single, contains('eliminar tu cuenta'));
+      expect(deps.repository.deleteCalls, 0);
+      expect(find.text(biometricDeleteFailedMessage), findsOneWidget);
     });
   });
 

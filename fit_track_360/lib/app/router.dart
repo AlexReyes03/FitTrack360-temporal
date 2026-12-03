@@ -9,6 +9,7 @@ import '../features/auth/presentation/forgot_password_page.dart';
 import '../features/auth/presentation/login_page.dart';
 import '../features/auth/presentation/register_page.dart';
 import '../features/auth/presentation/splash_page.dart';
+import '../features/contact/presentation/send_to_contact_page.dart';
 import '../features/exercises/data/exercise.dart';
 import '../features/exercises/presentation/exercise_detail_page.dart';
 import '../features/exercises/presentation/exercises_page.dart';
@@ -22,6 +23,7 @@ import '../features/notifications/presentation/notifications_page.dart';
 import '../features/progress/domain/progress_photo.dart';
 import '../features/progress/presentation/photo_comparison_page.dart';
 import '../features/progress/presentation/progress_photo_page.dart';
+import '../features/progress/presentation/progress_share_message.dart';
 import '../features/progress/presentation/progress_shell_page.dart';
 import '../features/routines/presentation/routine_detail_page.dart';
 import '../features/routines/presentation/routines_page.dart';
@@ -176,6 +178,17 @@ List<RouteBase> buildAppRoutes() {
                       state: comparison is PhotoComparison
                           ? AsyncData<PhotoComparison>(comparison)
                           : const AsyncEmpty<PhotoComparison>(),
+                    );
+                  },
+                ),
+                GoRoute(
+                  path: 'enviar',
+                  builder: (context, state) {
+                    final message = state.extra;
+                    return SendToContactPage(
+                      message: message is String
+                          ? message
+                          : progressShareFallbackMessage,
                     );
                   },
                 ),

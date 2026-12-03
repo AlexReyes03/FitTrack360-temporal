@@ -17,6 +17,7 @@ import '../domain/progress_photo_errors.dart';
 import '../domain/progress_photo_meta.dart';
 import '../domain/progress_photos_repository.dart';
 import 'progress_photo_format.dart';
+import 'progress_share_message.dart';
 import 'state/progress_view_state.dart';
 
 /// Mensaje de degradación cuando no se inyecta [ProgressMetricsRepository].
@@ -121,6 +122,15 @@ class ProgressViewModel extends ChangeNotifier {
   ProgressPhotoPreviewSlot? currentPhotoSlot;
 
   ProgressRange get range => _range;
+
+  /// Resumen para «Enviar a un contacto» (O7) con la gráfica del rango
+  /// actual; sin datos cargados es una invitación genérica.
+  String get shareMessage => progressShareMessage(
+    range: _range,
+    chart: chartStatus == ProgressSectionStatus.data
+        ? chartData.withUnits(units)
+        : null,
+  );
   List<ProgressPhotoMeta> get sessionPhotos => _photoSession.photos;
 
   /// Foto elegida para el próximo check-in (miniatura en el formulario).

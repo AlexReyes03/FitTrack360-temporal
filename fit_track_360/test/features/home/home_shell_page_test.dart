@@ -5,6 +5,7 @@ import 'package:fit_track_360/features/auth/data/auth_api.dart';
 import 'package:fit_track_360/core/network/api_client.dart';
 import 'package:fit_track_360/core/network/connectivity_service.dart';
 import 'package:fit_track_360/core/notifications/fcm_messaging_gateway.dart';
+import 'package:fit_track_360/core/notifications/reminder_service.dart';
 import 'package:fit_track_360/core/session_storage.dart';
 import 'package:fit_track_360/core/widgets/offline_banner.dart';
 import 'package:fit_track_360/core/widgets/remote_state_views.dart';
@@ -264,6 +265,8 @@ Future<GoRouter> _pumpShell(
   UtcOffsetSync? utcOffsetSync,
   void Function()? onLoginNavigation,
   NotificationsViewModel? notifications,
+  ReminderService? reminderService,
+  DateTime Function()? clock,
 }) async {
   final router = GoRouter(
     initialLocation: '/app',
@@ -283,6 +286,8 @@ Future<GoRouter> _pumpShell(
               FakeStepsSensor(snapshots: [StepsSnapshot.unavailableDevice]),
           pushDeviceService: pushDeviceService,
           utcOffsetSync: utcOffsetSync,
+          reminderService: reminderService,
+          clock: clock,
         ),
       ),
       GoRoute(
@@ -1426,6 +1431,97 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  });
+
+  group('P3 recordatorio dentro de la app (degradación)', () {
+    Future<void> pumpWith(
+      WidgetTester tester, {
+      required settings_fakes.FakeReminderService reminders,
+      required bool enabled,
+      DateTime? now,
+    }) async {
+      await _pumpShell(
+        tester,
+        connectivity: FakeConnectivityService(online: true),
+        storage: FakeSessionStorage(),
+        pushDeviceService: _FakePushDeviceLifecycle(),
+        reminderService: reminders,
+        clock: () => now ?? DateTime(2026, 12, 3, 20, 30),
+        client: MockClient((request) async {
+          if (request.url.path.endsWith('/users/me')) {
+            return _profile(notificationsEnabled: enabled);
+          }
+          return _route(request);
+        }),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('sin permiso y después de las 20:00 muestra el aviso', (
+      tester,
+    ) async {
+      final reminders = settings_fakes.FakeReminderService(
+        status: ReminderPermission.permanentlyDenied,
+      );
+      await pumpWith(tester, reminders: reminders, enabled: true);
+
+      expect(find.byKey(const Key('home-in-app-reminder')), findsOneWidget);
+      expect(find.text('Recordatorio diario'), findsOneWidget);
+      await tester.tap(find.text('Abrir ajustes'));
+      await tester.pumpAndSettle();
+      expect(reminders.settingsOpened, 1);
+
+      await tester.tap(find.text('Entendido'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('home-in-app-reminder')), findsNothing);
+      expect(reminders.scheduled, 0);
+    });
+
+    testWidgets('negado sin «para siempre»: aviso sin «Abrir ajustes»', (
+      tester,
+    ) async {
+      await pumpWith(
+        tester,
+        reminders: settings_fakes.FakeReminderService(
+          status: ReminderPermission.denied,
+        ),
+        enabled: true,
+      );
+      expect(find.byKey(const Key('home-in-app-reminder')), findsOneWidget);
+      expect(find.text('Abrir ajustes'), findsNothing);
+    });
+
+    testWidgets('antes de la hora del recordatorio no avisa', (tester) async {
+      await pumpWith(
+        tester,
+        reminders: settings_fakes.FakeReminderService(
+          status: ReminderPermission.denied,
+        ),
+        enabled: true,
+        now: DateTime(2026, 12, 3, 19, 59),
+      );
+      expect(find.byKey(const Key('home-in-app-reminder')), findsNothing);
+    });
+
+    testWidgets('con permiso no avisa y asegura el aviso programado', (
+      tester,
+    ) async {
+      final reminders = settings_fakes.FakeReminderService();
+      await pumpWith(tester, reminders: reminders, enabled: true);
+      expect(find.byKey(const Key('home-in-app-reminder')), findsNothing);
+      expect(reminders.scheduled, 1);
+    });
+
+    testWidgets('con el recordatorio apagado no consulta permisos', (
+      tester,
+    ) async {
+      final reminders = settings_fakes.FakeReminderService(
+        status: ReminderPermission.denied,
+      );
+      await pumpWith(tester, reminders: reminders, enabled: false);
+      expect(find.byKey(const Key('home-in-app-reminder')), findsNothing);
+      expect(reminders.checks, 0);
+    });
   });
 }
 

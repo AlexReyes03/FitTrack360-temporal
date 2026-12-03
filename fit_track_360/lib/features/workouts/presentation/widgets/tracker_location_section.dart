@@ -21,6 +21,9 @@ class TrackerLocationSection extends StatelessWidget {
     this.onModeChanged,
     this.onRequestGps,
     this.onManualZoneChanged,
+    this.notice,
+    this.hasGpsLocation = false,
+    this.onClearGps,
   });
 
   final TrackerLocationMode mode;
@@ -29,6 +32,13 @@ class TrackerLocationSection extends StatelessWidget {
   final ValueChanged<TrackerLocationMode>? onModeChanged;
   final VoidCallback? onRequestGps;
   final ValueChanged<String>? onManualZoneChanged;
+
+  /// Aviso de permiso denegado o GPS apagado, con su alternativa (P2).
+  final Widget? notice;
+
+  /// Hay una ubicación GPS capturada que se puede quitar.
+  final bool hasGpsLocation;
+  final VoidCallback? onClearGps;
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +68,9 @@ class TrackerLocationSection extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Elige si deseas registrar el lugar por GPS o escribir la zona manualmente.',
+            'Elige si deseas registrar el lugar por GPS (ubicación '
+            'aproximada, solo al tocar «Usar ubicación actual») o escribir '
+            'la zona manualmente.',
             style: AppTypography.caption,
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -112,6 +124,20 @@ class TrackerLocationSection extends StatelessWidget {
                     size: SecondaryButtonSize.compact,
                     onPressed: onRequestGps,
                   ),
+                  if (hasGpsLocation && onClearGps != null) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    SecondaryButton(
+                      key: const Key('tracker-clear-gps'),
+                      label: 'Quitar ubicación',
+                      icon: Icons.location_off_outlined,
+                      size: SecondaryButtonSize.compact,
+                      onPressed: onClearGps,
+                    ),
+                  ],
+                  if (notice != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    notice!,
+                  ],
                 ],
               ),
             )

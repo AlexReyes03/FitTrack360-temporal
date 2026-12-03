@@ -106,6 +106,9 @@ class TrackerPage extends StatefulWidget {
     this.notesError,
     this.locationMode = TrackerLocationMode.gps,
     this.gpsStatusLabel = 'Sin ubicación capturada todavía',
+    this.locationNotice,
+    this.hasGpsLocation = false,
+    this.onClearGps,
     this.manualZoneController,
     this.initialManualZone = '',
     this.finishLabel = trackerFinishLabel,
@@ -155,6 +158,11 @@ class TrackerPage extends StatefulWidget {
   final String? notesError;
   final TrackerLocationMode locationMode;
   final String gpsStatusLabel;
+
+  /// Aviso de permiso o GPS apagado debajo del estado (P2).
+  final Widget? locationNotice;
+  final bool hasGpsLocation;
+  final VoidCallback? onClearGps;
   final TextEditingController? manualZoneController;
   final String initialManualZone;
   final String finishLabel;
@@ -337,6 +345,9 @@ class _TrackerPageState extends State<TrackerPage> {
                   mode: activeLocationMode,
                   manualZoneController: _manualZoneController,
                   gpsStatusLabel: widget.gpsStatusLabel,
+                  notice: widget.locationNotice,
+                  hasGpsLocation: widget.hasGpsLocation,
+                  onClearGps: widget.onClearGps,
                   onModeChanged: _handleLocationModeChanged,
                   onRequestGps: widget.onRequestGps ?? _noop,
                   onManualZoneChanged: widget.onManualZoneChanged,

@@ -15,18 +15,23 @@ void main() {
   late FakeProgressPhotosRepository repo;
   late ProgressPhotoSessionStore store;
   late List<ImageSource> sources;
+  late int cameraRequests;
+  late int settingsOpened;
   Object? comparisonExtra;
 
   setUp(() {
     repo = FakeProgressPhotosRepository();
     store = ProgressPhotoSessionStore();
     sources = [];
+    cameraRequests = 0;
+    settingsOpened = 0;
     comparisonExtra = null;
   });
 
   Future<GoRouter> pumpPage(
     WidgetTester tester, {
     PermissionStatus camera = PermissionStatus.granted,
+    PermissionStatus current = PermissionStatus.denied,
   }) async {
     final router = GoRouter(
       initialLocation: '/app',
@@ -40,7 +45,15 @@ void main() {
           builder: (context, state) => ProgressPhotoPage(
             photos: repo,
             photoSession: store,
-            requestCameraPermission: () async => camera,
+            cameraPermissionStatus: () async => current,
+            requestCameraPermission: () async {
+              cameraRequests++;
+              return camera;
+            },
+            openSettings: () async {
+              settingsOpened++;
+              return true;
+            },
             pickPhoto: (source) async {
               sources.add(source);
               return XFile('/tmp/progreso.jpg');
@@ -114,17 +127,63 @@ void main() {
     },
   );
 
+  Future<void> continueRationale(WidgetTester tester) async {
+    expect(find.text('¿Usar la cámara?'), findsOneWidget);
+    expect(find.text('Si no lo permites'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('permission-rationale-continue')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('P1 concedido: pantalla previa y luego abre la cámara', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+
+    await choose(tester, 'Cámara');
+    expect(cameraRequests, 0, reason: 'la pantalla previa va antes');
+    await continueRationale(tester);
+
+    expect(cameraRequests, 1);
+    expect(sources, [ImageSource.camera]);
+    expect(find.text('Foto guardada'), findsOneWidget);
+  });
+
+  testWidgets('P1 ya concedido: no repite la pantalla previa', (tester) async {
+    await pumpPage(tester, current: PermissionStatus.granted);
+
+    await choose(tester, 'Cámara');
+
+    expect(find.text('¿Usar la cámara?'), findsNothing);
+    expect(sources, [ImageSource.camera]);
+  });
+
+  testWidgets('P1 «Ahora no» no pide el permiso ni muestra aviso', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+
+    await choose(tester, 'Cámara');
+    await tester.tap(find.byKey(const Key('permission-rationale-cancel')));
+    await tester.pumpAndSettle();
+
+    expect(cameraRequests, 0);
+    expect(sources, isEmpty);
+    expect(find.byType(PermissionDeniedNotice), findsNothing);
+  });
+
   testWidgets('permiso de cámara denegado usa PermissionDeniedNotice', (
     tester,
   ) async {
     await pumpPage(tester, camera: PermissionStatus.denied);
 
     await choose(tester, 'Cámara');
+    await continueRationale(tester);
 
     expect(sources, isEmpty);
     expect(find.byType(PermissionDeniedNotice), findsOneWidget);
     expect(find.text('Permiso de cámara denegado'), findsOneWidget);
     expect(find.text('Abrir ajustes'), findsNothing);
+    expect(find.text('Reintentar con la cámara'), findsOneWidget);
 
     await tester.tap(find.text('Elegir de la galería'));
     await tester.pumpAndSettle();
@@ -140,8 +199,30 @@ void main() {
     await pumpPage(tester, camera: PermissionStatus.permanentlyDenied);
 
     await choose(tester, 'Cámara');
+    await continueRationale(tester);
 
     expect(find.byType(PermissionDeniedNotice), findsOneWidget);
+    expect(find.textContaining('El sistema ya no pregunta'), findsOneWidget);
+    await tester.tap(find.text('Abrir ajustes'));
+    await tester.pumpAndSettle();
+    expect(settingsOpened, 1);
+    // La galería sigue disponible (degradación).
+    expect(find.text('Elegir de la galería'), findsOneWidget);
+  });
+
+  testWidgets('ya denegado para siempre: sin pantalla previa ni diálogo', (
+    tester,
+  ) async {
+    await pumpPage(
+      tester,
+      current: PermissionStatus.permanentlyDenied,
+      camera: PermissionStatus.permanentlyDenied,
+    );
+
+    await choose(tester, 'Cámara');
+
+    expect(find.text('¿Usar la cámara?'), findsNothing);
+    expect(cameraRequests, 0);
     expect(find.text('Abrir ajustes'), findsOneWidget);
   });
 

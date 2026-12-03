@@ -10,6 +10,8 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/connectivity_service.dart';
+import '../../../core/permissions/permission_flow.dart';
+import '../../../core/permissions/permission_rationale.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/permission_denied_notice.dart';
 import '../../../design_system/components/page_header.dart';
@@ -40,6 +42,8 @@ class ProgressPhotoPage extends StatefulWidget {
     this.photoSession,
     this.pickPhoto,
     this.requestCameraPermission,
+    this.cameraPermissionStatus,
+    this.openSettings,
     this.connectivityService,
   });
 
@@ -49,6 +53,13 @@ class ProgressPhotoPage extends StatefulWidget {
   final ProgressPhotoSessionStore? photoSession;
   final PickProgressPhoto? pickPhoto;
   final Future<PermissionStatus> Function()? requestCameraPermission;
+
+  /// Estado actual del permiso de cámara, sin preguntar; inyectable en
+  /// pruebas. Decide si se muestra la pantalla previa.
+  final Future<PermissionStatus> Function()? cameraPermissionStatus;
+
+  /// Abre los ajustes de la app en el sistema; inyectable en pruebas.
+  final Future<bool> Function()? openSettings;
 
   /// Fuente de conectividad del aviso sin conexión; inyectable en pruebas.
   final ConnectivityService? connectivityService;
@@ -123,21 +134,33 @@ class _ProgressPhotoPageState extends State<ProgressPhotoPage> {
     }
   }
 
+  /// P1: pantalla previa, permiso del sistema y tres estados. «Ahora no» en
+  /// la pantalla previa no muestra aviso: la galería sigue disponible.
   Future<void> _pickFromCamera() async {
-    final status =
-        await (widget.requestCameraPermission ?? Permission.camera.request)();
+    final outcome = await requestPermissionInContext(
+      context: context,
+      rationale: PermissionRationales.camera,
+      status: widget.cameraPermissionStatus ?? () => Permission.camera.status,
+      request: widget.requestCameraPermission ?? Permission.camera.request,
+    );
     if (!mounted) return;
-    if (status.isGranted || status.isLimited) {
-      setState(() => _cameraDenial = _CameraDenial.none);
-      await _pickAndUpload(ImageSource.camera);
-      return;
+    switch (outcome) {
+      case PermissionOutcome.granted:
+        setState(() => _cameraDenial = _CameraDenial.none);
+        await _pickAndUpload(ImageSource.camera);
+      case PermissionOutcome.denied:
+        setState(() {
+          _error = null;
+          _cameraDenial = _CameraDenial.denied;
+        });
+      case PermissionOutcome.permanentlyDenied:
+        setState(() {
+          _error = null;
+          _cameraDenial = _CameraDenial.permanent;
+        });
+      case PermissionOutcome.dismissed:
+        break;
     }
-    setState(() {
-      _error = null;
-      _cameraDenial = status.isPermanentlyDenied
-          ? _CameraDenial.permanent
-          : _CameraDenial.denied;
-    });
   }
 
   Future<void> _pickFromGallery() async {
@@ -269,17 +292,22 @@ class _ProgressPhotoPageState extends State<ProgressPhotoPage> {
         PermissionDeniedNotice(
           title: 'Permiso de cámara denegado',
           message: _cameraDenial == _CameraDenial.permanent
-              ? 'Puedes elegir una foto de la galería o habilitar la cámara '
-                    'desde los ajustes del dispositivo.'
+              ? 'El sistema ya no pregunta por la cámara. Para usarla, toca '
+                    '«Abrir ajustes» y activa Cámara para FitTrack360. '
+                    'Mientras, puedes elegir una foto de la galería.'
               : 'Puedes elegir una foto de la galería o volver a intentarlo '
-                    'con la cámara.',
+                    'con la cámara y permitir el acceso.',
           icon: Icons.no_photography_outlined,
           actionLabel: 'Elegir de la galería',
           onAction: _busy ? null : _pickFromGallery,
           secondaryActionLabel: _cameraDenial == _CameraDenial.permanent
               ? 'Abrir ajustes'
-              : null,
-          onSecondaryAction: openAppSettings,
+              : 'Reintentar con la cámara',
+          onSecondaryAction: _busy
+              ? null
+              : _cameraDenial == _CameraDenial.permanent
+              ? () => (widget.openSettings ?? openAppSettings)()
+              : _pickFromCamera,
         ),
       ],
       if (_error != null) ...[

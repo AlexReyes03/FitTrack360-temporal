@@ -17,14 +17,21 @@ import '../domain/user_profile.dart';
 
 /// Textos de P3 según `docs/permisos.md` («Si se niega»).
 const reminderDeniedMessage =
-    'Sin permiso no podemos enviarte el recordatorio. La app sigue '
-    'funcionando y te lo mostraremos al abrirla.';
+    'Sin permiso no podemos avisarte fuera de la app. El recordatorio queda '
+    'activo y te lo mostramos en Inicio si abres la app a partir de las '
+    '20:00.';
 const reminderPermanentlyDeniedMessage =
-    'Las notificaciones están apagadas en el sistema. Actívalas en los '
-    'ajustes para recibir el recordatorio.';
+    'Las notificaciones de FitTrack360 están apagadas en el sistema. El '
+    'recordatorio queda activo dentro de la app (en Inicio, a partir de las '
+    '20:00); para recibirlo como notificación, actívalas en los ajustes.';
 const biometricFailedMessage =
-    'No se pudo verificar tu identidad. El desbloqueo con biometría sigue '
-    'desactivado; puedes usar tu contraseña.';
+    'No se pudo verificar tu identidad. La confirmación con biometría sigue '
+    'desactivada; puedes confirmar como siempre.';
+const biometricBlockedMessage =
+    'El sistema no permite usar tu huella o rostro con FitTrack360. Revisa '
+    'que tengas una registrada y permite Face ID a la app en los ajustes.';
+const biometricDeleteFailedMessage =
+    'No se pudo verificar tu identidad. Tu cuenta no se eliminó.';
 const exportUnavailableMessage =
     'La exportación aún no está disponible. Intenta más tarde.';
 const exportShareFailedMessage =
@@ -68,10 +75,6 @@ class ProfileFeedback {
   final ProfileFeedbackKind kind;
 }
 
-/// Hora local del recordatorio diario (P3, programación inexacta).
-const reminderHour = 20;
-const reminderMinute = 0;
-
 class ProfileViewModel extends ChangeNotifier {
   ProfileViewModel({
     required ProfileRepository profileRepository,
@@ -113,7 +116,21 @@ class ProfileViewModel extends ChangeNotifier {
   /// Resumen histórico del último GET; el PATCH no lo trae y no lo borra.
   int? workoutCount;
   bool reminderSupported = false;
-  bool biometricAvailable = false;
+
+  /// Estado del permiso de notificaciones del sistema (P3). Con el
+  /// recordatorio activo y sin permiso, la vista avisa que solo se muestra
+  /// dentro de la app (regla 5).
+  ReminderPermission reminderPermission = ReminderPermission.denied;
+
+  /// O1: `unsupported` oculta la opción; `needsSetup` la muestra deshabilitada
+  /// con su explicación.
+  BiometricAvailability biometricAvailability =
+      BiometricAvailability.unsupported;
+  bool get biometricAvailable =>
+      biometricAvailability == BiometricAvailability.available;
+
+  /// La biometría quedó bloqueada por el sistema: se ofrece abrir ajustes.
+  bool showBiometricSettings = false;
   Map<String, String> fieldErrors = const {};
 
   /// Regla de guardado: el formulario (nombre, metas y descanso) se guarda
@@ -164,8 +181,76 @@ class ProfileViewModel extends ChangeNotifier {
       workoutCount = null; // El resumen se omite si el API no responde.
     }
     reminderSupported = await _safe(_reminders.isSupported);
-    biometricAvailable = await _safe(_biometrics.isAvailable);
+    await _readReminderPermission();
+    biometricAvailability = await _readBiometricAvailability();
     _notify();
+  }
+
+  /// El recordatorio está activo pero las notificaciones del sistema no:
+  /// solo se muestra dentro de la app.
+  bool get reminderOnlyInApp =>
+      reminderSupported &&
+      (profile?.preferences.notificationsEnabled ?? false) &&
+      reminderPermission != ReminderPermission.granted;
+
+  /// Vuelve a leer los permisos al regresar de los ajustes del sistema. Si el
+  /// recordatorio estaba activo y ahora hay permiso, lo programa.
+  Future<void> refreshDevicePermissions() async {
+    if (profile == null) return;
+    final before = reminderPermission;
+    await _readReminderPermission();
+    biometricAvailability = await _readBiometricAvailability();
+    if (reminderPermission == ReminderPermission.granted) {
+      showOpenSettings = false;
+      if (before != ReminderPermission.granted &&
+          (profile?.preferences.notificationsEnabled ?? false)) {
+        await _scheduleReminder();
+      }
+    }
+    if (biometricAvailable) showBiometricSettings = false;
+    _notify();
+  }
+
+  Future<void> _readReminderPermission() async {
+    if (!reminderSupported) return;
+    try {
+      reminderPermission = await _reminders.checkPermission();
+    } catch (_) {
+      reminderPermission = ReminderPermission.denied;
+    }
+    if (reminderOnlyInApp &&
+        reminderPermission == ReminderPermission.permanentlyDenied) {
+      showOpenSettings = true;
+    }
+  }
+
+  Future<BiometricAvailability> _readBiometricAvailability() async {
+    try {
+      return await _biometrics.availability();
+    } catch (_) {
+      return BiometricAvailability.unsupported;
+    }
+  }
+
+  Future<void> _scheduleReminder() async {
+    try {
+      await _reminders.scheduleDaily(
+        hour: reminderHour,
+        minute: reminderMinute,
+      );
+    } catch (_) {
+      // Sin plugin el recordatorio sigue dentro de la app.
+    }
+  }
+
+  /// Estado del permiso antes de activar el recordatorio: la vista muestra la
+  /// pantalla previa solo si el sistema va a preguntar.
+  Future<ReminderPermission> reminderPermissionStatus() async {
+    try {
+      return await _reminders.checkPermission();
+    } catch (_) {
+      return ReminderPermission.denied;
+    }
   }
 
   /// Vuelve a leer solo el resumen de sesiones (QA-07, #294).
@@ -322,15 +407,15 @@ class ProfileViewModel extends ChangeNotifier {
       return;
     }
     final permission = await _reminders.requestPermission();
+    reminderPermission = permission;
+    // Con o sin permiso el recordatorio queda activo: sin permiso se muestra
+    // dentro de la app (Inicio), que es la degradación de P3.
+    final saved = await _savePreferences(
+      current.preferences.copyWith(notificationsEnabled: true),
+    );
     switch (permission) {
       case ReminderPermission.granted:
-        await _reminders.scheduleDaily(
-          hour: reminderHour,
-          minute: reminderMinute,
-        );
-        final saved = await _savePreferences(
-          current.preferences.copyWith(notificationsEnabled: true),
-        );
+        await _scheduleReminder();
         if (saved) {
           await _syncPush(
             notificationsEnabled: true,
@@ -338,16 +423,20 @@ class ProfileViewModel extends ChangeNotifier {
           );
         }
       case ReminderPermission.denied:
-        _setFeedback(
-          preferences: const ProfileFeedback.warning(reminderDeniedMessage),
-        );
+        if (saved) {
+          _setFeedback(
+            preferences: const ProfileFeedback.warning(reminderDeniedMessage),
+          );
+        }
       case ReminderPermission.permanentlyDenied:
-        _setFeedback(
-          preferences: const ProfileFeedback.warning(
-            reminderPermanentlyDeniedMessage,
-          ),
-        );
-        showOpenSettings = true;
+        if (saved) {
+          _setFeedback(
+            preferences: const ProfileFeedback.warning(
+              reminderPermanentlyDeniedMessage,
+            ),
+          );
+          showOpenSettings = true;
+        }
     }
     _notify();
   }
@@ -359,18 +448,21 @@ class ProfileViewModel extends ChangeNotifier {
     final current = profile;
     if (current == null || !biometricAvailable || updatingPreferences) return;
     _setFeedback(preferences: null);
+    showBiometricSettings = false;
     if (enabled) {
-      var ok = false;
-      try {
-        ok = await _biometrics.authenticate(
-          reason: 'Confirma tu identidad para activar el desbloqueo.',
-        );
-      } catch (_) {
-        ok = false;
-      }
-      if (!ok) {
+      final result = await _biometrics.authenticate(
+        reason: 'Confirma tu identidad para activar la biometría.',
+      );
+      if (result != BiometricResult.success) {
+        final blocked = result == BiometricResult.blocked;
+        showBiometricSettings = blocked;
+        if (blocked) {
+          biometricAvailability = await _readBiometricAvailability();
+        }
         _setFeedback(
-          preferences: const ProfileFeedback.warning(biometricFailedMessage),
+          preferences: ProfileFeedback.warning(
+            blocked ? biometricBlockedMessage : biometricFailedMessage,
+          ),
         );
         _notify();
         return;
@@ -379,6 +471,30 @@ class ProfileViewModel extends ChangeNotifier {
     await _savePreferences(
       current.preferences.copyWith(biometricEnabled: enabled),
     );
+  }
+
+  Future<void> openBiometricSettings() => _biometrics.openSystemSettings();
+
+  /// O1: antes de eliminar la cuenta, si la persona activó la biometría y el
+  /// equipo la permite, el sistema confirma su identidad. Sin biometría (o
+  /// bloqueada por el sistema) se confirma solo con el diálogo de la app.
+  Future<bool> confirmSensitiveAction() async {
+    final enabled = profile?.preferences.biometricEnabled ?? false;
+    if (!enabled || !biometricAvailable) return true;
+    final result = await _biometrics.authenticate(
+      reason: 'Confirma tu identidad para eliminar tu cuenta.',
+    );
+    switch (result) {
+      case BiometricResult.success:
+      case BiometricResult.blocked:
+        return true;
+      case BiometricResult.failed:
+        _setFeedback(
+          data: const ProfileFeedback.warning(biometricDeleteFailedMessage),
+        );
+        _notify();
+        return false;
+    }
   }
 
   /// Exporta y comparte el JSON como archivo (O10).

@@ -115,6 +115,7 @@ void main() {
             pickCheckInPhoto: (_) async =>
                 XFile('/tmp/image_picker_3F2A9C1E-0B7D.jpg'),
             requestCameraPermission: () async => PermissionStatus.granted,
+            cameraPermissionStatus: () async => PermissionStatus.granted,
           ),
         ),
       );
@@ -636,6 +637,7 @@ void main() {
           home: ProgressShellPage(
             viewModel: vm,
             requestCameraPermission: () async => PermissionStatus.granted,
+            cameraPermissionStatus: () async => PermissionStatus.granted,
             pickCheckInPhoto: (source) async {
               sources.add(source);
               return XFile('/tmp/selfie.jpg');
@@ -667,6 +669,46 @@ void main() {
           home: ProgressShellPage(
             viewModel: vm,
             requestCameraPermission: () async => PermissionStatus.denied,
+            cameraPermissionStatus: () async => PermissionStatus.denied,
+            pickCheckInPhoto: (_) async {
+              picks++;
+              return null;
+            },
+          ),
+        ),
+      );
+      await openPhotoSheet(tester);
+      await tester.tap(find.text('Cámara'));
+      await tester.pumpAndSettle();
+      // Pantalla previa (regla 2) antes del diálogo del sistema.
+      expect(find.text('¿Usar la cámara?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('permission-rationale-continue')));
+      await tester.pumpAndSettle();
+
+      expect(picks, 0);
+      expect(find.textContaining('Permiso de cámara denegado'), findsOneWidget);
+    });
+
+    testWidgets('denegado para siempre: avisa y ofrece «Abrir ajustes»', (
+      tester,
+    ) async {
+      final vm = ProgressViewModel(photos: FakeProgressPhotosRepository());
+      addTearDown(vm.dispose);
+      var picks = 0;
+      var settings = 0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ProgressShellPage(
+            viewModel: vm,
+            requestCameraPermission: () async =>
+                PermissionStatus.permanentlyDenied,
+            cameraPermissionStatus: () async =>
+                PermissionStatus.permanentlyDenied,
+            openSettings: () async {
+              settings++;
+              return true;
+            },
             pickCheckInPhoto: (_) async {
               picks++;
               return null;
@@ -678,8 +720,15 @@ void main() {
       await tester.tap(find.text('Cámara'));
       await tester.pumpAndSettle();
 
+      expect(find.text('¿Usar la cámara?'), findsNothing);
       expect(picks, 0);
-      expect(find.textContaining('Permiso de cámara denegado'), findsOneWidget);
+      expect(
+        find.textContaining('La cámara está desactivada para FitTrack360'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Abrir ajustes'));
+      await tester.pumpAndSettle();
+      expect(settings, 1);
     });
 
     testWidgets('«Eliminar» descarta la foto elegida', (tester) async {
@@ -772,4 +821,72 @@ void main() {
       },
     );
   });
+
+  testWidgets(
+    '«Enviar a un contacto» abre O7 con el resumen del rango (sin número)',
+    (tester) async {
+      final vm = ProgressViewModel(
+        photos: FakeProgressPhotosRepository(),
+        metrics: FakeProgressMetricsRepository(
+          series: ProgressSeries(
+            from: null,
+            to: null,
+            count: 2,
+            latest: null,
+            points: [
+              ProgressSeriesPoint(
+                id: 'm1',
+                date: '2026-11-01',
+                measuredAt: DateTime.utc(2026, 11, 1, 12),
+                weightKg: 75.6,
+              ),
+              ProgressSeriesPoint(
+                id: 'm2',
+                date: '2026-11-20',
+                measuredAt: DateTime.utc(2026, 11, 20, 12),
+                weightKg: 74.2,
+              ),
+            ],
+          ),
+        ),
+      );
+      addTearDown(vm.dispose);
+      Object? openedWith;
+
+      final router = GoRouter(
+        initialLocation: '/app/progreso',
+        routes: [
+          GoRoute(
+            path: '/app/progreso',
+            builder: (context, state) => ProgressShellPage(viewModel: vm),
+            routes: [
+              GoRoute(
+                path: 'enviar',
+                builder: (context, state) {
+                  openedWith = state.extra;
+                  return const Scaffold(body: Text('enviar'));
+                },
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+
+      final button = find.byKey(const Key('progress-send-to-contact'));
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      expect(find.text('enviar'), findsOneWidget);
+      expect(
+        openedWith,
+        'Mi progreso en FitTrack360 (últimos 30 días): peso actual 74.2 kg, '
+        '\u22121.4 kg en el periodo.',
+      );
+    },
+  );
 }

@@ -214,6 +214,7 @@ void main() {
           photoSession: ProgressPhotoSessionStore(),
           connectivityService: connectivity,
           requestCameraPermission: () async => PermissionStatus.granted,
+          cameraPermissionStatus: () async => PermissionStatus.granted,
           pickPhoto: (source) async => XFile('/tmp/progreso.jpg'),
         ),
       );

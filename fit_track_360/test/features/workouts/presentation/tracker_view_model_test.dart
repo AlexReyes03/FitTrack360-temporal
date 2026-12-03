@@ -42,12 +42,33 @@ class _Storage implements SessionStorage {
 }
 
 class _FakeLocation implements TrackerLocationProvider {
-  _FakeLocation({this.fix});
+  _FakeLocation({this.fix, this.issue = TrackerLocationIssue.unavailable});
 
   TrackerGpsFix? fix;
+  TrackerLocationIssue issue;
+  TrackerLocationAccess access = TrackerLocationAccess.needsPrompt;
+  int appSettingsOpened = 0;
+  int locationSettingsOpened = 0;
 
   @override
-  Future<TrackerGpsFix?> getApproximateLocation() async => fix;
+  Future<TrackerLocationResult> getApproximateLocation() async => fix == null
+      ? TrackerLocationResult.failed(issue)
+      : TrackerLocationResult.found(fix!);
+
+  @override
+  Future<TrackerLocationAccess> checkAccess() async => access;
+
+  @override
+  Future<bool> openAppSettings() async {
+    appSettingsOpened++;
+    return true;
+  }
+
+  @override
+  Future<bool> openLocationSettings() async {
+    locationSettingsOpened++;
+    return true;
+  }
 }
 
 ApiWorkoutsRepository _api(MockClient client, {SessionStorage? storage}) =>
@@ -191,8 +212,84 @@ void main() {
     addTearDown(vm.dispose);
 
     await vm.requestGpsLocation();
-    expect(vm.locationMode, TrackerLocationMode.manualZone);
+    // El modo sigue en GPS para que se vea el aviso con «Escribir la zona».
+    expect(vm.locationMode, TrackerLocationMode.gps);
+    expect(vm.locationIssue, TrackerLocationIssue.unavailable);
     expect(vm.gpsStatusLabel, contains('zona manual'));
+    expect(vm.capturedLocation, isNull);
+
+    vm.useManualZone();
+    expect(vm.locationMode, TrackerLocationMode.manualZone);
+    expect(vm.locationIssue, isNull);
+  });
+
+  group('P2 tres estados y GPS apagado', () {
+    TrackerViewModel vmWith(_FakeLocation location) => TrackerViewModel(
+      repository: _api(MockClient((_) async => http.Response('[]', 200))),
+      exerciseId: '0001',
+      exerciseName: 'Press',
+      locationProvider: location,
+      autoStartSessionTimer: false,
+    );
+
+    test(
+      'concedido: guarda la ubicación aproximada y se puede quitar',
+      () async {
+        final vm = vmWith(
+          _FakeLocation(
+            fix: const TrackerGpsFix(latitude: 18.85, longitude: -99.2),
+          ),
+        );
+        addTearDown(vm.dispose);
+        await vm.requestGpsLocation();
+        expect(vm.locationIssue, isNull);
+        expect(vm.capturedLocation, '18.8500, -99.2000');
+        vm.clearGpsLocation();
+        expect(vm.capturedLocation, isNull);
+        expect(vm.gpsStatusLabel, 'Sin ubicación capturada todavía');
+      },
+    );
+
+    final cases = {
+      TrackerLocationIssue.denied: 'No diste permiso de ubicación.',
+      TrackerLocationIssue.permanentlyDenied:
+          'La ubicación está desactivada para FitTrack360.',
+      TrackerLocationIssue.serviceDisabled:
+          'La ubicación del dispositivo está apagada.',
+    };
+    cases.forEach((issue, label) {
+      test('${issue.name}: avisa sin capturar ubicación', () async {
+        final vm = vmWith(_FakeLocation(issue: issue));
+        addTearDown(vm.dispose);
+        await vm.requestGpsLocation();
+        expect(vm.locationIssue, issue);
+        expect(vm.gpsStatusLabel, label);
+        expect(vm.capturedLocation, isNull);
+        expect(vm.locatingGps, isFalse);
+      });
+    });
+
+    test('abre ajustes de la app o de ubicación según el caso', () async {
+      final location = _FakeLocation();
+      final vm = vmWith(location);
+      addTearDown(vm.dispose);
+      await vm.openLocationAppSettings();
+      await vm.openSystemLocationSettings();
+      expect(location.appSettingsOpened, 1);
+      expect(location.locationSettingsOpened, 1);
+      expect(await vm.checkLocationAccess(), TrackerLocationAccess.needsPrompt);
+    });
+
+    test('la zona manual sigue disponible tras una negativa', () async {
+      final vm = vmWith(
+        _FakeLocation(issue: TrackerLocationIssue.permanentlyDenied),
+      );
+      addTearDown(vm.dispose);
+      await vm.requestGpsLocation();
+      vm.useManualZone();
+      vm.updateManualZone('Gimnasio Norte');
+      expect(vm.capturedLocation, 'Gimnasio Norte');
+    });
   });
 
   test('finalizar persiste series y devuelve el id de sesion', () async {

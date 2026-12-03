@@ -166,6 +166,36 @@ describe('Privacidad', () => {
       exportSelects,
     };
   }
+  it('H-19f de QA7: el aviso usa lenguaje claro y conserva lo que informa', () => {
+    const { service } = setup();
+    const text = service
+      .notice()
+      .sections.map((section) => section.text)
+      .join(' ');
+    // Sin jerga técnica.
+    expect(text).not.toMatch(/\bAPI\b|EXIF|reencod|Firebase Auth/i);
+    // Qué datos.
+    for (const data of [
+      'nombre',
+      'correo',
+      'sesiones de entrenamiento',
+      'series',
+      'rutinas',
+      'comidas',
+      'medidas corporales',
+      'fotos',
+    ]) {
+      expect(text).toContain(data);
+    }
+    // Para qué, dónde, quién gestiona el acceso y cómo exportar o borrar.
+    expect(text).toContain('para mostrarte tu historial');
+    expect(text).toContain('servidor de FitTrack360');
+    expect(text).toContain('quitamos los datos ocultos');
+    expect(text).toContain('Firebase');
+    expect(text).toContain('«Exportar mis datos»');
+    expect(text).toContain('«Eliminar mi cuenta»');
+  });
+
   it('publica la versión actual sin marcadores y la exige al registrarse', async () => {
     const { service } = setup();
     expect(service.notice().version).toBe('2');

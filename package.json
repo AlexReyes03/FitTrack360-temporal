@@ -12,6 +12,7 @@
     "test:api": "pnpm --dir fit_track_api run test",
     "test:app": "cd fit_track_360 && flutter test",
     "test:integration": "node scripts/test-integration.mjs",
+    "release:android": "node scripts/release-android.mjs",
     "test:scripts": "node --test \"scripts/__tests__/*.test.mjs\"",
     "install:app": "dart pub get -C fit_track_360",
     "lint": "pnpm run lint:api && pnpm run lint:app",

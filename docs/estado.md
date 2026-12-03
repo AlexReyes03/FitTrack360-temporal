@@ -1,6 +1,6 @@
 # Estado del proyecto — FitTrack360
 
-> **Última actualización:** 2026-12-03 · **Actualizó:** Daniela Carrate (O7 #348: contacto y mensaje; antes, DEF-01 #345, QA-15 #342, NUBE-01 #347, QA-12 #336, QA-14 #338 y QA-13 #337)
+> **Última actualización:** 2026-12-03 · **Actualizó:** Daniela Carrate (O7 #348: contacto y mensaje; antes, REL-01 #343, DEF-01 #345, QA-15 #342, NUBE-01 #347, QA-12 #336, QA-14 #338 y QA-13 #337)
 > Actualiza la fecha y tu nombre cada vez que edites. Describe solo lo que está en `main` o en un PR abierto; no adelantes avance.
 
 ## Qué hay
@@ -20,6 +20,8 @@ Integrado en `main`:
 - En PR abierto, O7 (#348): «Enviar a un contacto» en Progreso abre `/app/progreso/enviar`: selector de contactos del sistema (`system_contact_picker`, sin `READ_CONTACTS`) o número escrito a mano (normalizado a +52), resumen del rango prellenado y botones WhatsApp (`https://wa.me/`), SMS (`sms:`) y Llamar (`tel:`, sin `CALL_PHONE`) con `url_launcher`; si no hay WhatsApp o SMS se ofrece «Compartir» (O10). El número no se guarda ni se sube. El manifiesto quita `READ_CONTACTS` y `CALL_PHONE` y declara `<queries>`; `Info.plist` lleva `LSApplicationQueriesSchemes`. Fila O7 y paquetes en `docs/permisos.md`; capturas del simulador iOS en `docs/evidencias/o7/`.
 
 Integrado en `main` (NUBE-01, #347, PR #351): la API y Postgres están desplegados en AWS (EC2 `t3.micro` del Learner Lab, us-east-1) con Docker Compose de producción, IP elástica y HTTPS de Let's Encrypt vía Caddy en `https://184-196-120-221.sslip.io`. Solo 80/443 son públicos; SSH solo desde la IP de quien administra; Postgres sin puerto público. Las fotos van a un bucket S3 privado y cifrado (`STORAGE_DRIVER=s3`, `S3StorageDriver` con pruebas de contrato compartidas con el driver local); migraciones y seed corren en cada despliegue; respaldo diario `pg_dump` a S3 con restauración documentada. La app de release usa `fit_track_360/env/prod.json`. Scripts en `deploy/` y guía completa (arquitectura, costos, cómo volver a levantar el laboratorio y troubleshooting) en `docs/despliegue.md`. Pendiente: subir los secretos reales de Firebase y USDA (`deploy/push-secrets.sh`) y probar registro, login y foto desde la app de release.
+
+Integrado en `main` (REL-01, #343, PR #350): versión **1.0.0+2** (SemVer + build, `docs/planeacion/versionamiento.md`, `CHANGELOG.md`) y expediente de distribución en `docs/distribucion/` (H7). `node scripts/release-android.mjs` construye el AAB y el APK release firmados con la upload key (ofuscados), verifica la firma con `apksigner`/`jarsigner`, calcula SHA-256 y regenera `docs/distribucion/artefactos.md`; los artefactos quedan fuera del repo en `../fittrack360-release/<versión>/`. Incluye los procedimientos interno (APK + hash, Firebase App Distribution), privado (pistas de Google Play, sin cuenta) y público (ficha, ícono 512, gráfico de funciones, 8 capturas, IARC, Seguridad de los datos, política de privacidad y página de eliminación de cuenta para GitHub Pages), además de iOS/TestFlight y AppGallery. La release toma la URL del API solo de `fit_track_360/env/prod.json` (NUBE-01). Pendiente del equipo: paquete definitivo distinto de `com.example` antes de subir a una tienda, correo de contacto y activar GitHub Pages.
 
 Integrado en `main` (QA-13, #337, PR #339): copy y formatos de la QA7 según `docs/copy/glosario.md`. Fechas del detalle de sesión como «3 dic 2026, 11:55», coma de miles en contadores y cotas, signo «−» y «0 lb» en Progreso, avisos `SYSTEM` como «Aviso general», «Iniciar entrenamiento», rutina vacía con el botón deshabilitado, diálogos destructivos como pregunta y la marca «FitTrack360» en iOS y Android. Excepciones documentadas en el glosario: la pestaña «Entrenos» (nombre accesible «Entrenamientos») y la tarjeta «Entrenar ahora» de Inicio.
 
@@ -46,7 +48,7 @@ Según `docs/plans/plan-maestro-fittrack360.md`:
 - [ ] F2 en adelante: workouts, meals, progreso, catálogo de ejercicios.
 - [ ] Capacidades P1, P2, P3 y optativas O1, O5, O7, O10 (ver `docs/permisos.md`).
 - [ ] Pruebas mínimas: 8 unitarias, 4 de widget y 1 de integración, con un solo comando. Integrado en `main` (QA-15, #342, PR #349): ver [`docs/pruebas.md`](pruebas.md), sección 9.
-- [ ] `docs/planeacion`, `docs/distribucion/` (`docs/pruebas.md` integrado en `main`, QA-15).
+- [ ] `docs/planeacion`; `docs/pruebas.md` integrado en `main` (QA-15). `docs/distribucion/` integrado en `main` (REL-01, #343, PR #350).
 
 ## Autenticación actual (Firebase Auth)
 

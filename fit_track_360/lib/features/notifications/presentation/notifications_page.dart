@@ -9,6 +9,7 @@ import '../../../core/network/connectivity_service.dart';
 import '../../../core/widgets/app_refresh_indicator.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/remote_state_views.dart';
+import '../../auth/data/auth_api.dart';
 import '../../../design_system/components/app_snack_bar.dart';
 import '../../../design_system/components/glass_dialog.dart';
 import '../../../design_system/components/glass_surface.dart';
@@ -77,16 +78,21 @@ class _NotificationsPageState extends State<NotificationsPage> {
       }
     }
     final viewModel = _viewModel;
-    if (viewModel != null &&
-        !_didTriggerInitialLoad &&
-        (!viewModel.hasLoaded || viewModel.sessionExpired)) {
+    if (viewModel != null && !_didTriggerInitialLoad) {
       _didTriggerInitialLoad = true;
       scheduleMicrotask(() {
         if (!mounted) return;
-        if (viewModel.sessionExpired) {
-          viewModel.clearOnLogout();
+        if (!viewModel.hasLoaded || viewModel.sessionExpired) {
+          if (viewModel.sessionExpired) {
+            viewModel.clearOnLogout();
+          }
+          unawaited(viewModel.load());
+          return;
         }
-        unawaited(viewModel.load());
+        // QA-12 (H-03): la lista ya cargada (aunque esté vacía) se vuelve a
+        // pedir al abrir la vista, conservándola; si falla, se avisa en vez
+        // de mostrar en silencio lo de antes.
+        unawaited(viewModel.refresh());
       });
     }
     _handleViewModelChanged();
@@ -255,8 +261,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     viewModel: viewModel,
                     onDeleteAll: _confirmDeleteAll,
                   ),
-                  if (viewModel.refreshError != null)
-                    _RefreshErrorNotice(onRetry: viewModel.refresh),
+                  // Con la lista vacía el error ocupa su lugar (abajo).
+                  if (viewModel.refreshError case final error?
+                      when !viewModel.isEmpty)
+                    _RefreshErrorNotice(
+                      error: error,
+                      onRetry: viewModel.refresh,
+                    ),
                   Expanded(
                     child: AppRefreshIndicator(
                       onRefresh: viewModel.refresh,
@@ -484,14 +495,19 @@ class _NotificationList extends StatelessWidget {
       );
     }
 
-    if (viewModel.state is AsyncError<List<AppNotification>> &&
+    // QA-12 (H-03): si la recarga falla y no hay avisos que conservar, se
+    // muestra el error y no «Sin notificaciones», que no se puede confirmar.
+    final refreshFailed = viewModel.refreshError != null;
+    if ((viewModel.state is AsyncError<List<AppNotification>> ||
+            refreshFailed) &&
         viewModel.notifications.isEmpty) {
       return _refreshable(
         RemoteErrorView(
+          key: const Key('notifications-error'),
           icon: Icons.cloud_off_rounded,
           title: 'No se pudieron cargar tus notificaciones',
           message: 'Revisa tu conexión e inténtalo de nuevo.',
-          onRetry: viewModel.load,
+          onRetry: refreshFailed ? viewModel.refresh : viewModel.load,
         ),
       );
     }
@@ -845,12 +861,14 @@ class _MetaPill extends StatelessWidget {
 
 /// Error inline cuando falla una recarga y la lista ya está en pantalla.
 class _RefreshErrorNotice extends StatelessWidget {
-  const _RefreshErrorNotice({required this.onRetry});
+  const _RefreshErrorNotice({required this.error, required this.onRetry});
 
+  final Object error;
   final Future<void> Function() onRetry;
 
   @override
   Widget build(BuildContext context) {
+    final error = this.error;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
@@ -862,7 +880,10 @@ class _RefreshErrorNotice extends StatelessWidget {
         compact: true,
         icon: Icons.cloud_off_rounded,
         title: 'No se pudo actualizar',
-        message: 'Mostramos la última lista cargada.',
+        // Mismo aviso que Comidas: el motivo con el texto del glosario.
+        message: error is AuthApiException
+            ? error.message
+            : apiNetworkErrorMessage,
         onRetry: () => unawaited(onRetry()),
       ),
     );

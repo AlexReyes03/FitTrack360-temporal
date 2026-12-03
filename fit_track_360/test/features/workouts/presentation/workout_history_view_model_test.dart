@@ -128,7 +128,7 @@ void main() {
       await vm.refresh();
 
       expect(_ids(vm), ['s0', 's1']);
-      expect(vm.refreshError, 'No se pudo actualizar el historial.');
+      expect(vm.refreshError, apiNetworkErrorMessage);
     });
 
     test('una respuesta vieja de loadMore se descarta tras refresh', () async {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fit_track_360/core/widgets/app_refresh_indicator.dart';
 import 'package:fit_track_360/core/widgets/offline_banner.dart';
 import 'package:fit_track_360/core/widgets/remote_state_views.dart';
+import 'package:fit_track_360/features/auth/data/auth_api.dart';
 import 'package:fit_track_360/features/notifications/domain/app_notification.dart';
 import 'package:fit_track_360/features/notifications/presentation/notifications_page.dart';
 import 'package:fit_track_360/features/notifications/presentation/notifications_view_model.dart';
@@ -161,5 +162,88 @@ void main() {
       expect(repository.fetchCalls, before + 1);
       expect(find.text('Sin conexión'), findsNothing);
     });
+  });
+
+  group('QA-12 H-03: Notificaciones sin backend', () {
+    Future<void> openWith(
+      WidgetTester tester,
+      NotificationsViewModel viewModel,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: NotificationsPage(
+            viewModel: viewModel,
+            connectivityService: FakeConnectivityService(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('la recarga con datos avisa con el texto del glosario', (
+      tester,
+    ) async {
+      final repository = FakeRefreshNotificationsRepository(
+        seed: refreshSeed(),
+      );
+      await _pump(tester, repository);
+      repository.fetchError = Exception('sin red');
+      await tester.fling(
+        find.text('Nuevo inicio de sesión'),
+        const Offset(0, 400),
+        1000,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('No se pudo actualizar'), findsOneWidget);
+      expect(find.text(apiNetworkErrorMessage), findsOneWidget);
+    });
+
+    testWidgets('al abrir con la lista ya cargada la recarga y, si falla, '
+        'la conserva y avisa', (tester) async {
+      final repository = FakeRefreshNotificationsRepository(
+        seed: refreshSeed(),
+      );
+      final viewModel = NotificationsViewModel(repository: repository);
+      addTearDown(viewModel.dispose);
+      await viewModel.load();
+      final before = repository.fetchCalls;
+      repository.fetchError = Exception('sin red');
+
+      await openWith(tester, viewModel);
+
+      expect(repository.fetchCalls, before + 1);
+      expect(find.text('Nuevo inicio de sesión'), findsOneWidget);
+      expect(find.text('No se pudo actualizar'), findsOneWidget);
+    });
+
+    testWidgets(
+      'con la lista vacía muestra el error, no «Sin notificaciones»',
+      (tester) async {
+        final repository = FakeRefreshNotificationsRepository();
+        final viewModel = NotificationsViewModel(repository: repository);
+        addTearDown(viewModel.dispose);
+        await viewModel.load();
+        repository.fetchError = Exception('sin red');
+
+        await openWith(tester, viewModel);
+
+        expect(find.text('Sin notificaciones'), findsNothing);
+        expect(find.byKey(const Key('notifications-error')), findsOneWidget);
+        expect(
+          find.text('No se pudieron cargar tus notificaciones'),
+          findsOneWidget,
+        );
+        // Un solo aviso de error, no el compacto además del completo.
+        expect(find.text('No se pudo actualizar'), findsNothing);
+
+        repository.fetchError = null;
+        repository.items.addAll(refreshSeed());
+        await tester.tap(find.text('Reintentar'));
+        await tester.pumpAndSettle();
+        expect(find.text('Nuevo inicio de sesión'), findsOneWidget);
+        expect(find.byKey(const Key('notifications-error')), findsNothing);
+      },
+    );
   });
 }

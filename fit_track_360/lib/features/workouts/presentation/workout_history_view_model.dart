@@ -98,7 +98,7 @@ class WorkoutHistoryViewModel extends ChangeNotifier {
       _sessionExpired = true;
     } catch (error) {
       if (_stale(requestId)) return;
-      _refreshError = _message(error, 'No se pudo actualizar el historial.');
+      _refreshError = _message(error, apiNetworkErrorMessage);
     } finally {
       if (!_stale(requestId)) _refreshing = false;
     }

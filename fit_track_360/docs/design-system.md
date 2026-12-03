@@ -166,7 +166,7 @@ Family: system sans (SF Pro / Inter / Segoe / Roboto). Body line-height ≈ 1.55
 | `badgeCount` | 800 | 10 | set by `Badge` (`text.onAccent`) | Unread count in the bell badge | 10 (app shell header) |
 | `meta` | 600 | 12 | `text.secondary` | Dates, units, short subtitles | 12, 11.5 |
 | `micro` | 600 | 11 | `text.secondary` (`text.muted` is below 4.5:1 at 11 dp on cards) | Overlines (uppercase), counters, chart legends | 11, 10.5 (non-nav) |
-| `navLabel` / `navLabelSelected` | 500 / 700 | 11.5 (shrinks to 11 at most when it does not fit) | `text.secondary` / `accent.white` | Bottom nav destination (UX-06: 11–12 dp, respects `textScaler` up to 1.3) | 10.5, 11.5 (nav) |
+| `navLabel` / `navLabelSelected` | 500 / 700 | 11.5 (shrinks to 11 at most when it does not fit; measured with the effective theme style, so on iOS with SF Pro Text) | `text.secondary` / `accent.white` | Bottom nav destination (UX-06: 11–12 dp, respects `textScaler` up to 1.3) | 10.5, 11.5 (nav) |
 | `timer` | 800 | 42 | `text.primary` | Session stopwatch, tabular figures | 42 |
 
 ### Space

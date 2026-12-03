@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/widgets/guarded_pop_scope.dart';
 import '../../../design_system/components/glass_surface.dart';
+import '../../../design_system/components/page_header.dart';
 import '../../../design_system/components/primary_button.dart';
+import '../../../design_system/components/secondary_button.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_spacing.dart';
@@ -19,7 +21,6 @@ import '../domain/workout_limits.dart';
 import 'session_exercise_editor.dart';
 import 'workout_detail_format.dart';
 import 'workout_form_view_model.dart';
-import 'widgets/tracker_controls.dart';
 import 'widgets/workout_dialogs.dart';
 import 'widgets/workout_number_field.dart';
 
@@ -66,6 +67,8 @@ class _WorkoutFormPageState extends State<WorkoutFormPage> {
   );
   late final _restController = TextEditingController(text: _vm.restText);
   late final _notesController = TextEditingController(text: _vm.notes);
+  final _restFocus = FocusNode();
+  final _notesFocus = FocusNode();
   bool _leaving = false;
 
   @override
@@ -83,6 +86,8 @@ class _WorkoutFormPageState extends State<WorkoutFormPage> {
     _durationController.dispose();
     _restController.dispose();
     _notesController.dispose();
+    _restFocus.dispose();
+    _notesFocus.dispose();
     _ownClient?.dispose();
     super.dispose();
   }
@@ -155,7 +160,17 @@ class _WorkoutFormPageState extends State<WorkoutFormPage> {
       builder: (context, _) => GuardedPopScope(
         canPop: _leaving || !_vm.dirty,
         onBlockedPop: _confirmLeave,
-        child: AppScaffoldTemplate(body: SafeArea(child: _form(context))),
+        child: AppScaffoldTemplate(
+          // Cabecera común (UX-02): «Volver» pasa por GuardedPopScope, que
+          // pregunta antes de descartar cambios.
+          header: PageHeader(
+            title: _vm.isEditing
+                ? 'Editar sesión'
+                : 'Registrar entrenamiento pasado',
+            onBack: () => Navigator.of(context).maybePop(),
+          ),
+          body: SafeArea(top: false, child: _form(context)),
+        ),
       ),
     );
   }
@@ -171,29 +186,7 @@ class _WorkoutFormPageState extends State<WorkoutFormPage> {
         AppSpacing.lg,
       ),
       children: [
-        Row(
-          children: [
-            TrackerIconControl(
-              icon: Icons.arrow_back_rounded,
-              tooltip: 'Volver',
-              onPressed: () => Navigator.of(context).maybePop(),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Text(
-                editing ? 'Editar sesión' : 'Registrar entrenamiento pasado',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 22,
-                  letterSpacing: -0.4,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ),
-          ],
-        ),
         if (!editing) ...[
-          const SizedBox(height: AppSpacing.xs),
           Text(
             'Para entrenar ahora usa «Entrenar ahora»; aquí registras lo que '
             'ya hiciste.',
@@ -213,17 +206,15 @@ class _WorkoutFormPageState extends State<WorkoutFormPage> {
               Semantics(
                 container: true,
                 header: true,
-                child: Text(
-                  'Cuándo',
-                  style: AppTypography.cta.copyWith(
-                    color: AppColors.textPrimary,
-                  ),
-                ),
+                child: Text('Cuándo', style: AppTypography.sectionTitle),
               ),
               const SizedBox(height: AppSpacing.sm),
-              TrackerGlassButton(
+              SecondaryButton(
                 label: 'Inicio: ${formatDateTime(_vm.startedAt)}',
+                semanticLabel:
+                    'Cambiar inicio, ${formatDateTime(_vm.startedAt)}',
                 icon: Icons.event_rounded,
+                expand: true,
                 onPressed: _vm.saving ? null : _pickStartedAt,
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -235,14 +226,15 @@ class _WorkoutFormPageState extends State<WorkoutFormPage> {
                 errorText: _vm.durationError,
                 enabled: !_vm.saving,
                 onChanged: _vm.setDuration,
+                onSubmitted: (_) => _restFocus.requestFocus(),
               ),
             ],
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        Text(
-          'Ejercicios',
-          style: AppTypography.cta.copyWith(color: AppColors.textPrimary),
+        Semantics(
+          header: true,
+          child: Text('Ejercicios', style: AppTypography.sectionTitle),
         ),
         const SizedBox(height: AppSpacing.xs),
         SessionExerciseEditor(viewModel: _vm.editor, api: widget.exercisesApi),
@@ -259,12 +251,14 @@ class _WorkoutFormPageState extends State<WorkoutFormPage> {
           label: 'Descanso entre series (segundos)',
           fieldKey: const Key('workout-rest'),
           controller: _restController,
+          focusNode: _restFocus,
           inputFormatters: WorkoutInputFormatters.integer,
           helperText:
               'Referencia para esta sesión; no se guarda en el historial.',
           errorText: _vm.restError,
           enabled: !_vm.saving,
           onChanged: _vm.setRest,
+          onSubmitted: (_) => _notesFocus.requestFocus(),
         ),
         const SizedBox(height: AppSpacing.md),
         DsTextField(
@@ -275,6 +269,9 @@ class _WorkoutFormPageState extends State<WorkoutFormPage> {
           errorText: _vm.notesError,
           enabled: !_vm.saving,
           onChanged: _vm.setNotes,
+          focusNode: _notesFocus,
+          textInputAction: TextInputAction.done,
+          textCapitalization: TextCapitalization.sentences,
         ),
         if (_vm.saveError != null) ...[
           const SizedBox(height: AppSpacing.sm),
@@ -285,12 +282,10 @@ class _WorkoutFormPageState extends State<WorkoutFormPage> {
         ],
         const SizedBox(height: AppSpacing.md),
         PrimaryButton(
-          label: _vm.saving
-              ? 'Guardando…'
-              : editing
-              ? 'Guardar cambios'
-              : 'Registrar entrenamiento',
-          onPressed: _vm.saving ? null : _save,
+          label: editing ? 'Guardar cambios' : 'Registrar entrenamiento',
+          loadingLabel: 'Guardando…',
+          isLoading: _vm.saving,
+          onPressed: _save,
         ),
       ],
     );

@@ -83,7 +83,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Rutinas'));
+    await tester.tap(find.text('Ver rutinas'));
     await tester.pumpAndSettle();
 
     expect(find.text('Rutinas lista'), findsOneWidget);

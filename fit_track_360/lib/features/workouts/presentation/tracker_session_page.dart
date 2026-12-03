@@ -2,9 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/network/connectivity_service.dart';
 import '../../../core/widgets/guarded_pop_scope.dart';
+import '../../../core/widgets/offline_banner.dart';
+import '../../../design_system/components/app_snack_bar.dart';
 import '../../../design_system/components/glass_surface.dart';
+import '../../../design_system/components/page_header.dart';
 import '../../../design_system/components/primary_button.dart';
+import '../../../design_system/components/secondary_button.dart';
+import '../../../design_system/components/status_banner.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_spacing.dart';
@@ -22,7 +28,6 @@ import 'tracker_page.dart';
 import 'tracker_view_model.dart';
 import 'widgets/exercise_instructions_sheet.dart';
 import 'widgets/exercise_picker_sheet.dart';
-import 'widgets/tracker_controls.dart';
 import 'widgets/workout_dialogs.dart';
 
 /// Ruta del tracker («Entrenar ahora»). Igual a `appTrackerPath` del router.
@@ -48,6 +53,7 @@ class TrackerSessionPage extends StatefulWidget {
     this.exercisesApi,
     this.locationProvider,
     this.apiClient,
+    this.connectivityService,
   });
 
   final TrackerSessionArgs? args;
@@ -55,6 +61,9 @@ class TrackerSessionPage extends StatefulWidget {
   final ExercisesApi? exercisesApi;
   final TrackerLocationProvider? locationProvider;
   final ApiClient? apiClient;
+
+  /// Fuente del banner «Sin conexión»; por defecto [ConnectivityService].
+  final ConnectivityService? connectivityService;
 
   @override
   State<TrackerSessionPage> createState() => _TrackerSessionPageState();
@@ -72,6 +81,8 @@ class _TrackerSessionPageState extends State<TrackerSessionPage> {
 
   late final ExercisesApi _exercisesApi =
       widget.exercisesApi ?? ExercisesApi(_client);
+  late final ConnectivityService _connectivity =
+      widget.connectivityService ?? ConnectivityService();
 
   @override
   void initState() {
@@ -180,9 +191,12 @@ class _TrackerSessionPageState extends State<TrackerSessionPage> {
       context.go('/app/entrenamientos/$id');
       return;
     }
-    if (vm.finishError != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(vm.finishError!)));
+    if (vm.finishError case final error?) {
+      showAppSnackBar(
+        context,
+        message: error,
+        variant: StatusBannerVariant.danger,
+      );
     }
   }
 
@@ -201,6 +215,16 @@ class _TrackerSessionPageState extends State<TrackerSessionPage> {
       context.go('/app');
     }
   }
+
+  /// «Reintentar» del banner sin conexión: completa los datos del catálogo
+  /// que no llegaron. La sesión en curso vive en memoria y no se recarga.
+  void _retryAfterOffline() {
+    final vm = _viewModel;
+    if (vm != null) _loadExerciseDetails(vm);
+  }
+
+  Widget _offlineBanner() =>
+      OfflineBanner(service: _connectivity, onRetry: _retryAfterOffline);
 
   void _openInstructions() {
     showExerciseInstructionsSheet(
@@ -230,32 +254,19 @@ class _TrackerSessionPageState extends State<TrackerSessionPage> {
 
   Widget _chooseExercise() {
     return AppScaffoldTemplate(
+      header: PageHeader(title: 'Entrenar ahora', onBack: _requestExit),
       body: SafeArea(
+        top: false,
         child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.xs,
+            AppSpacing.md,
+            AppSpacing.lg,
+          ),
           children: [
-            Row(
-              children: [
-                TrackerIconControl(
-                  icon: Icons.arrow_back_rounded,
-                  tooltip: 'Volver',
-                  onPressed: _requestExit,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                const Expanded(
-                  child: Text(
-                    'Entrenar ahora',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 22,
-                      letterSpacing: -0.4,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
+            _offlineBanner(),
+            const SizedBox(height: AppSpacing.xs),
             GlassSurface(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -266,11 +277,12 @@ class _TrackerSessionPageState extends State<TrackerSessionPage> {
                     size: 32,
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Elige un ejercicio para empezar',
-                    textAlign: TextAlign.center,
-                    style: AppTypography.cta.copyWith(
-                      color: AppColors.textPrimary,
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'Elige un ejercicio para empezar',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.sectionTitle,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xs),
@@ -286,9 +298,10 @@ class _TrackerSessionPageState extends State<TrackerSessionPage> {
                     onPressed: _pickExercise,
                   ),
                   const SizedBox(height: AppSpacing.xs),
-                  TrackerGlassButton(
+                  SecondaryButton(
                     label: 'Ver rutinas',
                     icon: Icons.list_alt_rounded,
+                    expand: true,
                     onPressed: () => context.push('/app/rutinas'),
                   ),
                 ],
@@ -332,7 +345,8 @@ class _TrackerSessionPageState extends State<TrackerSessionPage> {
       locationMode: vm.locationMode,
       gpsStatusLabel: vm.gpsStatusLabel,
       manualZoneController: _manualZoneController,
-      finishLabel: finishing ? 'Guardando…' : 'Finalizar sesión',
+      isFinishing: finishing,
+      banner: _offlineBanner(),
       onBack: _requestExit,
       onChangeExercise: _pickExercise,
       onPreviousExercise: multiple && vm.hasPreviousExercise
@@ -358,7 +372,7 @@ class _TrackerSessionPageState extends State<TrackerSessionPage> {
       onLocationModeChanged: vm.setLocationMode,
       onRequestGps: vm.requestGpsLocation,
       onManualZoneChanged: vm.updateManualZone,
-      onFinishSession: finishing ? null : _finish,
+      onFinishSession: _finish,
     );
   }
 }

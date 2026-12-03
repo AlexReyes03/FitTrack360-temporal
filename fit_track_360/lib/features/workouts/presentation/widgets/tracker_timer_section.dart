@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../design_system/components/glass_surface.dart';
+import '../../../../design_system/components/secondary_button.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
@@ -45,10 +46,11 @@ class TrackerTimerSection extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  'Cronómetro de sesión',
-                  style: AppTypography.cta.copyWith(
-                    color: AppColors.textPrimary,
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    'Cronómetro de sesión',
+                    style: AppTypography.sectionTitle,
                   ),
                 ),
               ),
@@ -64,17 +66,18 @@ class TrackerTimerSection extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: TrackerGlassButton(
+                child: SecondaryButton(
                   label: isTimerRunning ? 'Pausar' : 'Iniciar',
                   icon: isTimerRunning
                       ? Icons.pause_rounded
                       : Icons.play_arrow_rounded,
                   selected: isTimerRunning,
+                  expand: true,
                   onPressed: onToggleTimer,
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
-              TrackerGlassButton(
+              SecondaryButton(
                 label: 'Reiniciar',
                 icon: Icons.refresh_rounded,
                 onPressed: onResetTimer,
@@ -123,9 +126,10 @@ class TrackerTimerSection extends StatelessWidget {
                   runSpacing: AppSpacing.xs,
                   children: [
                     for (final seconds in restPresetSeconds)
-                      TrackerGlassButton(
+                      SecondaryButton(
                         label: '${seconds}s',
-                        compact: true,
+                        semanticLabel: '$seconds segundos de descanso',
+                        size: SecondaryButtonSize.compact,
                         selected: selectedRestSeconds == seconds,
                         onPressed: onSelectRestPreset == null
                             ? null
@@ -137,15 +141,16 @@ class TrackerTimerSection extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: TrackerGlassButton(
+                      child: SecondaryButton(
                         label: isRestRunning
                             ? 'Pausar descanso'
                             : 'Iniciar descanso',
                         icon: isRestRunning
                             ? Icons.pause_rounded
                             : Icons.play_arrow_rounded,
-                        compact: true,
+                        size: SecondaryButtonSize.compact,
                         selected: isRestRunning,
+                        expand: true,
                         onPressed: onToggleRestTimer,
                       ),
                     ),

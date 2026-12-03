@@ -46,8 +46,7 @@ Historial paginado (AUD-07, #267): `WorkoutsApi.fetchPage` pide `GET /api/v1/wor
   o GPS aproximado) si se capturó.
 - QA en iPhone (393 pt): el título «Entrenamientos» se reduce con
   `FittedBox` en vez de partirse; el botón «Siguiente» es corto y anuncia
-  «Siguiente ejercicio». `TrackerGlassButton` se anuncia como botón y mide al
-  menos 48 pt de alto; `TrackerIconControl` tiene un área táctil de 48 × 48
+  «Siguiente ejercicio». `TrackerIconControl` tiene un área táctil de 48 × 48
   aunque el dibujo sea más chico, por eso peso y repeticiones van uno debajo
   del otro. Los campos numéricos anuncian su etiqueta.
 - Un registro pasado empieza, por defecto, una duración antes de ahora; si
@@ -56,10 +55,29 @@ Historial paginado (AUD-07, #267): `WorkoutsApi.fetchPage` pide `GET /api/v1/wor
 - Finalizar con series sin completar pide confirmación e indica cuántas se
   descartarán.
 
-## Pendiente de migrar al DS (#222)
+## Design system (UX fase B, P6)
 
-- `WorkoutNumberField` y `WorkoutStepperField` (`DsTextField` aún no acepta
-  `inputFormatters`).
-- `showWorkoutConfirmDialog` (diálogo glass con acción destructiva).
-- `showExercisePickerSheet` (hoja glass).
-- `TrackerGlassButton`, `TrackerIconControl` y `TrackerTagChip`.
+- Botones con texto: `SecondaryButton` (el `TrackerGlassButton` privado ya no
+  existe). Guardar y finalizar usan `PrimaryButton(isLoading)` con
+  «Guardando…».
+- Cabeceras: `PageHeader` en el detalle («Sesión»), el formulario y «Entrenar
+  ahora». La pestaña Entrenamientos y el tracker («Entrenamiento en curso»)
+  usan `WorkoutPageHeader`: misma anatomía con `GlassBackButton`, pero con el
+  título en una línea que se reduce, porque `PageHeader` cortaba la palabra a
+  la mitad en 360 dp o con texto grande.
+- Diálogos con `showGlassConfirmDialog` (`workout_dialogs.dart`), selector de
+  ejercicios con `showGlassBottomSheet` y avisos con `showAppSnackBar`
+  («Deshacer» al quitar un ejercicio; error al finalizar).
+- Estados remotos del detalle con `RemoteLoadingView`, `RemoteErrorView` y
+  `RemoteEmptyView`; `OfflineBanner` en la pestaña, el detalle y el tracker.
+- Copy del glosario: «Entrenamiento en curso» y «Finalizar entrenamiento».
+- Teclado: repeticiones con «Siguiente» hacia el peso; formulario con
+  «Siguiente» entre duración, descanso y notas.
+- Sensor propio: `test/design_system/workouts_ds_guard_test.dart`.
+
+## Sigue en el feature
+
+- `WorkoutNumberField` y `WorkoutStepperField`: `DsTextField` no tiene
+  stepper −/+, ayuda ni sufijo (ya usan solo tokens).
+- `TrackerIconControl` (botón de solo icono con variantes seleccionada y
+  destructiva) y `TrackerTagChip`: el DS aún no tiene equivalentes.

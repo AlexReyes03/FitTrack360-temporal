@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/async_state.dart';
 import '../../../../core/widgets/remote_state_views.dart';
-import '../../../../design_system/components/glass_surface.dart';
+import '../../../../design_system/components/glass_bottom_sheet.dart';
+import '../../../../design_system/components/secondary_button.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
@@ -14,37 +15,31 @@ import '../../../exercises/data/exercise_labels.dart';
 import '../../../exercises/data/exercises_api.dart';
 import '../../../exercises/presentation/widgets/exercise_media_view.dart';
 import '../exercise_picker_view_model.dart';
-import 'tracker_controls.dart';
 import '../../../exercises/presentation/exercise_display_name.dart';
 
 /// Abre el selector glass de ejercicios y devuelve el elegido (o null).
 ///
-/// Hoja inferior con búsqueda y carga incremental al llegar al final de la
-/// lista. Privada del feature: migrar la hoja glass a DS en #222.
+/// Hoja inferior del DS ([showGlassBottomSheet]) con búsqueda y carga
+/// incremental al llegar al final de la lista. Se cierra con el asa, el velo
+/// o el gesto de volver.
 Future<Exercise?> showExercisePickerSheet(
   BuildContext context, {
   required ExercisesApi api,
   String title = 'Elegir ejercicio',
 }) {
-  return showModalBottomSheet<Exercise>(
+  return showGlassBottomSheet<Exercise>(
     context: context,
+    title: title,
     isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: 0.6),
-    builder: (context) => ExercisePickerSheet(api: api, title: title),
+    builder: (_) => ExercisePickerSheet(api: api),
   );
 }
 
+/// Contenido del selector: búsqueda y resultados paginados.
 class ExercisePickerSheet extends StatefulWidget {
-  const ExercisePickerSheet({
-    super.key,
-    required this.api,
-    this.title = 'Elegir ejercicio',
-  });
+  const ExercisePickerSheet({super.key, required this.api});
 
   final ExercisesApi api;
-  final String title;
 
   @override
   State<ExercisePickerSheet> createState() => _ExercisePickerSheetState();
@@ -71,39 +66,25 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final height = MediaQuery.sizeOf(context).height * 0.85;
+    // Alto fijo para que la hoja no salte al filtrar; con el teclado abierto
+    // la hoja lo reduce y la lista se desplaza.
+    final height = MediaQuery.sizeOf(context).height * 0.75;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SizedBox(
         height: height,
-        child: GlassSurface(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.md,
-            0,
-          ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(widget.title, style: AppTypography.dialogTitle),
-                  ),
-                  TrackerIconControl(
-                    icon: Icons.close_rounded,
-                    tooltip: 'Cerrar',
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
               DsTextField(
                 controller: _searchController,
                 label: 'Buscar',
                 hint: 'Nombre del ejercicio',
+                textInputAction: TextInputAction.search,
                 onChanged: _viewModel.search,
+                onSubmitted: _viewModel.search,
               ),
               const SizedBox(height: AppSpacing.sm),
               Expanded(
@@ -168,9 +149,10 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
               style: AppTypography.body.copyWith(color: AppColors.dangerText),
             ),
             const SizedBox(height: AppSpacing.xs),
-            TrackerGlassButton(
+            SecondaryButton(
               label: 'Reintentar',
-              compact: true,
+              semanticLabel: 'Reintentar cargar más ejercicios',
+              size: SecondaryButtonSize.compact,
               onPressed: _viewModel.loadMore,
             ),
           ],
@@ -186,14 +168,7 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
     return const Padding(
       padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
       child: Center(
-        child: SizedBox(
-          width: 22,
-          height: 22,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: AppColors.accentWhite,
-          ),
-        ),
+        child: RemoteLoadingIndicator(semanticLabel: 'Cargando más ejercicios'),
       ),
     );
   }
@@ -201,6 +176,9 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
 
 class _ExerciseOption extends StatelessWidget {
   const _ExerciseOption({required this.exercise, required this.onTap});
+
+  /// Lado de la miniatura del ejercicio.
+  static const double _thumbnailSize = 52;
 
   final Exercise exercise;
   final VoidCallback onTap;
@@ -211,44 +189,48 @@ class _ExerciseOption extends StatelessWidget {
     final tags =
         '${translateBodyPart(exercise.bodyPart)} · '
         '${translateEquipment(exercise.equipment)}';
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadii.option),
-        child: Ink(
-          padding: const EdgeInsets.all(AppSpacing.xs),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadii.option),
-            color: Colors.white.withValues(alpha: 0.04),
-            border: Border.all(color: AppColors.glassBorder),
-          ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 52,
-                height: 52,
-                child: ExerciseMediaView(exercise: exercise),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(name, style: AppTypography.cardTitle),
-                    const SizedBox(height: 2),
-                    Text(
-                      tags,
-                      style: AppTypography.caption.copyWith(fontSize: 12.5),
-                    ),
-                  ],
+    // Cada opción se anuncia como botón con nombre y etiquetas (QA-11).
+    return Semantics(
+      container: true,
+      button: true,
+      label: '$name, $tags',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadii.option),
+          child: Ink(
+            padding: const EdgeInsets.all(AppSpacing.xs),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadii.option),
+              color: AppColors.glassTileFill,
+              border: Border.all(color: AppColors.glassBorder),
+            ),
+            child: Row(
+              children: [
+                SizedBox.square(
+                  dimension: _thumbnailSize,
+                  child: ExerciseMediaView(exercise: exercise),
                 ),
-              ),
-              const Icon(
-                Icons.add_circle_outline_rounded,
-                color: AppColors.textSecondary,
-              ),
-            ],
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name, style: AppTypography.cardTitle),
+                      const SizedBox(height: AppSpacing.hairline),
+                      Text(tags, style: AppTypography.caption),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.add_circle_outline_rounded,
+                  color: AppColors.textSecondary,
+                ),
+              ],
+            ),
           ),
         ),
       ),

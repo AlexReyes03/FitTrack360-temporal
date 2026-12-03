@@ -142,7 +142,7 @@ void main() {
       );
 
       expect(find.byTooltip('Volver'), findsOneWidget);
-      expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
     });
   });
 

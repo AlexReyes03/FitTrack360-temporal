@@ -32,6 +32,7 @@ import 'workout_detail_format.dart';
 import 'workout_form_page.dart';
 import 'workout_history_view_model.dart';
 import 'widgets/tracker_controls.dart';
+import 'widgets/workout_page_header.dart';
 
 /// Ruta del listado de rutinas (plantillas para «Entrenar ahora»).
 const routinesRoute = '/app/rutinas';
@@ -202,45 +203,32 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
     final list = ListView(
       key: const Key('workouts-scroll'),
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(24, embedded ? 12 : 24, 24, 28),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        embedded ? AppSpacing.sm : AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.lg,
+      ),
       children: [
         OfflineBanner(service: _connectivity, onRetry: _load),
-        Row(
-          children: [
-            if (HomeNavigationShell.canGoBack(context))
-              IconButton(
-                tooltip: 'Volver',
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(
-                  Icons.arrow_back,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            // El título nunca se parte a mitad de palabra: si «Rutinas» le
-            // quita ancho (pantallas angostas o texto grande), se reduce.
-            const Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(
-                  'Entrenamientos',
-                  maxLines: 1,
-                  softWrap: false,
-                  style: AppTypography.pageTitle,
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            TrackerGlassButton(
-              label: 'Rutinas',
-              icon: Icons.list_alt_rounded,
-              compact: true,
-              onPressed: () => context.push(routinesRoute),
-            ),
-          ],
+        // Cabecera con la anatomía de PageHeader (UX-02). «Ver rutinas» va
+        // debajo del CTA y no junto al título: así «Entrenamientos» cabe en
+        // 360 dp y con texto grande sin reducirse de más.
+        WorkoutPageHeader(
+          title: 'Entrenamientos',
+          // Como pestaña raíz del shell no hay a dónde regresar.
+          showBack: HomeNavigationShell.canGoBack(context),
+          onBack: () => Navigator.of(context).maybePop(),
         ),
         const SizedBox(height: AppSpacing.md),
         PrimaryButton(label: 'Entrenar ahora', onPressed: _startTracker),
+        const SizedBox(height: AppSpacing.xs),
+        SecondaryButton(
+          label: 'Ver rutinas',
+          icon: Icons.list_alt_rounded,
+          expand: true,
+          onPressed: () => context.push(routinesRoute),
+        ),
         const SizedBox(height: AppSpacing.xs),
         Text(
           'Elige un ejercicio o una de tus rutinas y registra tus series en '
@@ -251,25 +239,21 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
         Row(
           children: [
             Expanded(
-              child: Text(
-                'Historial',
-                style: AppTypography.cta.copyWith(color: AppColors.textPrimary),
+              child: Semantics(
+                header: true,
+                child: Text('Historial', style: AppTypography.sectionTitle),
               ),
             ),
-            Semantics(
-              label: 'Registrar entrenamiento pasado',
-              button: true,
-              excludeSemantics: true,
-              child: TrackerGlassButton(
-                label: 'Nuevo',
-                icon: Icons.add_rounded,
-                compact: true,
-                onPressed: _registerPast,
-              ),
+            SecondaryButton(
+              label: 'Nuevo',
+              semanticLabel: 'Registrar entrenamiento pasado',
+              icon: Icons.add_rounded,
+              size: SecondaryButtonSize.compact,
+              onPressed: _registerPast,
             ),
           ],
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpacing.xxs),
         Text(
           '¿Entrenaste sin la app? Usa «Nuevo» para registrarlo.',
           style: AppTypography.caption,
@@ -397,61 +381,64 @@ class WorkoutHistoryCard extends StatelessWidget {
     ].join(' · ');
     final notes = session.notes?.trim();
 
-    return GlassSurface(
-      padding: EdgeInsets.zero,
-      radius: AppRadii.inner,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadii.inner),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              // Mismo formato relativo que Inicio (QA-07).
-                              AppFormat.relativeDateTime(
-                                session.startedAt,
-                                now: now,
-                              ),
-                              style: const TextStyle(
-                                color: AppColors.textPrimary,
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w700,
+    // La tarjeta entera abre el detalle: se anuncia como un solo botón.
+    return Semantics(
+      container: true,
+      button: true,
+      onTap: onTap,
+      child: GlassSurface(
+        padding: EdgeInsets.zero,
+        radius: AppRadii.inner,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(AppRadii.inner),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                // Mismo formato relativo que Inicio (QA-07).
+                                AppFormat.relativeDateTime(
+                                  session.startedAt,
+                                  now: now,
+                                ),
+                                style: AppTypography.cardTitle,
                               ),
                             ),
-                          ),
-                          if (duration != null) TrackerTagChip(label: duration),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(summary, style: AppTypography.caption),
-                      const SizedBox(height: 4),
-                      Text(
-                        notes == null || notes.isEmpty ? 'Sin notas' : notes,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.body.copyWith(
-                          color: AppColors.textSecondary,
+                            if (duration != null)
+                              TrackerTagChip(label: duration),
+                          ],
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(summary, style: AppTypography.caption),
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          notes == null || notes.isEmpty ? 'Sin notas' : notes,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.body.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  color: AppColors.textMuted,
-                ),
-              ],
+                  const SizedBox(width: AppSpacing.xs),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.textMuted,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

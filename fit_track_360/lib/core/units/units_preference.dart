@@ -39,6 +39,13 @@ class UnitsPreference extends ChangeNotifier
   @override
   MeasurementUnits get value => _value;
 
+  /// Ya se conoce la preferencia de la cuenta (leída del perfil o publicada
+  /// por Perfil). Mientras sea `false`, [value] es el métrico por defecto y no
+  /// la elección de la persona: no se debe capturar un peso nuevo con él
+  /// (QA-16, N-04). Sin fuente (pruebas) no hay nada que esperar: el métrico
+  /// es la preferencia.
+  bool get isLoaded => _loaded || _source == null;
+
   /// Conecta la lectura del perfil (se configura al arrancar la app).
   set source(UnitsPreferenceSource? source) {
     _source = source;
@@ -47,6 +54,11 @@ class UnitsPreference extends ChangeNotifier
 
   /// Lee el perfil si aún no se conoce la preferencia. Si falla se queda con
   /// el valor actual y lo reintenta en la siguiente llamada.
+  ///
+  /// QA-16 (N-04): las pantallas que muestran o capturan peso la vuelven a
+  /// llamar en cada carga, pull-to-refresh, «Reintentar» y al recuperar la
+  /// conexión; si la app arrancó sin backend, la unidad se corrige sola en
+  /// cuanto el perfil responde.
   Future<void> ensureLoaded() {
     if (_loaded || _source == null) return Future.value();
     return _inFlight ??= _load().whenComplete(() => _inFlight = null);

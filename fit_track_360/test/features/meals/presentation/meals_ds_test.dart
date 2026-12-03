@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' show Tristate;
 
+import 'package:fit_track_360/features/auth/data/auth_api.dart';
 import 'package:fit_track_360/core/async_state.dart';
 import 'package:fit_track_360/core/widgets/app_refresh_indicator.dart';
 import 'package:fit_track_360/core/widgets/remote_state_views.dart';
@@ -141,7 +142,7 @@ void main() {
       await _pump(tester, meals);
 
       expect(find.byType(RemoteErrorView), findsOneWidget);
-      expect(find.text('No se pudieron cargar tus comidas.'), findsOneWidget);
+      expect(find.text(apiNetworkErrorMessage), findsOneWidget);
     });
 
     testWidgets('sin red muestra el banner offline común', (tester) async {

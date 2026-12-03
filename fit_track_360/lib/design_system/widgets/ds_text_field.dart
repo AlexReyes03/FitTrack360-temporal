@@ -5,6 +5,7 @@ import '../tokens/app_colors.dart';
 import '../tokens/app_radii.dart';
 import '../tokens/app_spacing.dart';
 import '../tokens/app_typography.dart';
+import 'app_character_counter.dart';
 
 /// Campo de texto del DS: label secundario w600, fondo oscuro translucido,
 /// borde blanco al 18% y foco con borde al 60% mas halo suave.
@@ -207,6 +208,7 @@ class _DsTextFieldState extends State<DsTextField> {
                 : widget.textCapitalization,
             inputFormatters: widget.inputFormatters,
             maxLength: widget.maxLength,
+            buildCounter: appCharacterCounter,
             style: AppTypography.input,
             cursorColor: AppColors.accentWhite,
             decoration: InputDecoration(

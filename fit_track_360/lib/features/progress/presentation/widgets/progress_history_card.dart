@@ -4,6 +4,7 @@ import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
 import '../../../../design_system/tokens/app_typography.dart';
+import '../../../auth/data/auth_api.dart';
 import '../state/progress_view_state.dart';
 import 'progress_section_shell.dart';
 
@@ -14,11 +15,16 @@ class ProgressHistoryCard extends StatelessWidget {
     required this.status,
     required this.entries,
     this.onRetry,
+    this.errorMessage = apiNetworkErrorMessage,
   });
 
   final ProgressSectionStatus status;
   final List<ProgressHistoryEntry> entries;
   final VoidCallback? onRetry;
+
+  /// Motivo de la falla con el texto del glosario (QA-16, N-03); el título
+  /// de la sección ya dice qué no se pudo cargar.
+  final String errorMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +42,7 @@ class ProgressHistoryCard extends StatelessWidget {
           'Tus mediciones de peso y su variación semanal aparecerán aquí.',
       emptyIcon: Icons.history_rounded,
       loadingMessage: 'Cargando historial…',
-      errorMessage: 'No se pudo cargar el historial de progreso.',
+      errorMessage: errorMessage,
       onRetry: onRetry,
       skeletonLines: 4,
       child: Column(

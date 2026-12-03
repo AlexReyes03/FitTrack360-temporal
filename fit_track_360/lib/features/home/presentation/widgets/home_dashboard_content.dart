@@ -4,6 +4,7 @@ import '../../../../design_system/components/glass_surface.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
 import '../../../../design_system/tokens/app_typography.dart';
+import '../../../auth/data/auth_api.dart';
 import '../../domain/steps_sensor.dart';
 import 'dashboard_block_shell.dart';
 import 'dashboard_medical_notice.dart';
@@ -22,6 +23,7 @@ class HomeDashboardContent extends StatelessWidget {
   const HomeDashboardContent({
     super.key,
     this.displayName,
+    this.loadErrorMessage = apiNetworkErrorMessage,
     this.nutritionStatus = DashboardBlockStatus.data,
     this.nutritionData = DashboardNutritionData.preview,
     this.onRetryNutrition,
@@ -47,6 +49,10 @@ class HomeDashboardContent extends StatelessWidget {
   });
 
   final String? displayName;
+
+  /// Texto de error de los bloques remotos (nutrición, sesión y métrica
+  /// llegan en la misma respuesta), según el glosario (QA-16, N-03).
+  final String loadErrorMessage;
 
   final DashboardBlockStatus nutritionStatus;
   final DashboardNutritionData nutritionData;
@@ -112,6 +118,7 @@ class HomeDashboardContent extends StatelessWidget {
           status: nutritionStatus,
           data: nutritionData,
           onRetry: onRetryNutrition,
+          errorMessage: loadErrorMessage,
           onOpenMeals: onOpenMeals,
         ),
         const SizedBox(height: AppSpacing.sectionGap),
@@ -119,6 +126,7 @@ class HomeDashboardContent extends StatelessWidget {
           status: sessionStatus,
           data: sessionData,
           onRetry: onRetrySession,
+          errorMessage: loadErrorMessage,
           onPrimaryAction: onOpenWorkout,
         ),
         const SizedBox(height: AppSpacing.sectionGap),
@@ -126,6 +134,7 @@ class HomeDashboardContent extends StatelessWidget {
           status: metricStatus,
           data: metricData,
           onRetry: onRetryMetric,
+          errorMessage: loadErrorMessage,
           onRegisterMetric: onOpenProgress,
         ),
         const SizedBox(height: AppSpacing.sectionGap),

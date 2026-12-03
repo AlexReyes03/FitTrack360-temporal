@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fit_track_360/features/auth/data/auth_api.dart'
+    show apiNetworkErrorMessage;
 import 'package:fit_track_360/core/notifications/reminder_service.dart';
 import 'package:fit_track_360/core/widgets/remote_state_views.dart';
 import 'package:fit_track_360/design_system/components/glass_dialog.dart';
@@ -229,10 +231,8 @@ void main() {
       await _pump(tester, repository: repo, online: false);
 
       expect(find.byType(RemoteErrorView), findsOneWidget);
-      expect(
-        find.text('Revisa tu conexión e inténtalo de nuevo.'),
-        findsOneWidget,
-      );
+      expect(find.text('No se pudo cargar tu perfil'), findsOneWidget);
+      expect(find.text(apiNetworkErrorMessage), findsOneWidget);
       expect(find.text('Sin conexión'), findsOneWidget);
       expect(
         find.byKey(const Key('profile-error-logout-button')),

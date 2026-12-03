@@ -144,6 +144,9 @@ class _RoutineDetailPageState extends State<RoutineDetailPage> {
             : routine.name.isEmpty
             ? 'Rutina sin nombre'
             : routine.name,
+        // QA-16 (N-05): el nombre (hasta 120 caracteres) solo se ve aquí;
+        // se muestra completo en los renglones que necesite, sin «…».
+        wrapTitle: true,
         onBackFallback: () => context.go('/app/rutinas'),
       ),
       body: SafeArea(

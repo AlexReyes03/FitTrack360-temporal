@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/async_state.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/remote_error_message.dart';
 import '../../../core/units/measurement_units.dart';
 import '../../../core/units/units_preference.dart';
 import '../data/progress_photo_session_store.dart';
@@ -24,6 +25,24 @@ import 'state/progress_view_state.dart';
 const String kMetricsBlockedReason =
     'Tu peso aún no se guarda: el registro de mediciones todavía no está '
     'disponible.';
+
+/// QA-16 (N-04): no se pudo leer la unidad de peso de la cuenta antes de
+/// guardar una medición.
+const String progressUnitsUnknownMessage =
+    'No se pudo confirmar tu unidad de peso. Revisa tu conexión e inténtalo '
+    'de nuevo.';
+
+/// QA-16 (N-04): la unidad de la cuenta resultó distinta a la del formulario;
+/// el campo ya cambió de unidad y la persona revisa el valor.
+String progressUnitsChangedMessage(MeasurementUnits units) =>
+    'Tu peso se registra en ${units.weightSymbol}. Revisa el valor y vuelve '
+    'a guardar.';
+
+/// Texto para la persona usuaria ante una falla de Progreso: los errores de
+/// métricas ya traen su mensaje mapeado; el resto usa el común de la app.
+String describeProgressError(Object? error) => error is ProgressMetricException
+    ? error.message
+    : remoteErrorMessage(error);
 
 /// ViewModel de Progreso: fotos vía [ProgressPhotosRepository] y métricas
 /// biométricas vía [ProgressMetricsRepository].
@@ -135,6 +154,9 @@ class ProgressViewModel extends ChangeNotifier {
 
   Future<bool> _loadMetrics({required bool keepVisible}) async {
     _watchUnits();
+    // QA-16 (N-04): cada carga (pull-to-refresh, «Reintentar», reconexión o
+    // volver a la pestaña) vuelve a pedir la unidad si aún no se conoce.
+    unawaited(_units.ensureLoaded());
     final metrics = _metrics;
     final request = ++_metricsRequest;
 
@@ -202,6 +224,27 @@ class ProgressViewModel extends ChangeNotifier {
     return true;
   }
 
+  /// Alguna sección quedó en error (p. ej. la app arrancó sin backend).
+  bool get hasLoadError =>
+      chartStatus == ProgressSectionStatus.error ||
+      historyStatus == ProgressSectionStatus.error;
+
+  /// Texto del error de carga de la gráfica y el historial, igual que en las
+  /// demás pestañas (glosario §4, QA-16 N-03).
+  String get loadErrorMessage =>
+      describeProgressError(chartError ?? historyError);
+
+  /// QA-16 (N-03, N-04): al volver a la pestaña o recuperar la conexión, la
+  /// vista se recupera sola. Si la carga anterior falló, se repite; si no,
+  /// solo se confirma la unidad de peso (si aún no se conoce).
+  Future<void> recover() async {
+    if (hasLoadError) {
+      await reloadMetrics();
+      return;
+    }
+    await _units.ensureLoaded();
+  }
+
   static bool _showsContent(ProgressSectionStatus status) =>
       status == ProgressSectionStatus.data ||
       status == ProgressSectionStatus.empty;
@@ -235,6 +278,11 @@ class ProgressViewModel extends ChangeNotifier {
     _notify();
 
     try {
+      // QA-16 (N-04): el peso se capturó en [units]. Si la preferencia aún no
+      // se conocía (la app arrancó sin backend), se confirma antes de guardar
+      // para no registrar libras como kilos.
+      if (!await _confirmCaptureUnits()) return;
+
       final metrics = _metrics;
       if (metrics == null) {
         await _submitLegacyCheckIn();
@@ -299,6 +347,30 @@ class ProgressViewModel extends ChangeNotifier {
       isSubmittingCheckIn = false;
       _notify();
     }
+  }
+
+  /// Confirma que la unidad con la que se capturó el peso es la de la
+  /// cuenta. Devuelve `false` (con el aviso listo) si no se pudo confirmar o
+  /// si resultó ser otra: el formulario ya muestra la unidad correcta y la
+  /// persona revisa el valor antes de volver a guardar.
+  Future<bool> _confirmCaptureUnits() async {
+    final units = _units;
+    if (units.isLoaded) return true;
+    final captured = units.value;
+    await units.ensureLoaded();
+    if (_disposed) return false;
+    if (!units.isLoaded) {
+      _setFeedback(progressUnitsUnknownMessage, ProgressFeedbackTone.error);
+      return false;
+    }
+    if (units.value.weight != captured.weight) {
+      _setFeedback(
+        progressUnitsChangedMessage(units.value),
+        ProgressFeedbackTone.warning,
+      );
+      return false;
+    }
+    return true;
   }
 
   /// Borra el aviso del último envío al editar el formulario o al aparecer
@@ -607,7 +679,6 @@ class ProgressViewModel extends ChangeNotifier {
     _watchingUnits = true;
     _units.addListener(_onUnitsChanged);
     _applyUnits();
-    unawaited(_units.ensureLoaded());
   }
 
   /// Cambió kg/lb en Perfil: la vista se actualiza sin pedir datos al API.

@@ -7,10 +7,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/connectivity_service.dart';
+import '../../../core/network/remote_error_message.dart';
 import '../../../core/notifications/reminder_service.dart';
 import '../../../core/notifications/local_reminder_service.dart';
 import '../../../core/security/biometric_service.dart';
 import '../../../core/security/local_biometric_service.dart';
+import '../../../core/widgets/app_refresh_indicator.dart';
 import '../../../core/widgets/guarded_pop_scope.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/remote_state_views.dart';
@@ -135,6 +137,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   ValueListenable<int>? _shellTab;
   int? _lastShellTab;
+  StreamSubscription<bool>? _connectivitySubscription;
 
   /// Se descartó un borrador al salir de la pestaña: avisar al volver.
   bool _discardedOnLeave = false;
@@ -163,6 +166,11 @@ class _ProfilePageState extends State<ProfilePage> {
     );
     unawaited(_vm.load());
     _vm.addListener(_onChange);
+    // QA-16 (N-03): si la app arrancó sin red, Perfil se recupera solo al
+    // volver la conexión.
+    _connectivitySubscription = _connectivity.onStatusChange.listen((online) {
+      if (online) _recoverIfFailed();
+    }, onError: (_) {});
     final shellTab = _shellTab = AppShellTabScope.maybeOf(context);
     if (shellTab != null) {
       _lastShellTab = shellTab.value;
@@ -188,6 +196,9 @@ class _ProfilePageState extends State<ProfilePage> {
       _discardedOnLeave = true;
     }
     if (tab == appShellProfileTabIndex && previous != appShellProfileTabIndex) {
+      // QA-16 (N-03): si el perfil no cargó (p. ej. al abrir la app sin
+      // backend), se vuelve a pedir al regresar a la pestaña.
+      if (_recoverIfFailed()) return;
       unawaited(_vm.refreshWorkoutCount());
       if (_discardedOnLeave && mounted) {
         _discardedOnLeave = false;
@@ -198,6 +209,14 @@ class _ProfilePageState extends State<ProfilePage> {
         );
       }
     }
+  }
+
+  /// Repite la carga si el perfil no está en pantalla por un error.
+  /// Devuelve `true` si la pidió.
+  bool _recoverIfFailed() {
+    if (!mounted || _vm.profile != null || _vm.state.isLoading) return false;
+    unawaited(_vm.load());
+    return true;
   }
 
   void _onChange() {
@@ -239,6 +258,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   void dispose() {
+    _connectivitySubscription?.cancel();
     _shellTab?.removeListener(_onShellTabChanged);
     if (_initialized) {
       _vm.removeListener(_onChange);
@@ -470,35 +490,46 @@ class _ProfilePageState extends State<ProfilePage> {
               // vacío usan las vistas remotas del DS dentro de una lista.
               child: _vm.profile != null
                   ? _content(_vm.profile!, embedded: embedded)
-                  : ListView(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      children: [
-                        AsyncStateView<UserProfile>(
-                          state: _vm.state,
-                          loadingMessage: 'Cargando tu perfil…',
-                          errorTitle: 'No pudimos cargar tu perfil.',
-                          errorMessage:
-                              'Revisa tu conexión e inténtalo de nuevo.',
-                          onRetry: _vm.load,
-                          emptyTitle: 'Aún no hay datos de perfil.',
-                          emptyMessage: 'Intenta cargarlo de nuevo.',
-                          emptyIcon: Icons.person_outline_rounded,
-                          emptyActionLabel: 'Reintentar',
-                          onEmptyAction: _vm.load,
-                          dataBuilder: (_) => const SizedBox.shrink(),
-                        ),
-                        // QA-11: sin perfil (p. ej. sin red) también se
-                        // puede cerrar sesión.
-                        if (!_vm.state.isLoading) ...[
-                          const SizedBox(height: AppSpacing.md),
-                          PrimaryButton(
-                            key: const Key('profile-error-logout-button'),
-                            label: _loggingOut ? 'Cerrando…' : 'Cerrar sesión',
-                            variant: PrimaryButtonVariant.destructive,
-                            onPressed: _loggingOut ? null : _logout,
+                  // QA-16 (N-03): sin perfil también se puede deslizar
+                  // hacia abajo para reintentar.
+                  : AppRefreshIndicator(
+                      onRefresh: _vm.load,
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        children: [
+                          AsyncStateView<UserProfile>(
+                            state: _vm.state,
+                            loadingMessage: 'Cargando tu perfil…',
+                            // Mismo texto que el resto de las pestañas
+                            // (glosario §4, QA-16 N-03).
+                            errorTitle: 'No se pudo cargar tu perfil',
+                            errorMessage: remoteErrorMessage(
+                              _vm.state.errorOrNull,
+                            ),
+                            onRetry: _vm.load,
+                            emptyTitle: 'Aún no hay datos de perfil.',
+                            emptyMessage: 'Intenta cargarlo de nuevo.',
+                            emptyIcon: Icons.person_outline_rounded,
+                            emptyActionLabel: 'Reintentar',
+                            onEmptyAction: _vm.load,
+                            dataBuilder: (_) => const SizedBox.shrink(),
                           ),
+                          // QA-11: sin perfil (p. ej. sin red) también se
+                          // puede cerrar sesión.
+                          if (!_vm.state.isLoading) ...[
+                            const SizedBox(height: AppSpacing.md),
+                            PrimaryButton(
+                              key: const Key('profile-error-logout-button'),
+                              label: _loggingOut
+                                  ? 'Cerrando…'
+                                  : 'Cerrar sesión',
+                              variant: PrimaryButtonVariant.destructive,
+                              onPressed: _loggingOut ? null : _logout,
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
             ),
           ],

@@ -7,6 +7,7 @@ import '../../../app/router.dart';
 import '../../../core/async_state.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/connectivity_service.dart';
+import '../../../core/network/remote_error_message.dart';
 import '../../../core/widgets/app_refresh_indicator.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/remote_state_views.dart';
@@ -20,7 +21,6 @@ import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_spacing.dart';
 import '../../../design_system/tokens/app_typography.dart';
-import '../../auth/data/auth_api.dart';
 import '../../home/presentation/widgets/home_navigation_shell.dart';
 import '../data/foods_api_repository.dart';
 import '../data/meals_api_repository.dart';
@@ -291,9 +291,8 @@ class _MealsPageState extends State<MealsPage> {
     );
   }
 
-  static String _errorMessage(Object error) => error is AuthApiException
-      ? error.message
-      : 'No se pudieron cargar tus comidas.';
+  /// Mismo texto que el resto de las pestañas (glosario §4, QA-16 N-03).
+  static String _errorMessage(Object error) => remoteErrorMessage(error);
 }
 
 class _SummaryView extends StatelessWidget {

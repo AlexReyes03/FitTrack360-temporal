@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -9,7 +10,6 @@ import 'package:image_picker_platform_interface/image_picker_platform_interface.
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/network/api_client.dart';
-import '../../auth/data/auth_api.dart';
 import '../../../core/network/connectivity_service.dart';
 import '../../../design_system/components/app_snack_bar.dart';
 import '../../../design_system/components/status_banner.dart';
@@ -21,6 +21,9 @@ import 'progress_page.dart';
 import 'progress_view_model.dart';
 import 'state/progress_view_state.dart';
 import 'widgets/photo_source_sheet.dart';
+
+/// Ruta de la pestaña Progreso en el shell (`router.dart`).
+const progressRoute = '/app/progreso';
 
 /// Abre la cámara o la galería; sustituible en pruebas.
 typedef PickCheckInPhoto = Future<XFile?> Function(ImageSource source);
@@ -68,6 +71,9 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
   ProgressPhotoSessionStore? _ownedPhotoSession;
   ProgressPhotoLoader? _photoLoader;
   final ImagePicker _picker = ImagePicker();
+  StreamSubscription<bool>? _connectivitySubscription;
+  GoRouter? _router;
+  String? _lastPath;
 
   // Mismas opciones que ProgressPhotoPage (P1, docs/permisos.md).
   static const _maxWidth = 1280.0;
@@ -104,6 +110,43 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
     }
     _vm.addListener(_onVm);
     _vm.reloadMetrics();
+    // QA-16 (N-03): si la app arrancó sin red, Progreso se recupera solo al
+    // volver la conexión (sin tocar «Reintentar»).
+    _connectivitySubscription =
+        (widget.connectivityService ?? ConnectivityService()).onStatusChange
+            .listen((online) {
+              if (online && mounted) unawaited(_vm.recover());
+            }, onError: (_) {});
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final router = GoRouter.maybeOf(context);
+    if (router == _router) return;
+    _router?.routerDelegate.removeListener(_onRouteChanged);
+    _router = router;
+    _lastPath = _currentPath();
+    router?.routerDelegate.addListener(_onRouteChanged);
+  }
+
+  /// Ruta visible en primer plano, incluidas las abiertas con `push`.
+  String? _currentPath() {
+    final delegate = _router?.routerDelegate;
+    if (delegate == null || delegate.currentConfiguration.isEmpty) return null;
+    return delegate.state.uri.path;
+  }
+
+  /// QA-16 (N-03): al volver a Progreso desde otra pestaña, una carga que
+  /// falló (p. ej. al abrir la app sin backend) se repite sola, como en
+  /// Entrenamientos y Notificaciones.
+  void _onRouteChanged() {
+    final path = _currentPath();
+    final previous = _lastPath;
+    _lastPath = path;
+    if (path == progressRoute && previous != progressRoute && mounted) {
+      unawaited(_vm.recover());
+    }
   }
 
   void _onVm() {
@@ -116,6 +159,8 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
 
   @override
   void dispose() {
+    _router?.routerDelegate.removeListener(_onRouteChanged);
+    _connectivitySubscription?.cancel();
     _vm.removeListener(_onVm);
     if (_ownsVm) _vm.dispose();
     _ownedClient?.dispose();
@@ -177,7 +222,7 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
   String? get _refreshErrorMessage {
     final error = _vm.refreshError;
     if (error == null) return null;
-    return error is AuthApiException ? error.message : apiNetworkErrorMessage;
+    return describeProgressError(error);
   }
 
   /// Texto amigable para la foto elegida: el nombre que genera el selector
@@ -193,6 +238,7 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
       builder: (context, _) {
         return ProgressPage(
           initialRange: _vm.range,
+          loadErrorMessage: _vm.loadErrorMessage,
           chartStatus: _vm.chartStatus,
           checkInStatus: _vm.checkInStatus,
           historyStatus: _vm.historyStatus,

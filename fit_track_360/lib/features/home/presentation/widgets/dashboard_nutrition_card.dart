@@ -6,6 +6,7 @@ import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
 import '../../../../design_system/tokens/app_typography.dart';
+import '../../../auth/data/auth_api.dart';
 import 'dashboard_block_shell.dart';
 
 /// Modelo visual para el bloque de nutrición diaria en el dashboard.
@@ -49,12 +50,17 @@ class DashboardNutritionCard extends StatelessWidget {
     this.status = DashboardBlockStatus.data,
     this.data = DashboardNutritionData.preview,
     this.onRetry,
+    this.errorMessage = apiNetworkErrorMessage,
     this.onOpenMeals,
   });
 
   final DashboardBlockStatus status;
   final DashboardNutritionData data;
   final VoidCallback? onRetry;
+
+  /// Motivo de la falla con el texto del glosario (QA-16, N-03); el título
+  /// del bloque ya dice qué no se pudo cargar.
+  final String errorMessage;
   final VoidCallback? onOpenMeals;
 
   double _ratio(int value, int target) {
@@ -77,7 +83,7 @@ class DashboardNutritionCard extends StatelessWidget {
       loadingMessage: 'Cargando nutrición…',
       emptyTitle: 'Sin comidas hoy',
       emptyMessage: 'Aún no registras comidas hoy. Agrega tu primera comida para ver tus macros.',
-      errorMessage: 'No pudimos cargar tu resumen de nutrición.',
+      errorMessage: errorMessage,
       onRetry: onRetry,
       emptyActionLabel: 'Registrar comida',
       onEmptyAction: onOpenMeals,

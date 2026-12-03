@@ -43,6 +43,12 @@ sealed class AsyncState<T> {
     _ => null,
   };
 
+  /// El error si el estado es [AsyncError]; null en cualquier otro caso.
+  Object? get errorOrNull => switch (this) {
+    AsyncError<T>(:final error) => error,
+    _ => null,
+  };
+
   /// Resuelve los cuatro casos de forma exhaustiva.
   R when<R>({
     required R Function() loading,

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/async_state.dart';
 import '../../../core/format/app_format.dart';
 import '../../../core/network/connectivity_service.dart';
+import '../../../core/network/remote_error_message.dart';
 import '../../../core/widgets/app_refresh_indicator.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/remote_state_views.dart';
@@ -506,7 +507,10 @@ class _NotificationList extends StatelessWidget {
           key: const Key('notifications-error'),
           icon: Icons.cloud_off_rounded,
           title: 'No se pudieron cargar tus notificaciones',
-          message: 'Revisa tu conexión e inténtalo de nuevo.',
+          // Mismo texto que el resto de las pestañas (QA-16, N-03).
+          message: remoteErrorMessage(
+            viewModel.refreshError ?? viewModel.state.errorOrNull,
+          ),
           onRetry: refreshFailed ? viewModel.refresh : viewModel.load,
         ),
       );

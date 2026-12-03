@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fit_track_360/features/auth/data/auth_api.dart';
 import 'package:fit_track_360/core/network/api_client.dart';
 import 'package:fit_track_360/core/network/connectivity_service.dart';
 import 'package:fit_track_360/core/notifications/fcm_messaging_gateway.dart';
@@ -700,10 +701,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sin conexión'), findsNothing);
-    expect(
-      find.text('No pudimos cargar tu resumen de nutrición.'),
-      findsOneWidget,
-    );
+    // QA-16 (N-03): los tres bloques remotos usan el texto del glosario para
+    // un 500, no el de falta de conexión.
+    expect(find.text(apiUnavailableMessage), findsNWidgets(3));
+    expect(find.text(apiNetworkErrorMessage), findsNothing);
     expect(find.text('Reintentar'), findsNWidgets(3));
 
     await tester.ensureVisible(find.text('Entrenar'));
@@ -727,19 +728,13 @@ void main() {
       }),
     );
     await tester.pumpAndSettle();
-    expect(
-      find.text('No pudimos cargar tu resumen de nutrición.'),
-      findsOneWidget,
-    );
+    expect(find.text(apiUnavailableMessage), findsNWidgets(3));
 
     await tester.ensureVisible(find.text('Reintentar').first);
     await tester.tap(find.text('Reintentar').first);
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('No pudimos cargar tu resumen de nutrición.'),
-      findsNothing,
-    );
+    expect(find.text(apiUnavailableMessage), findsNothing);
     expect(find.textContaining('Aún no registras comidas hoy'), findsOneWidget);
     expect(dashboardCalls, 2);
   });

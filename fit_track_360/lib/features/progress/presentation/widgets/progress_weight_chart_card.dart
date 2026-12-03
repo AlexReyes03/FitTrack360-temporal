@@ -6,6 +6,7 @@ import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
 import '../../../../design_system/tokens/app_typography.dart';
+import '../../../auth/data/auth_api.dart';
 import '../state/progress_view_state.dart';
 import 'progress_section_shell.dart';
 
@@ -17,12 +18,17 @@ class ProgressWeightChartCard extends StatelessWidget {
     required this.status,
     required this.data,
     this.onRetry,
+    this.errorMessage = apiNetworkErrorMessage,
   });
 
   final ProgressRange range;
   final ProgressSectionStatus status;
   final ProgressChartData data;
   final VoidCallback? onRetry;
+
+  /// Motivo de la falla con el texto del glosario (QA-16, N-03); el título
+  /// de la sección ya dice qué no se pudo cargar.
+  final String errorMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +46,7 @@ class ProgressWeightChartCard extends StatelessWidget {
           'Guarda tu primera medición para ver la tendencia de tu peso.',
       emptyIcon: Icons.show_chart_rounded,
       loadingMessage: 'Cargando gráfica…',
-      errorMessage: 'No se pudo cargar la gráfica de evolución.',
+      errorMessage: errorMessage,
       onRetry: onRetry,
       skeletonLines: 4,
       trailing: Container(

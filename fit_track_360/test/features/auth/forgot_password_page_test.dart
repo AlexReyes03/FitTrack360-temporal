@@ -2,6 +2,7 @@ import 'package:fit_track_360/design_system/components/page_header.dart';
 import 'package:fit_track_360/design_system/templates/form_page_template.dart';
 import 'package:fit_track_360/features/auth/domain/auth_messages.dart';
 import 'package:fit_track_360/features/auth/presentation/forgot_password_page.dart';
+import 'package:fit_track_360/features/auth/presentation/widgets/auth_status_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -80,6 +81,54 @@ void main() {
     expect(find.text(AuthMessages.recoveryRequiredEmail), findsOneWidget);
     expect(auth.resetCalls, 0);
   });
+
+  testWidgets(
+    'QA-16 N-01: el correo vacío se explica bajo el campo y se quita al '
+    'escribir',
+    (tester) async {
+      final auth = FakeAuthService();
+      await _pumpForgot(tester, auth);
+      await _tapSubmit(tester);
+
+      // Una sola vez, en el campo (no en la tarjeta bajo el botón).
+      expect(find.text(AuthMessages.recoveryRequiredEmail), findsOneWidget);
+      expect(find.byType(AuthStatusBanner), findsNothing);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).decoration?.errorText,
+        AuthMessages.recoveryRequiredEmail,
+      );
+
+      await tester.enterText(find.byType(TextField), 'ana@test.com');
+      await tester.pumpAndSettle();
+
+      expect(find.text(AuthMessages.recoveryRequiredEmail), findsNothing);
+      expect(find.text(AuthMessages.emailFormatHint), findsNothing);
+      expect(auth.resetCalls, 0);
+
+      await _tapSubmit(tester);
+      expect(auth.lastEmail, 'ana@test.com');
+      expect(find.text(AuthMessages.recoverySuccess), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'QA-16 N-01: al escribir también se quita el error de formato hasta '
+    'salir del campo o enviar',
+    (tester) async {
+      final auth = FakeAuthService();
+      await _pumpForgot(tester, auth, initialEmail: 'ana@');
+      await _tapSubmit(tester);
+      expect(find.text(AuthMessages.emailFormatHint), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'ana@test');
+      await tester.pumpAndSettle();
+      expect(find.text(AuthMessages.emailFormatHint), findsNothing);
+
+      await _tapSubmit(tester);
+      expect(find.text(AuthMessages.emailFormatHint), findsOneWidget);
+      expect(auth.resetCalls, 0);
+    },
+  );
 
   testWidgets(
     'QA-12 H-15: el formato inválido se explica una sola vez (en el campo)',

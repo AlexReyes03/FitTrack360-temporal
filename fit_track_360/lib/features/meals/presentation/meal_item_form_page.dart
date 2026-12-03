@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/network/connectivity_service.dart';
 import '../../../core/widgets/guarded_pop_scope.dart';
+import '../../../core/widgets/offline_banner.dart';
 import '../../../design_system/components/glass_dialog.dart';
 import '../../../design_system/components/page_header.dart';
 import '../../../design_system/components/primary_button.dart';
@@ -20,10 +22,18 @@ import 'meals_view_model.dart';
 /// cambios?» al salir con cambios, con el botón Volver o el gesto del
 /// sistema.
 class MealItemFormPage extends StatefulWidget {
-  const MealItemFormPage({super.key, required this.item, required this.onSave});
+  const MealItemFormPage({
+    super.key,
+    required this.item,
+    required this.onSave,
+    this.connectivityService,
+  });
 
   final MealItem item;
   final Future<MealMutationResult> Function(MealItem item) onSave;
+
+  /// Fuente del banner «Sin conexión»; por defecto [ConnectivityService].
+  final ConnectivityService? connectivityService;
 
   @override
   State<MealItemFormPage> createState() => _MealItemFormPageState();
@@ -230,6 +240,9 @@ class _MealItemFormPageState extends State<MealItemFormPage> {
       AppSpacing.sm,
     ),
     children: [
+      // Mismo aviso sin red que el resto de las subpantallas (UX-03, #223).
+      // No hay nada que recargar: «Reintentar» solo vuelve a medir la red.
+      OfflineBanner(service: widget.connectivityService, onRetry: () {}),
       DsTextField(
         key: const Key('edit-name'),
         controller: _name,

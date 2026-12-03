@@ -61,12 +61,9 @@ class RoutineCard extends StatelessWidget {
                         runSpacing: AppSpacing.xxs,
                         children: [
                           for (final metric in metrics)
-                            Text(
-                              metric,
-                              style: AppTypography.meta.copyWith(
-                                color: AppColors.textMuted,
-                              ),
-                            ),
+                            // `meta` en `textSecondary`: `textMuted` no
+                            // llega a 4.5:1 sobre la tarjeta (#226).
+                            Text(metric, style: AppTypography.meta),
                         ],
                       ),
                     ],

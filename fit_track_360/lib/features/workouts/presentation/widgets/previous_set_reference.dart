@@ -42,11 +42,9 @@ class PreviousSetReferenceView extends StatelessWidget {
         maxLines: 1,
         softWrap: false,
         overflow: TextOverflow.ellipsis,
-        style: AppTypography.meta.copyWith(
-          color: reference == null
-              ? AppColors.textMuted
-              : AppColors.textSecondary,
-        ),
+        // `textSecondary` también sin referencia: `textMuted` no llega a
+        // 4.5:1 dentro de la tarjeta (UX-06, #226).
+        style: AppTypography.meta.copyWith(color: AppColors.textSecondary),
       ),
     );
   }

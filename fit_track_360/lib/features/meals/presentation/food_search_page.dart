@@ -331,6 +331,10 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           textInputAction: TextInputAction.done,
           onChanged: (_) => _viewModel.setPortion(_parse(_portion) ?? 0),
+          // «Listo» agrega el alimento si la porción es válida (#226).
+          onSubmitted: (_) {
+            if (_viewModel.buildEntry(_now()) != null) _addSelected();
+          },
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(formatMacros(_viewModel.selectedMacros), style: secondary),

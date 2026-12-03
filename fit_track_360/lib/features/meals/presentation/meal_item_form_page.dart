@@ -178,11 +178,15 @@ class _MealItemFormPageState extends State<MealItemFormPage> {
     String label,
     MealItemField field, {
     ValueChanged<String>? onChanged,
+    bool last = false,
   }) => DsTextField(
     key: Key(key),
     controller: controller,
     label: label,
     keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    // El teclado avanza campo por campo y el último guarda (UX-06, #226).
+    textInputAction: last ? TextInputAction.done : TextInputAction.next,
+    onSubmitted: last ? (_) => _save() : null,
     enabled: !_saving,
     errorText: _fieldErrors[field],
     onChanged: onChanged ?? (_) => _clearError(field),
@@ -230,6 +234,8 @@ class _MealItemFormPageState extends State<MealItemFormPage> {
         key: const Key('edit-name'),
         controller: _name,
         label: 'Nombre',
+        textInputAction: TextInputAction.next,
+        textCapitalization: TextCapitalization.sentences,
         // Sin autocorrección: «Avena casera» no debe volverse «Avena camera».
         autocorrect: false,
         enableSuggestions: false,
@@ -262,7 +268,13 @@ class _MealItemFormPageState extends State<MealItemFormPage> {
         MealItemField.carbs,
       ),
       const SizedBox(height: AppSpacing.sm),
-      _numberField('edit-fat', _fat, 'Grasa (g)', MealItemField.fat),
+      _numberField(
+        'edit-fat',
+        _fat,
+        'Grasa (g)',
+        MealItemField.fat,
+        last: true,
+      ),
     ],
   );
 

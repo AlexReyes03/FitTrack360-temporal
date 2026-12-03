@@ -225,7 +225,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byTooltip('Quitar ejercicio'));
+    await tester.tap(find.byTooltip('Eliminar ejercicio'));
     await tester.pumpAndSettle();
     expect(vm.blocks, isEmpty);
 

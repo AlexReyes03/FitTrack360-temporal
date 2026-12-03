@@ -12,6 +12,8 @@ import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_radii.dart';
 import '../../../design_system/tokens/app_spacing.dart';
 import '../../../design_system/tokens/app_typography.dart';
+import '../../../design_system/components/primary_button.dart';
+import '../../../design_system/components/text_link.dart';
 import '../../../design_system/widgets/ds_text_field.dart';
 import '../../notifications/presentation/notifications_scope.dart';
 import '../../notifications/presentation/push_notifications_scope.dart';
@@ -23,7 +25,6 @@ import 'auth_navigation.dart';
 import 'auth_view_models.dart';
 import 'widgets/auth_link_row.dart';
 import 'widgets/auth_status_banner.dart';
-import 'widgets/auth_submit_button.dart';
 import 'widgets/google_sign_in_section.dart';
 
 class RegisterPage extends StatefulWidget {
@@ -310,13 +311,13 @@ class _RegisterPageState extends State<RegisterPage> {
               ),
               Align(
                 alignment: Alignment.centerLeft,
-                child: AuthTextLink(
+                child: TextLink(
                   label: AuthMessages.privacyNoticeLink,
                   onPressed: () => context.push(appPrivacyNoticePath),
                 ),
               ),
               const SizedBox(height: AppSpacing.xs),
-              AuthSubmitButton(
+              PrimaryButton(
                 label: AuthMessages.registerSubmit,
                 loadingLabel: AuthMessages.registerSubmitting,
                 isLoading: _viewModel.isSubmitting,

@@ -343,7 +343,8 @@ void main() {
         AppTypography.micro,
         size: 11,
         weight: FontWeight.w600,
-        color: AppColors.textMuted,
+        // textSecondary: textMuted no llega a 4.5:1 a 11 dp (UX-06, #226).
+        color: AppColors.textSecondary,
       );
       expectStyle(AppTypography.navLabel, size: 11.5, weight: FontWeight.w500);
       expectStyle(

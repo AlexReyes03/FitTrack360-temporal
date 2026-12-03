@@ -200,6 +200,7 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
+              textInputAction: TextInputAction.next,
               enabled: !widget.isSubmitting,
               errorText: _weightError,
               onChanged: (_) {
@@ -225,6 +226,7 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
+                    textInputAction: TextInputAction.next,
                     enabled: !widget.isSubmitting,
                     errorText: _bodyFatError,
                     onChanged: (_) {
@@ -248,6 +250,7 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
+                    textInputAction: TextInputAction.next,
                     enabled: !widget.isSubmitting,
                     errorText: _waistError,
                     onChanged: (_) {
@@ -267,6 +270,12 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
             controller: _notesController,
             label: 'Notas del día (opcional)',
             hint: 'Ej. Medición en ayunas, buen descanso',
+            textCapitalization: TextCapitalization.sentences,
+            // Último campo: «Listo» guarda la medición (UX-06, #226).
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) {
+              if (!widget.isSubmitting) _handleSubmit();
+            },
             enabled: !widget.isSubmitting,
             onChanged: (_) => widget.onEdited?.call(),
           ),
@@ -295,8 +304,10 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
             ),
           const SizedBox(height: AppSpacing.base),
           PrimaryButton(
-            label: widget.isSubmitting ? 'Guardando…' : 'Guardar medición',
-            onPressed: widget.isSubmitting ? null : _handleSubmit,
+            label: 'Guardar medición',
+            loadingLabel: 'Guardando…',
+            isLoading: widget.isSubmitting,
+            onPressed: _handleSubmit,
           ),
           if (widget.feedbackMessage != null) ...[
             const SizedBox(height: AppSpacing.sm),

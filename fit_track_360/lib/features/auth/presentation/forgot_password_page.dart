@@ -4,15 +4,15 @@ import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/components/page_header.dart';
 import '../../../design_system/templates/form_page_template.dart';
 import '../../../design_system/tokens/app_spacing.dart';
+import '../../../design_system/components/primary_button.dart';
+import '../../../design_system/components/text_link.dart';
 import '../../../design_system/widgets/ds_text_field.dart';
 import '../data/firebase_auth_service.dart';
 import '../domain/auth_messages.dart';
 import '../domain/auth_validators.dart';
 import 'auth_navigation.dart';
 import 'auth_view_models.dart';
-import 'widgets/auth_link_row.dart';
 import 'widgets/auth_status_banner.dart';
-import 'widgets/auth_submit_button.dart';
 
 /// Recupera tu contraseña: Firebase envía un enlace por correo.
 /// No revela si el correo existe.
@@ -115,7 +115,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
               enabled: !submitting,
             ),
             const SizedBox(height: AppSpacing.md),
-            AuthSubmitButton(
+            PrimaryButton(
               label: AuthMessages.recoverySubmit,
               loadingLabel: AuthMessages.recoverySubmitting,
               isLoading: submitting,
@@ -134,7 +134,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
             ],
             const SizedBox(height: AppSpacing.sm),
             Center(
-              child: AuthTextLink(
+              child: TextLink(
                 label: AuthMessages.backToLogin,
                 onPressed: submitting ? null : () => backToLogin(context),
               ),

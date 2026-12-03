@@ -16,6 +16,10 @@ import '../tokens/app_typography.dart';
 /// 3. Si no hay a dónde regresar, llama a [onBackFallback] (p. ej.
 ///    `context.go('/app')`), para que el botón nunca quede sin efecto.
 ///
+/// Con [singleLineTitle] el título va en una sola línea y se reduce si no
+/// cabe (p. ej. «Entrenamientos» o «Entrenamiento en curso» en 360 dp o con
+/// texto grande), en lugar de partir una palabra larga en dos renglones.
+///
 /// Se coloca en el slot `header` de `AppScaffoldTemplate` o de
 /// `FormPageTemplate`.
 class PageHeader extends StatelessWidget {
@@ -28,6 +32,7 @@ class PageHeader extends StatelessWidget {
     this.onBack,
     this.onBackFallback,
     this.backTooltip = 'Volver',
+    this.singleLineTitle = false,
   });
 
   final String title;
@@ -46,6 +51,10 @@ class PageHeader extends StatelessWidget {
   final VoidCallback? onBackFallback;
 
   final String backTooltip;
+
+  /// `true`: título en una línea que se reduce (`FittedBox.scaleDown`) si no
+  /// cabe; `false` (por defecto): hasta dos líneas con elipsis.
+  final bool singleLineTitle;
 
   void _handleBack(BuildContext context) {
     if (onBack != null) {
@@ -79,15 +88,26 @@ class PageHeader extends StatelessWidget {
             children: [
               Semantics(
                 header: true,
-                child: Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.pageTitle,
-                ),
+                child: singleLineTitle
+                    ? FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: AppTypography.pageTitle,
+                        ),
+                      )
+                    : Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.pageTitle,
+                      ),
               ),
               if (subtitle != null && subtitle!.isNotEmpty) ...[
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpacing.hairline),
                 Text(
                   subtitle!,
                   style: AppTypography.body.copyWith(

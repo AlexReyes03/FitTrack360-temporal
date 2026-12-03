@@ -37,10 +37,7 @@ class RoutineExerciseTile extends StatelessWidget {
               color: AppColors.glassRimFaint,
               border: Border.all(color: AppColors.glassBorder),
             ),
-            child: Text(
-              '$ordinal',
-              style: AppTypography.meta.copyWith(color: AppColors.textMuted),
-            ),
+            child: Text('$ordinal', style: AppTypography.meta),
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(

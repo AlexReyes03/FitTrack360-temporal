@@ -15,7 +15,7 @@ import 'widgets/tracker_controls.dart';
 import 'widgets/tracker_location_section.dart';
 import 'widgets/tracker_sets_section.dart';
 import 'widgets/tracker_timer_section.dart';
-import 'widgets/workout_page_header.dart';
+import '../../../design_system/components/page_header.dart';
 import '../../exercises/presentation/exercise_display_name.dart';
 
 /// Datos visuales del ejercicio activo en el tracker.
@@ -263,10 +263,11 @@ class _TrackerPageState extends State<TrackerPage> {
         : _previewLocationMode;
 
     return AppScaffoldTemplate(
-      // Cabecera con la anatomía de PageHeader (UX-02): «Volver» de 48 dp,
-      // título del glosario en una línea y el avance de la rutina.
-      header: WorkoutPageHeader(
+      // Cabecera común (UX-02, QA-04): «Volver» de 48 dp, título del glosario
+      // en una línea que se reduce y el avance de la rutina.
+      header: PageHeader(
         title: trackerTitle,
+        singleLineTitle: true,
         subtitle: exercise.progressLabel,
         onBack: widget.onBack ?? _noop,
       ),
@@ -539,9 +540,7 @@ class _NotesSection extends StatelessWidget {
               hintStyle: AppTypography.body.copyWith(
                 color: AppColors.textMuted,
               ),
-              counterStyle: AppTypography.meta.copyWith(
-                color: AppColors.textMuted,
-              ),
+              counterStyle: AppTypography.meta,
               errorText: errorText,
               errorMaxLines: 2,
               errorStyle: AppTypography.caption.copyWith(

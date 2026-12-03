@@ -116,6 +116,66 @@ void main() {
       expect(find.text('Detalle'), findsOneWidget);
     });
 
+    testWidgets(
+      'singleLineTitle: una línea que se reduce sin partir la palabra',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          dsHarness(
+            PageHeader(
+              title: 'Entrenamiento en curso',
+              singleLineTitle: true,
+              onBack: () {},
+            ),
+          ),
+        );
+
+        final title = tester.widget<Text>(find.text('Entrenamiento en curso'));
+        expect(title.maxLines, 1);
+        expect(title.softWrap, isFalse);
+        expect(title.style, AppTypography.pageTitle);
+        expect(
+          find.ancestor(
+            of: find.text('Entrenamiento en curso'),
+            matching: find.byWidgetPredicate(
+              (w) => w is FittedBox && w.fit == BoxFit.scaleDown,
+            ),
+          ),
+          findsOneWidget,
+        );
+        // Cabe en el ancho disponible (escalado), sin desbordar.
+        expect(tester.takeException(), isNull);
+        final header = tester.getRect(find.byType(PageHeader));
+        final text = tester.getRect(find.text('Entrenamiento en curso'));
+        expect(text.right, lessThanOrEqualTo(header.right + 0.5));
+        expect(
+          tester.getSemantics(find.text('Entrenamiento en curso')),
+          matchesSemantics(label: 'Entrenamiento en curso', isHeader: true),
+        );
+        handle.dispose();
+      },
+    );
+
+    testWidgets('por defecto el título puede ocupar dos líneas', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        dsHarness(PageHeader(title: 'Perfil', onBack: () {})),
+      );
+      final title = tester.widget<Text>(find.text('Perfil'));
+      expect(title.maxLines, 2);
+      expect(
+        find.ancestor(
+          of: find.text('Perfil'),
+          matching: find.byType(FittedBox),
+        ),
+        findsNothing,
+      );
+    });
+
     testWidgets('showBack: false oculta el botón Volver', (tester) async {
       await tester.pumpWidget(
         dsHarness(const PageHeader(title: 'Inicio', showBack: false)),

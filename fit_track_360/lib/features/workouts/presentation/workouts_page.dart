@@ -32,7 +32,7 @@ import 'workout_detail_format.dart';
 import 'workout_form_page.dart';
 import 'workout_history_view_model.dart';
 import 'widgets/tracker_controls.dart';
-import 'widgets/workout_page_header.dart';
+import '../../../design_system/components/page_header.dart';
 
 /// Ruta del listado de rutinas (plantillas para «Entrenar ahora»).
 const routinesRoute = '/app/rutinas';
@@ -181,6 +181,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
           api: _api,
           profileClient: _ownClient ?? widget.profileClient,
           exercisesApi: widget.exercisesApi,
+          connectivityService: _connectivity,
         ),
       ),
     );
@@ -214,8 +215,9 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
         // Cabecera con la anatomía de PageHeader (UX-02). «Ver rutinas» va
         // debajo del CTA y no junto al título: así «Entrenamientos» cabe en
         // 360 dp y con texto grande sin reducirse de más.
-        WorkoutPageHeader(
+        PageHeader(
           title: 'Entrenamientos',
+          singleLineTitle: true,
           // Como pestaña raíz del shell no hay a dónde regresar.
           showBack: HomeNavigationShell.canGoBack(context),
           onBack: () => Navigator.of(context).maybePop(),

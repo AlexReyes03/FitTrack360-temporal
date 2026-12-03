@@ -150,7 +150,7 @@ class _BlockCard extends StatelessWidget {
               ),
               TrackerIconControl(
                 icon: Icons.delete_outline_rounded,
-                tooltip: 'Quitar ejercicio',
+                tooltip: 'Eliminar ejercicio',
                 destructive: true,
                 onPressed: onRemove,
               ),
@@ -253,7 +253,7 @@ class _SetRowState extends State<_SetRow> {
               const Spacer(),
               TrackerIconControl(
                 icon: Icons.remove_circle_outline_rounded,
-                tooltip: 'Quitar serie',
+                tooltip: 'Eliminar serie',
                 size: 32,
                 onPressed: canRemove ? () => vm.removeSet(b, s) : null,
               ),

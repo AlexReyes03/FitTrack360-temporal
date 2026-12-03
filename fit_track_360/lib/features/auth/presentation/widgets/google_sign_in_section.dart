@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/widgets/remote_state_views.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
@@ -185,15 +186,11 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
                       mainAxisSize: MainAxisSize.max,
                       children: [
                         if (widget.isLoading)
-                          const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                AppColors.textPrimary,
-                              ),
-                            ),
+                          // Indicador común del DS; el texto ya anuncia
+                          // «Conectando con Google…».
+                          const RemoteLoadingIndicator(
+                            size: 18,
+                            semanticLabel: null,
                           )
                         else
                           const _MonochromeGoogleMark(),

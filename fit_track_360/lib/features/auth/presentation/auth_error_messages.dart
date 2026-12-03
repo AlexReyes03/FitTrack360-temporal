@@ -11,7 +11,7 @@ import '../domain/email_verification.dart';
 /// para la UI. Nunca devuelve el texto técnico del error.
 ///
 /// - Respuestas del backend ([AuthApiException] con `statusCode`): se decide
-///   por status/clasificación; el `message` de Nest («Token invalido»,
+///   por status/clasificación; el `message` de Nest («Token inválido»,
 ///   «Internal server error», errores de class-validator) no se muestra.
 /// - [AuthApiException] sin `statusCode`: el mensaje lo redactó el cliente
 ///   (Firebase ya traducido por [AuthMessages.forFirebaseCode] o reglas del

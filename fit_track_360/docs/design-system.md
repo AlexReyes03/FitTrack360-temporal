@@ -163,8 +163,9 @@ Family: system sans (SF Pro / Inter / Segoe / Roboto). Body line-height ≈ 1.55
 | `caption` | 500 | 13 | `text.secondary` | Helper notes, separators | 13, 12.5 |
 | `bannerBody` | 400 | 13 | `zinc.100` (variant overrides) | Banner message | 13 (banner) |
 | `badgeGlyph` | 800 | 13 | `accent.white` | Monograms | — |
+| `badgeCount` | 800 | 10 | set by `Badge` (`text.onAccent`) | Unread count in the bell badge | 10 (app shell header) |
 | `meta` | 600 | 12 | `text.secondary` | Dates, units, short subtitles | 12, 11.5 |
-| `micro` | 600 | 11 | `text.muted` | Overlines (uppercase), counters, chart legends | 11, 10.5 (non-nav) |
+| `micro` | 600 | 11 | `text.secondary` (`text.muted` is below 4.5:1 at 11 dp on cards) | Overlines (uppercase), counters, chart legends | 11, 10.5 (non-nav) |
 | `navLabel` / `navLabelSelected` | 500 / 700 | 11.5 (shrinks to 11 at most when it does not fit) | `text.secondary` / `accent.white` | Bottom nav destination (UX-06: 11–12 dp, respects `textScaler` up to 1.3) | 10.5, 11.5 (nav) |
 | `timer` | 800 | 42 | `text.primary` | Session stopwatch, tabular figures | 42 |
 
@@ -266,7 +267,7 @@ To lower the baseline: migrate literals to tokens, run `flutter test test/design
 | Part | Spec |
 | --- | --- |
 | Back (`GlassBackButton`) | 48×48 dp, `radius.option`, gradient `glassFillStrong` → `glassFillSoft`, border `glassBorderStrong`; Pressed: `glassFillPressed*` + `glassBorderPressed` + 1 dp lift. Icon `arrow_back_rounded` 22 dp. Tooltip and semantics label **«Volver»** |
-| Title | `AppTypography.pageTitle`, max 2 lines, `Semantics(header: true)` |
+| Title | `AppTypography.pageTitle`, max 2 lines, `Semantics(header: true)`. With `singleLineTitle: true`, one line that scales down (`FittedBox.scaleDown`) instead of wrapping: for long single words such as «Entrenamientos» or «Entrenamiento en curso» at 360 dp or with large text |
 | Subtitle | optional, `AppTypography.body` in `text.secondary` |
 | Trailing | optional widget (e.g. compact `SecondaryButton`) |
 | Gaps | back → title `space.sm`; title → trailing `space.sm` |
@@ -519,7 +520,7 @@ Material widgets that still appear (pickers, raw dialogs, chips, switches) inher
 ### Auth screens (#230)
 
 - All three auth screens use `FormPageTemplate` with a shared `AuthHeader` (logo mark, `pageTitle`, secondary subtitle, centered).
-- The CTA shows a spinner and a loading label while submitting (`AuthSubmitButton`, a private wrapper over `PrimaryButton`; migrate to `PrimaryButton(isLoading:)` in #222).
+- The CTA shows a spinner and a loading label while submitting (`PrimaryButton(isLoading:, loadingLabel:)`; the private `AuthSubmitButton` wrapper was removed in #222).
 - The CTA is never a dead button: it validates on tap and explains what is missing (required fields inline + banner, privacy consent).
 - Consent checkbox: `Semantics(checked:)`, row height ≥ 48 dp, with a «Consultar aviso de privacidad» link to the public route `/aviso-privacidad`.
 - Back-to-login links use `pop` when possible and `go('/login')` otherwise, so the auth stack never grows.

@@ -75,10 +75,7 @@ class AppShellHeader extends StatelessWidget {
               isLabelVisible: hasUnread,
               backgroundColor: AppColors.accentWhite,
               textColor: AppColors.textOnAccent,
-              textStyle: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-              ),
+              textStyle: AppTypography.badgeCount,
               offset: const Offset(5, -5),
               child: Icon(
                 hasUnread

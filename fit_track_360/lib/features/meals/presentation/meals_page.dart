@@ -122,6 +122,7 @@ class _MealsPageState extends State<MealsPage> {
         builder: (_) => MealItemFormPage(
           item: entry.items[index],
           onSave: (item) => _viewModel.updateItem(entry, index, item),
+          connectivityService: _connectivity,
         ),
       ),
     );

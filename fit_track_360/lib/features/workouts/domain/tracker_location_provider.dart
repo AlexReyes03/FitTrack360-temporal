@@ -10,7 +10,7 @@ class TrackerGpsFix {
       '${latitude.toStringAsFixed(4)}, ${longitude.toStringAsFixed(4)}';
 }
 
-/// Abstraccion de ubicacion para poder mockear degradacion P2 en pruebas.
+/// Abstracción de ubicación para poder mockear degradación P2 en pruebas.
 abstract class TrackerLocationProvider {
   Future<TrackerGpsFix?> getApproximateLocation();
 }

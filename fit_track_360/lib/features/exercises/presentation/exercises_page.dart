@@ -515,7 +515,8 @@ class _LoadMoreProgress extends StatelessWidget {
   }
 }
 
-/// Pie de la lista cuando falló la carga de la siguiente página.
+/// Pie de la lista cuando falló la carga de la siguiente página: el error
+/// en línea común del DS (UX-03, #223).
 class _LoadMoreError extends StatelessWidget {
   const _LoadMoreError({required this.onRetry});
 
@@ -525,22 +526,13 @@ class _LoadMoreError extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      child: Column(
-        children: [
-          Text(
-            'No se pudieron cargar más ejercicios.',
-            textAlign: TextAlign.center,
-            style: AppTypography.body.copyWith(color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          SecondaryButton(
-            icon: Icons.refresh_rounded,
-            label: 'Reintentar',
-            semanticLabel: 'Reintentar carga de ejercicios',
-            size: SecondaryButtonSize.compact,
-            onPressed: onRetry,
-          ),
-        ],
+      child: RemoteErrorView(
+        compact: true,
+        icon: Icons.cloud_off_rounded,
+        title: 'No se pudieron cargar más ejercicios',
+        message: 'Revisa tu conexión e inténtalo de nuevo.',
+        retrySemanticLabel: 'Reintentar carga de ejercicios',
+        onRetry: onRetry,
       ),
     );
   }

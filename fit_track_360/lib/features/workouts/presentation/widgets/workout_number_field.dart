@@ -257,9 +257,9 @@ class WorkoutNumberField extends StatelessWidget {
             decoration: InputDecoration(
               helperText: errorText == null ? helperText : null,
               helperMaxLines: 2,
-              helperStyle: AppTypography.caption.copyWith(
-                color: AppColors.textMuted,
-              ),
+              // `caption` ya va en `textSecondary`: `textMuted` no llega a
+              // 4.5:1 sobre la tarjeta (UX-06, #226).
+              helperStyle: AppTypography.caption,
               errorText: errorText,
               errorMaxLines: 2,
               errorStyle: AppTypography.caption.copyWith(

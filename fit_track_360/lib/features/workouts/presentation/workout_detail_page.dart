@@ -79,6 +79,7 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
           api: _api,
           editingSession: session,
           profileClient: _client,
+          connectivityService: _connectivity,
         ),
       ),
     );
@@ -89,7 +90,7 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
     final confirm = await showGlassConfirmDialog(
       context: context,
       title: '¿Eliminar esta sesión?',
-      message: 'Se borrarán sus series y notas. No se puede deshacer.',
+      message: 'Se eliminarán sus series y notas. No se puede deshacer.',
       confirmLabel: 'Eliminar',
       destructive: true,
     );

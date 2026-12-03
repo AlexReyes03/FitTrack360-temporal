@@ -15,7 +15,6 @@ import 'package:fit_track_360/features/workouts/presentation/tracker_page.dart';
 import 'package:fit_track_360/features/workouts/presentation/tracker_session_page.dart';
 import 'package:fit_track_360/features/workouts/presentation/widgets/workout_dialogs.dart';
 import 'package:fit_track_360/features/workouts/presentation/widgets/workout_number_field.dart';
-import 'package:fit_track_360/features/workouts/presentation/widgets/workout_page_header.dart';
 import 'package:fit_track_360/features/workouts/data/workouts_api.dart';
 import 'package:fit_track_360/features/workouts/presentation/workout_detail_page.dart';
 import 'package:fit_track_360/features/workouts/presentation/workouts_page.dart';
@@ -162,7 +161,7 @@ void main() {
       );
 
       expect(
-        find.widgetWithText(WorkoutPageHeader, 'Entrenamiento en curso'),
+        find.widgetWithText(PageHeader, 'Entrenamiento en curso'),
         findsOneWidget,
       );
       expect(find.byTooltip('Volver'), findsOneWidget);
@@ -303,10 +302,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(
-        find.widgetWithText(WorkoutPageHeader, 'Entrenamientos'),
-        findsOneWidget,
-      );
+      expect(find.widgetWithText(PageHeader, 'Entrenamientos'), findsOneWidget);
       expect(
         tester.getSemantics(find.text('Entrenamientos')),
         isSemantics(label: 'Entrenamientos', isHeader: true),

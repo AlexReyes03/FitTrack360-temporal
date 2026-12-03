@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/network/connectivity_service.dart';
 import '../../../core/widgets/guarded_pop_scope.dart';
+import '../../../core/widgets/offline_banner.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/components/page_header.dart';
 import '../../../design_system/components/primary_button.dart';
@@ -38,6 +40,7 @@ class WorkoutFormPage extends StatefulWidget {
     this.profileClient,
     this.exercisesApi,
     this.apiClientFactory = ApiClient.new,
+    this.connectivityService,
   });
 
   final WorkoutsApi? api;
@@ -50,6 +53,9 @@ class WorkoutFormPage extends StatefulWidget {
 
   /// Crea el cliente HTTP propio solo cuando no se inyecta [api].
   final ApiClient Function() apiClientFactory;
+
+  /// Fuente del banner «Sin conexión»; por defecto [ConnectivityService].
+  final ConnectivityService? connectivityService;
 
   @override
   State<WorkoutFormPage> createState() => _WorkoutFormPageState();
@@ -186,6 +192,9 @@ class _WorkoutFormPageState extends State<WorkoutFormPage> {
         AppSpacing.lg,
       ),
       children: [
+        // Mismo aviso sin red que el resto de las subpantallas (UX-03, #223).
+        // No hay nada que recargar: «Reintentar» solo vuelve a medir la red.
+        OfflineBanner(service: widget.connectivityService, onRetry: () {}),
         if (!editing) ...[
           Text(
             'Para entrenar ahora usa «Entrenar ahora»; aquí registras lo que '

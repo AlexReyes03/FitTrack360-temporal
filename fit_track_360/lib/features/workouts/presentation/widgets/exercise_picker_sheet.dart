@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../../core/async_state.dart';
 import '../../../../core/widgets/remote_state_views.dart';
 import '../../../../design_system/components/glass_bottom_sheet.dart';
-import '../../../../design_system/components/secondary_button.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
@@ -139,23 +138,16 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
   Widget _footer() {
     final error = _viewModel.loadMoreError;
     if (error != null) {
+      // Error en línea común del DS (UX-03, #223).
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-        child: Column(
-          children: [
-            Text(
-              error,
-              textAlign: TextAlign.center,
-              style: AppTypography.body.copyWith(color: AppColors.dangerText),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            SecondaryButton(
-              label: 'Reintentar',
-              semanticLabel: 'Reintentar cargar más ejercicios',
-              size: SecondaryButtonSize.compact,
-              onPressed: _viewModel.loadMore,
-            ),
-          ],
+        child: RemoteErrorView(
+          compact: true,
+          icon: Icons.cloud_off_rounded,
+          title: 'No se pudo cargar más',
+          message: error,
+          retrySemanticLabel: 'Reintentar cargar más ejercicios',
+          onRetry: _viewModel.loadMore,
         ),
       );
     }

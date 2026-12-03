@@ -6,7 +6,7 @@ enum AuthFlow { login, register, recovery }
 ///
 /// Son el único lugar con copy de auth: pantallas, ViewModels y el mapeo de
 /// errores de Firebase/backend los reutilizan para no mostrar nunca el texto
-/// técnico de un error (`e.message`, «Internal server error», «Token invalido»).
+/// técnico de un error (`e.message`, «Internal server error», «Token inválido»).
 class AuthMessages {
   AuthMessages._();
 

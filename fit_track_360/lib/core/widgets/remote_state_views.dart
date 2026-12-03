@@ -206,12 +206,17 @@ class RemoteErrorView extends StatelessWidget {
     this.onRetry,
     this.icon = Icons.error_outline_rounded,
     this.compact = false,
+    this.retrySemanticLabel,
   });
 
   final String title;
   final String message;
   final String retryLabel;
   final VoidCallback? onRetry;
+
+  /// Etiqueta para el lector de pantalla del «Reintentar» compacto cuando
+  /// el texto visible no basta (p. ej. «Reintentar carga de ejercicios»).
+  final String? retrySemanticLabel;
   final IconData icon;
   final bool compact;
 
@@ -230,6 +235,7 @@ class RemoteErrorView extends StatelessWidget {
       trailing: retry != null && compact
           ? SecondaryButton(
               label: retryLabel,
+              semanticLabel: retrySemanticLabel,
               size: SecondaryButtonSize.compact,
               onPressed: retry,
             )
@@ -239,7 +245,7 @@ class RemoteErrorView extends StatelessWidget {
 }
 
 /// Conecta un [AsyncState] con las vistas visuales compartidas de carga,
-/// vacio y error, manteniendo el render desacoplado de red y sesion.
+/// vacío y error, manteniendo el render desacoplado de red y sesión.
 class AsyncStateView<T> extends StatelessWidget {
   const AsyncStateView({
     super.key,

@@ -382,11 +382,23 @@ class WorkoutHistoryCard extends StatelessWidget {
       formatSetCount(session.sets.length),
     ].join(' · ');
     final notes = session.notes?.trim();
+    final hasNotes = notes != null && notes.isNotEmpty;
+    final when = AppFormat.relativeDateTime(session.startedAt, now: now);
 
-    // La tarjeta entera abre el detalle: se anuncia como un solo botón.
+    // La tarjeta entera abre el detalle: un solo botón con su resumen. Sin
+    // excluir a los hijos, VoiceOver leía la fecha, el resumen y las notas
+    // como textos sueltos y no como botón (H-19a de QA7).
     return Semantics(
       container: true,
       button: true,
+      label: [
+        'Sesión',
+        when,
+        if (duration != null) 'duración $duration',
+        summary,
+        hasNotes ? notes : 'sin notas',
+      ].join(', ').replaceAll(' · ', ', '),
+      excludeSemantics: true,
       onTap: onTap,
       child: GlassSurface(
         padding: EdgeInsets.zero,
@@ -409,10 +421,7 @@ class WorkoutHistoryCard extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 // Mismo formato relativo que Inicio (QA-07).
-                                AppFormat.relativeDateTime(
-                                  session.startedAt,
-                                  now: now,
-                                ),
+                                when,
                                 style: AppTypography.cardTitle,
                               ),
                             ),
@@ -424,7 +433,7 @@ class WorkoutHistoryCard extends StatelessWidget {
                         Text(summary, style: AppTypography.caption),
                         const SizedBox(height: AppSpacing.xxs),
                         Text(
-                          notes == null || notes.isEmpty ? 'Sin notas' : notes,
+                          hasNotes ? notes : 'Sin notas',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: AppTypography.body.copyWith(

@@ -118,6 +118,10 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
       button: true,
       enabled: _interactive,
       label: semanticLabel,
+      // La «G» y el texto visible ya van en la etiqueta: sin esto VoiceOver
+      // leía «Continuar con Google, G, Continuar con Google» (H-19c de QA7).
+      excludeSemantics: true,
+      onTap: _interactive ? _handleTap : null,
       child: Opacity(
         opacity: showDisabledOpacity ? 0.55 : 1,
         child: GestureDetector(

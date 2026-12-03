@@ -141,7 +141,12 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
             ),
             child: AspectRatio(
               aspectRatio: 1,
-              child: ExerciseMediaView(exercise: exercise, animate: true),
+              child: ExerciseMediaView(
+                exercise: exercise,
+                animate: true,
+                semanticLabel:
+                    'Demostración del ejercicio ${exerciseTitle(exercise)}',
+              ),
             ),
           ),
         ),

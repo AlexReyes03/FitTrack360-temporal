@@ -156,6 +156,16 @@ void main() {
           MaterialLocalizations.of(context).copyButtonLabel.toLowerCase(),
           'copiar',
         );
+        // H-19d de QA7: los fondos modales no se anuncian «Descartar»/«Lámina».
+        expect(
+          MaterialLocalizations.of(context).modalBarrierDismissLabel,
+          'Cerrar',
+        );
+        expect(MaterialLocalizations.of(context).scrimLabel, 'Cerrar');
+        expect(
+          MaterialLocalizations.of(context).menuDismissLabel,
+          'Cerrar menú',
+        );
 
         await tester.pumpWidget(const SizedBox.shrink());
       },

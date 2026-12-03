@@ -31,15 +31,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Línea base medida al abrir #221 (fase A), bajada al migrar los
-/// componentes del DS de #243 y ajustada al valor real tras migrar Perfil y
-/// el aviso de privacidad (UX fase B, P7). Solo puede bajar.
+/// componentes del DS de #243 y ajustada al valor real de `main` el
+/// 2026-12-02. Solo puede bajar.
 const Map<String, int> _baseline = {
-  // Valor real: 109. Se deja en 111 (= 109 + 2) a propósito: el PR abierto
-  // #310 (AUD-08) agrega 2 `fontSize:` fijos en `tracker_page.dart` y su CI
-  // fallaría con 109. Cuando #310 entre, bájala al valor real.
-  'fontSize': 111,
-  'hexColor': 19,
-  'whiteAlpha': 67,
+  'fontSize': 103,
+  'hexColor': 17,
+  'whiteAlpha': 54,
   'radiusLiteral': 5,
 };
 

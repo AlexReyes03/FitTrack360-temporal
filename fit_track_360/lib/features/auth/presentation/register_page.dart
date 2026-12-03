@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
 import '../../../design_system/components/glass_surface.dart';
+import '../../../design_system/components/page_header.dart';
 import '../../../design_system/templates/form_page_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_radii.dart';
@@ -19,7 +21,6 @@ import '../domain/auth_validators.dart';
 import '../domain/email_verification.dart';
 import 'auth_navigation.dart';
 import 'auth_view_models.dart';
-import 'widgets/auth_header.dart';
 import 'widgets/auth_link_row.dart';
 import 'widgets/auth_status_banner.dart';
 import 'widgets/auth_submit_button.dart';
@@ -54,6 +55,16 @@ class _RegisterPageState extends State<RegisterPage> {
   };
   final FocusNode _emailFocusNode = FocusNode();
   final FocusNode _confirmPasswordFocusNode = FocusNode();
+
+  /// Foco por campo para que «Siguiente» avance en orden (sin pasar por el
+  /// botón de mostrar contraseña).
+  late final Map<RegisterField, FocusNode> _focusNodes = {
+    RegisterField.displayName: FocusNode(),
+    RegisterField.username: FocusNode(),
+    RegisterField.email: _emailFocusNode,
+    RegisterField.password: FocusNode(),
+    RegisterField.confirmPassword: _confirmPasswordFocusNode,
+  };
   final GlobalKey _bannerKey = GlobalKey();
 
   bool _emailTouched = false;
@@ -123,8 +134,9 @@ class _RegisterPageState extends State<RegisterPage> {
     for (final controller in _controllers.values) {
       controller.dispose();
     }
-    _emailFocusNode.dispose();
-    _confirmPasswordFocusNode.dispose();
+    for (final node in _focusNodes.values) {
+      node.dispose();
+    }
     super.dispose();
   }
 
@@ -162,11 +174,16 @@ class _RegisterPageState extends State<RegisterPage> {
   );
 
   Future<void> _submit() async {
+    // «Listo» del teclado no envía si el CTA está deshabilitado.
+    if (_busy) return;
     setState(() {
       _emailTouched = true;
       _confirmPasswordTouched = true;
     });
     final ok = await _viewModel.submit(_form);
+    final created = ok || _viewModel.emailVerificationRequired;
+    // La cuenta ya existe: se ofrece guardar las credenciales nuevas.
+    if (created) TextInput.finishAutofillContext();
     if (ok) {
       _enterApp();
     } else if (_viewModel.emailVerificationRequired && mounted) {
@@ -195,17 +212,24 @@ class _RegisterPageState extends State<RegisterPage> {
     String? hint,
     bool obscureText = false,
     TextInputType? keyboardType,
-    FocusNode? focusNode,
-    Iterable<String>? autofillHints,
+    TextCapitalization textCapitalization = TextCapitalization.none,
+    required Iterable<String> autofillHints,
+    RegisterField? next,
   }) {
     return DsTextField(
       controller: _controller(field),
-      focusNode: focusNode,
+      focusNode: _focusNodes[field],
       label: label,
       hint: hint,
       obscureText: obscureText,
       keyboardType: keyboardType,
+      textCapitalization: textCapitalization,
       autofillHints: autofillHints,
+      textInputAction: next == null
+          ? TextInputAction.done
+          : TextInputAction.next,
+      onSubmitted: (_) =>
+          next == null ? _submit() : _focusNodes[next]!.requestFocus(),
       errorText: _fieldError(field),
       enabled: !_busy,
       onChanged: (value) {
@@ -225,87 +249,97 @@ class _RegisterPageState extends State<RegisterPage> {
   Widget build(BuildContext context) {
     final error = _viewModel.errorMessage;
     return FormPageTemplate(
-      header: const AuthHeader(
+      // «Volver» accesible (botón de 48 dp) además del enlace al pie.
+      header: PageHeader(
         title: AuthMessages.registerTitle,
         subtitle: AuthMessages.registerSubtitle,
+        onBack: () => backToLogin(context),
       ),
       fields: GlassSurface(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _field(
-              RegisterField.displayName,
-              label: AuthMessages.nameLabel,
-              hint: AuthMessages.nameHint,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            _field(
-              RegisterField.username,
-              label: AuthMessages.usernameLabel,
-              hint: AuthMessages.usernameHint,
-              autofillHints: const [AutofillHints.username],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            _field(
-              RegisterField.email,
-              label: AuthMessages.emailLabel,
-              hint: AuthMessages.emailHint,
-              keyboardType: TextInputType.emailAddress,
-              autofillHints: const [AutofillHints.email],
-              focusNode: _emailFocusNode,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            _field(
-              RegisterField.password,
-              label: AuthMessages.passwordLabel,
-              hint: AuthMessages.passwordHint,
-              obscureText: true,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            _field(
-              RegisterField.confirmPassword,
-              label: AuthMessages.confirmPasswordLabel,
-              hint: AuthMessages.confirmPasswordHint,
-              obscureText: true,
-              focusNode: _confirmPasswordFocusNode,
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            _PrivacyConsentCheckbox(
-              value: _viewModel.privacyConsent,
-              showError: _viewModel.consentMissing,
-              onChanged: _busy ? null : _viewModel.setPrivacyConsent,
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: AuthTextLink(
-                label: AuthMessages.privacyNoticeLink,
-                onPressed: () => context.push(appPrivacyNoticePath),
+        child: AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _field(
+                RegisterField.displayName,
+                label: AuthMessages.nameLabel,
+                hint: AuthMessages.nameHint,
+                textCapitalization: TextCapitalization.words,
+                autofillHints: const [AutofillHints.name],
+                next: RegisterField.username,
               ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            AuthSubmitButton(
-              label: AuthMessages.registerSubmit,
-              loadingLabel: AuthMessages.registerSubmitting,
-              isLoading: _viewModel.isSubmitting,
-              onPressed: _anyGoogleLoading ? null : _submit,
-            ),
-            if (error != null) ...[
               const SizedBox(height: AppSpacing.sm),
-              AuthStatusBanner(key: _bannerKey, message: error),
+              _field(
+                RegisterField.username,
+                label: AuthMessages.usernameLabel,
+                hint: AuthMessages.usernameHint,
+                autofillHints: const [AutofillHints.username],
+                next: RegisterField.email,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _field(
+                RegisterField.email,
+                label: AuthMessages.emailLabel,
+                hint: AuthMessages.emailHint,
+                keyboardType: TextInputType.emailAddress,
+                autofillHints: const [AutofillHints.email],
+                next: RegisterField.password,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _field(
+                RegisterField.password,
+                label: AuthMessages.passwordLabel,
+                hint: AuthMessages.passwordHint,
+                obscureText: true,
+                autofillHints: const [AutofillHints.newPassword],
+                next: RegisterField.confirmPassword,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _field(
+                RegisterField.confirmPassword,
+                label: AuthMessages.confirmPasswordLabel,
+                hint: AuthMessages.confirmPasswordHint,
+                obscureText: true,
+                autofillHints: const [AutofillHints.newPassword],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              _PrivacyConsentCheckbox(
+                value: _viewModel.privacyConsent,
+                showError: _viewModel.consentMissing,
+                onChanged: _busy ? null : _viewModel.setPrivacyConsent,
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: AuthTextLink(
+                  label: AuthMessages.privacyNoticeLink,
+                  onPressed: () => context.push(appPrivacyNoticePath),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              AuthSubmitButton(
+                label: AuthMessages.registerSubmit,
+                loadingLabel: AuthMessages.registerSubmitting,
+                isLoading: _viewModel.isSubmitting,
+                onPressed: _anyGoogleLoading ? null : _submit,
+              ),
+              if (error != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                AuthStatusBanner(key: _bannerKey, message: error),
+              ],
+              const SizedBox(height: AppSpacing.md),
+              GoogleAuthSection(
+                onGooglePressed: _submitGoogle,
+                isLoading: _anyGoogleLoading,
+                enabled: !_viewModel.isSubmitting,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              AuthLinkRow(
+                prompt: AuthMessages.loginPrompt,
+                label: AuthMessages.loginLink,
+                onPressed: _busy ? null : () => backToLogin(context),
+              ),
             ],
-            const SizedBox(height: AppSpacing.md),
-            GoogleAuthSection(
-              onGooglePressed: _submitGoogle,
-              isLoading: _anyGoogleLoading,
-              enabled: !_viewModel.isSubmitting,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            AuthLinkRow(
-              prompt: AuthMessages.loginPrompt,
-              label: AuthMessages.loginLink,
-              onPressed: _busy ? null : () => backToLogin(context),
-            ),
-          ],
+          ),
         ),
       ),
     );

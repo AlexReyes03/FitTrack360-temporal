@@ -7,6 +7,11 @@ typedef RevokeIdToken = Future<void> Function({required String idToken});
 
 /// Cierre de sesión: revoca el token FCM, revoca en Nest (si hay red) y limpia
 /// Firebase / storage.
+///
+/// El orden importa (I-14, AUD-09): la baja del token push viaja con el Bearer
+/// vigente, así que se hace antes de cerrar la sesión de Firebase. Tiene un
+/// timeout corto y, si falla, el cierre de sesión sigue igual; si otra persona
+/// inicia sesión después en el mismo teléfono, el API le reasigna el token.
 class LogoutService {
   LogoutService({
     SessionStorage? storage,

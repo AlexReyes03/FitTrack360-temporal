@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../design_system/components/secondary_button.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
@@ -54,6 +55,8 @@ class DashboardSessionCard extends StatelessWidget {
       title: 'Sesión de entrenamiento',
       icon: Icons.fitness_center_outlined,
       status: status,
+      loadingMessage: 'Cargando tu último entrenamiento…',
+      emptyTitle: 'Sin entrenamientos',
       emptyMessage: 'Aún no tienes sesiones registradas. Inicia un entrenamiento para ver tu actividad.',
       errorMessage: 'No pudimos cargar tu última sesión.',
       onRetry: onRetry,
@@ -64,10 +67,10 @@ class DashboardSessionCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(AppSpacing.sm),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadii.option),
-              color: Colors.white.withValues(alpha: 0.035),
+              color: AppColors.glassTileFill,
               border: Border.all(color: AppColors.glassBorder),
             ),
             child: Column(
@@ -81,37 +84,32 @@ class DashboardSessionCard extends StatelessWidget {
                         key: const Key('dashboard-session-title'),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: AppTypography.sectionTitle,
                       ),
                     ),
                     const SizedBox(width: AppSpacing.xs),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
+                        horizontal: AppSpacing.xs,
+                        vertical: AppSpacing.xxs,
                       ),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(AppRadii.pill),
-                        color: Colors.white.withValues(alpha: 0.08),
+                        color: AppColors.neutralFill,
                         border: Border.all(color: AppColors.glassBorder),
                       ),
                       child: Text(
                         data.relativeDate,
-                        style: const TextStyle(
+                        style: AppTypography.micro.copyWith(
                           color: AppColors.zinc200,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0,
                         ),
                       ),
                     ),
                   ],
                 ),
                 if (data.notes case final notes?) ...[
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpacing.xxs),
                   Text(
                     notes,
                     key: const Key('dashboard-session-notes'),
@@ -120,24 +118,22 @@ class DashboardSessionCard extends StatelessWidget {
                     style: AppTypography.meta,
                   ),
                 ],
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpacing.xxs),
                 Text(
                   data.summary,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 13,
-                  ),
+                  style: AppTypography.caption.copyWith(letterSpacing: 0),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.sm),
           Align(
             alignment: Alignment.centerRight,
-            child: DashboardGlassPillButton(
+            child: SecondaryButton(
               label: data.ctaLabel,
               icon: Icons.play_arrow_rounded,
-              onTap: onPrimaryAction,
+              size: SecondaryButtonSize.compact,
+              onPressed: onPrimaryAction,
             ),
           ),
         ],

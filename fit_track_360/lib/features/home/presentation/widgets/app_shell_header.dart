@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../../design_system/components/app_logo.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
+import '../../../../design_system/tokens/app_spacing.dart';
+import '../../../../design_system/tokens/app_typography.dart';
 
 /// Header global del shell: logo de FitTrack360 y campana con badge de avisos
 /// no leídos.
@@ -22,21 +24,20 @@ class AppShellHeader extends StatelessWidget {
     return Row(
       children: [
         const AppLogo(variant: AppLogoVariant.mark, height: 28),
-        const SizedBox(width: 10),
-        const Expanded(
+        const SizedBox(width: AppSpacing.xs),
+        Expanded(
           child: Text(
             'FITTRACK360',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
+            style: AppTypography.caption.copyWith(
               color: AppColors.textPrimary,
-              fontSize: 13,
               fontWeight: FontWeight.w700,
               letterSpacing: 1.5,
             ),
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: AppSpacing.xs),
         // El `tooltip` del IconButton solo llega como «tooltip» al árbol de
         // accesibilidad y la campana no se anunciaba en iOS (#256): se
         // declara la etiqueta y el conteo de no leídas de forma explícita.

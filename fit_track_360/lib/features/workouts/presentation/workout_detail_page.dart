@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/async_state.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/units/units_preference.dart';
 import '../../../design_system/components/glass_dialog.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/components/primary_button.dart';
@@ -48,6 +49,10 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
   ApiClient? _client;
   final _shareKey = GlobalKey();
   late final WorkoutDetailViewModel _viewModel;
+
+  /// Redibuja con el ViewModel y con cada cambio kg↔lb de Perfil (UX-14):
+  /// el detalle puede quedar abierto en la pestaña mientras se cambia.
+  late final Listenable _redraw;
   bool _repeating = false;
   late final WorkoutsApi _api =
       widget.api ?? WorkoutsApi(_client ??= ApiClient());
@@ -91,6 +96,7 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
       sessionId: widget.sessionId,
       sharer: widget.sharer,
     )..addListener(_onSessionExpired);
+    _redraw = Listenable.merge([_viewModel, appUnitsPreference]);
     _viewModel.load();
   }
 
@@ -169,7 +175,7 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
             ),
             Expanded(
               child: ListenableBuilder(
-                listenable: _viewModel,
+                listenable: _redraw,
                 builder: (context, _) {
                   if (_viewModel.notFound) {
                     return _UnavailableView(
@@ -306,7 +312,7 @@ class _DetailContent extends StatelessWidget {
                   label: 'Duración',
                   value: formatDuration(summary.duration),
                 ),
-                _Metric(label: 'Volumen', value: formatKg(summary.volumeKg)),
+                _Metric(label: 'Volumen', value: formatVolume(summary)),
                 _Metric(label: 'Series', value: '${summary.setCount}'),
               ],
             ),
@@ -382,7 +388,7 @@ class _ComparisonSection extends StatelessWidget {
                   ),
                   _Metric(
                     label: 'Volumen',
-                    value: formatKgDelta(comparison.volumeDeltaKg),
+                    value: formatVolumeDelta(comparison),
                   ),
                   _Metric(
                     label: 'Series',

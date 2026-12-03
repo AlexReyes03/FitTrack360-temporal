@@ -4,8 +4,12 @@
 /// mostrar y para capturar:
 /// - Mostrar: kg/km → unidad elegida, redondeo «mitad lejos de cero» a 1
 ///   decimal en peso y 2 en distancia.
-/// - Capturar: unidad elegida → kg con 2 decimales y km con 3 (metros), para
-///   que el valor guardado vuelva a mostrarse igual que se capturó.
+/// - Capturar: en kg se guarda lo escrito (2 decimales); en lb se guarda la
+///   conversión exacta a kg, SIN redondear, para que el único redondeo sea el
+///   de presentación (180 lb → 81.6466 kg → `81.6 kg` y `180.0 lb`; guardar
+///   81.65 y volver a redondear daba `81.7 kg`). Distancia: km con 3 decimales.
+/// - Campos precargados: se muestran con el redondeo de presentación y, si no
+///   se tocan, se guarda el kg original (`weightInputToKg`).
 library;
 
 enum WeightUnit {
@@ -41,7 +45,8 @@ class MeasurementUnits {
   /// Definición exacta de la milla terrestre internacional.
   static const double kmPerMi = 1.609344;
 
-  /// Decimales con que se guarda un peso capturado (kg).
+  /// Decimales con que se guarda un peso capturado directamente en kg. Lo
+  /// capturado en lb se convierte sin redondear (ver cabecera).
   static const int storedWeightDecimals = 2;
 
   /// Decimales con que se guarda una distancia capturada (km).
@@ -62,11 +67,12 @@ class MeasurementUnits {
 
   // --- Captura: unidad elegida → métrico redondeado ----------------------
 
-  /// Convierte un peso capturado en la unidad elegida a kg (2 decimales).
-  double weightToKg(double value) => roundTo(
-    weight == WeightUnit.lb ? value * kgPerLb : value,
-    storedWeightDecimals,
-  );
+  /// Convierte un peso capturado en la unidad elegida a kg: en kg con 2
+  /// decimales; en lb la conversión exacta, sin redondeo intermedio, para no
+  /// redondear dos veces al mostrar.
+  double weightToKg(double value) => weight == WeightUnit.lb
+      ? value * kgPerLb
+      : roundTo(value, storedWeightDecimals);
 
   /// Convierte una distancia capturada en la unidad elegida a km (3 decimales).
   double distanceToKm(double value) => roundTo(
@@ -89,11 +95,22 @@ class MeasurementUnits {
 
   // --- Campos editables (captura de series) -------------------------------
 
-  /// Texto inicial de un campo de peso en la unidad elegida: hasta 2
-  /// decimales, sin ceros sobrantes (`60`, `62.5`, `132.28`). Con 2 decimales
-  /// el error es < 0.003 kg, así que [parseWeightToKg] devuelve exactamente
-  /// el kg guardado (2 decimales) aunque la persona no toque el campo.
-  String weightInput(double kg) => inputNumber(weightFromKg(kg));
+  /// Texto inicial de un campo de peso en la unidad elegida, con el mismo
+  /// redondeo de presentación que [formatWeight] (1 decimal, sin «.0» en
+  /// enteros): `60`, `62.5`, `132.3`. Así el campo y «Anterior» muestran lo
+  /// mismo. El kg guardado no se pierde: [weightInputToKg] lo devuelve tal
+  /// cual mientras la persona no cambie el texto.
+  String weightInput(double kg) => weightNumber(kg, trimZero: true);
+
+  /// Kg de un campo de peso: si el texto sigue siendo el precargado para
+  /// [originalKg] devuelve ese kg con su precisión; si cambió, convierte lo
+  /// escrito ([parseWeightToKg]). Null si está vacío o no es un número.
+  double? weightInputToKg(String input, {double? originalKg}) {
+    if (originalKg != null && input.trim() == weightInput(originalKg)) {
+      return originalKg;
+    }
+    return parseWeightToKg(input);
+  }
 
   /// Paso de los botones −/+ del peso: 2.5 kg o 5 lb (discos habituales).
   double get weightStep => weight == WeightUnit.lb ? 5 : 2.5;
@@ -126,6 +143,24 @@ class MeasurementUnits {
     final sign = rounded > 0 ? '+' : '';
     return '$sign${rounded.toStringAsFixed(decimals)} $weightSymbol';
   }
+
+  /// Volumen en la unidad elegida a partir de pares (kg de la serie, reps).
+  /// Cada serie aporta su peso redondeado como se muestra (1 decimal) × reps;
+  /// las series sin peso no suman. Ver la regla en la cabecera del archivo.
+  double weightVolume(Iterable<(double?, int)> sets) {
+    var total = 0.0;
+    for (final (kg, reps) in sets) {
+      if (kg == null) continue;
+      total += roundTo(weightFromKg(kg), 1) * reps;
+    }
+    return roundTo(total, 1);
+  }
+
+  /// Volumen ya expresado en la unidad elegida ([weightVolume]) con símbolo:
+  /// 1 decimal, sin «.0» en enteros y miles con coma como [formatWeight]
+  /// (`1,764 lb`, `62.5 kg`).
+  String formatWeightVolume(double volume) =>
+      '${_groupThousands(_fixed(volume, 1, trimZero: true))} $weightSymbol';
 
   /// Número de la distancia en la unidad elegida, sin símbolo.
   String distanceNumber(double km, {int decimals = 2}) =>

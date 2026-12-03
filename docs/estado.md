@@ -1,6 +1,6 @@
 # Estado del proyecto — FitTrack360
 
-> **Última actualización:** 2026-12-03 · **Actualizó:** Daniela Carrate (QA-12 #336: detalles de la QA7; antes, QA-14 #338 y QA-13 #337)
+> **Última actualización:** 2026-12-03 · **Actualizó:** Daniela Carrate (REL-01 #343: versión 1.0.0 y expediente de distribución; antes, QA-12 #336, QA-14 #338 y QA-13 #337)
 > Actualiza la fecha y tu nombre cada vez que edites. Describe solo lo que está en `main` o en un PR abierto; no adelantes avance.
 
 ## Qué hay
@@ -15,6 +15,8 @@ Integrado en `main`:
 - Banner offline con Reintentar (W8-23). Conectado al shell autenticado en el PR #76 (W9-09).
 - Borrador de `docs/permisos.md` y plantillas de `docs/ia/bitacora.md` y este archivo (W8-24 y W8-25).
 - En PR abierto, QA-12 (#336): detalles de la QA7 en la app: «Registrar entrenamiento pasado» en una línea que se reduce; el badge de la campana se refresca al deslizar en Inicio, al cambiar de pestaña y al volver a primer plano; sin backend, Entrenamientos, Progreso y Notificaciones conservan lo cargado y avisan «No se pudo actualizar» con el texto del glosario (como Comidas); Perfil descarta el borrador sin guardar al salir de la pestaña y avisa al volver; «Editar alimento» a pantalla completa como «Agregar alimento»; el error de formato de «Recupera tu contraseña» sale una vez; el error general del registro se quita al corregir los campos; «Volver» del `PageHeader` alineado arriba con el título.
+
+En PR abierto, REL-01 (#343): versión **1.0.0+2** (SemVer + build, `docs/planeacion/versionamiento.md`, `CHANGELOG.md`) y expediente de distribución en `docs/distribucion/` (H7). `node scripts/release-android.mjs` construye el AAB y el APK release firmados con la upload key (ofuscados), verifica la firma con `apksigner`/`jarsigner`, calcula SHA-256 y regenera `docs/distribucion/artefactos.md`; los artefactos quedan fuera del repo en `../fittrack360-release/<versión>/`. Incluye los procedimientos interno (APK + hash, Firebase App Distribution), privado (pistas de Google Play, sin cuenta) y público (ficha, ícono 512, gráfico de funciones, 8 capturas, IARC, Seguridad de los datos, política de privacidad y página de eliminación de cuenta para GitHub Pages), además de iOS/TestFlight y AppGallery. Pendiente del equipo: API HTTPS en la nube (la tabla actual usa una URL marcador), paquete definitivo distinto de `com.example` antes de subir a una tienda, correo de contacto y activar GitHub Pages.
 
 Integrado en `main` (QA-13, #337, PR #339): copy y formatos de la QA7 según `docs/copy/glosario.md`. Fechas del detalle de sesión como «3 dic 2026, 11:55», coma de miles en contadores y cotas, signo «−» y «0 lb» en Progreso, avisos `SYSTEM` como «Aviso general», «Iniciar entrenamiento», rutina vacía con el botón deshabilitado, diálogos destructivos como pregunta y la marca «FitTrack360» en iOS y Android. Excepciones documentadas en el glosario: la pestaña «Entrenos» (nombre accesible «Entrenamientos») y la tarjeta «Entrenar ahora» de Inicio.
 
@@ -41,7 +43,7 @@ Según `docs/plans/plan-maestro-fittrack360.md`:
 - [ ] F2 en adelante: workouts, meals, progreso, catálogo de ejercicios.
 - [ ] Capacidades P1, P2, P3 y optativas O1, O5, O7, O10 (ver `docs/permisos.md`).
 - [ ] Pruebas mínimas: 8 unitarias, 4 de widget y 1 de integración, con un solo comando.
-- [ ] `docs/planeacion`, `docs/pruebas.md`, `docs/distribucion/`.
+- [ ] `docs/planeacion`, `docs/pruebas.md`. `docs/distribucion/` en PR (REL-01, #343).
 
 ## Autenticación actual (Firebase Auth)
 

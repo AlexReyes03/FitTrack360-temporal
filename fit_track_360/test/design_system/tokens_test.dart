@@ -65,6 +65,21 @@ void main() {
       );
     });
 
+    test('textSecondary cumple AA en un tile (8 %) dentro de una tarjeta', () {
+      // Peor fondo de los textos informativos de Inicio: tile `neutralFill`
+      // sobre el relleno más claro de GlassSurface. Ahí textMuted no llega a
+      // 4.5:1 (#226), por eso Inicio usa textSecondary.
+      final tile = Color.alphaBlend(
+        AppColors.neutralFill,
+        Color.alphaBlend(AppColors.glassSurfaceTop, AppColors.bgMid),
+      );
+      expect(
+        contrastRatio(AppColors.textSecondary, tile),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(contrastRatio(AppColors.textMuted, tile), lessThan(4.5));
+    });
+
     test('textSecondary y textPrimary cumplen AA sobre bgDeep y bgMid', () {
       for (final fg in [AppColors.textPrimary, AppColors.textSecondary]) {
         for (final bg in [AppColors.bgDeep, AppColors.bgMid]) {
@@ -102,6 +117,27 @@ void main() {
       expect(AppColors.navBarGlassMid, const Color(0x08FFFFFF));
       expect(AppColors.navBarGlassBottom, const Color(0x0EFFFFFF));
     });
+
+    test(
+      'tokens del destino seleccionado y la línea especular de la barra',
+      () {
+        expect(AppColors.navItemSelectedBottom.a, closeTo(0.06, 0.003));
+        expect(
+          AppColors.navItemSelectedBottom.withValues(alpha: 1),
+          AppColors.accentSilver,
+        );
+        expect(AppColors.navItemGlow.a, closeTo(0.12, 0.003));
+        expect(
+          AppColors.navItemGlow.withValues(alpha: 1),
+          AppColors.accentWhite,
+        );
+        expect(AppColors.glassSpecularFade.a, 0);
+        expect(
+          AppColors.glassSpecularFade.withValues(alpha: 1),
+          AppColors.glassSpecular.withValues(alpha: 1),
+        );
+      },
+    );
 
     test('glassShadow coincide con la sombra de GlassSurface y la barra', () {
       expect(AppColors.glassShadow, const Color(0xC7000000));
@@ -299,10 +335,10 @@ void main() {
         weight: FontWeight.w600,
         color: AppColors.textMuted,
       );
-      expectStyle(AppTypography.navLabel, size: 10.5, weight: FontWeight.w500);
+      expectStyle(AppTypography.navLabel, size: 11.5, weight: FontWeight.w500);
       expectStyle(
         AppTypography.navLabelSelected,
-        size: 10.5,
+        size: 11.5,
         weight: FontWeight.w700,
       );
       expectStyle(
@@ -345,11 +381,23 @@ void main() {
         AppTypography.caption.fontSize!,
         AppTypography.meta.fontSize!,
         AppTypography.micro.fontSize!,
-        AppTypography.navLabel.fontSize!,
       ];
       for (var i = 1; i < sizes.length; i++) {
         expect(sizes[i], lessThan(sizes[i - 1]));
       }
+    });
+
+    test('las etiquetas de la barra inferior miden 11–12 dp (UX-06)', () {
+      for (final style in [
+        AppTypography.navLabel,
+        AppTypography.navLabelSelected,
+      ]) {
+        expect(style.fontSize, inInclusiveRange(11, 12));
+      }
+      expect(
+        AppTypography.navLabel.fontSize,
+        AppTypography.navLabelSelected.fontSize,
+      );
     });
   });
 }

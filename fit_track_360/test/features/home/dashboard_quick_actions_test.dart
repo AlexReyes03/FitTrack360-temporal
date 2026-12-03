@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _labels = ['Entrenar', 'Comida', 'Foto progreso'];
+const _labels = ['Entrenar', 'Comida', 'Foto de progreso'];
 
 /// Falla si alguna palabra de [label] se reparte en dos líneas o si el texto
 /// se recorta (elipsis / maxLines excedido).
@@ -73,12 +73,12 @@ void main() {
 
     await _pumpAtWidth(tester, 600);
     expect(centerX('Entrenar'), lessThan(centerX('Comida')));
-    expect(centerX('Comida'), lessThan(centerX('Foto progreso')));
+    expect(centerX('Comida'), lessThan(centerX('Foto de progreso')));
     expect(top('Entrenar'), top('Comida'));
 
     await _pumpAtWidth(tester, 320);
     expect(top('Entrenar'), lessThan(top('Comida')));
-    expect(top('Comida'), lessThan(top('Foto progreso')));
+    expect(top('Comida'), lessThan(top('Foto de progreso')));
   });
 
   testWidgets('con texto grande de accesibilidad tampoco parte palabras', (
@@ -110,7 +110,7 @@ void main() {
 
     await tester.tap(find.text('Entrenar'));
     await tester.tap(find.text('Comida'));
-    await tester.tap(find.text('Foto progreso'));
+    await tester.tap(find.text('Foto de progreso'));
 
     expect(taps, ['entrenar', 'comida', 'foto']);
   });

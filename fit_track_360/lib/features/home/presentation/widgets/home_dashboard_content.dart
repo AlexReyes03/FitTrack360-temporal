@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../design_system/components/glass_surface.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
+import '../../../../design_system/tokens/app_typography.dart';
 import '../../domain/steps_sensor.dart';
 import 'dashboard_block_shell.dart';
 import 'dashboard_medical_notice.dart';
@@ -80,54 +81,52 @@ class HomeDashboardContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         GlassSurface(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(AppSpacing.cardPadding),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 displayName == null ? 'Hola, bienvenido' : 'Hola, $displayName',
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: AppTypography.headline,
               ),
-              const SizedBox(height: 6),
-              const Text(
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
                 'Tu resumen diario de nutrición, entrenamiento y progreso.',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+                style: AppTypography.body.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.sectionGap),
         DashboardQuickActions(
           onWorkoutTap: onOpenWorkout,
           onMealTap: onOpenMeals,
           onPhotoTap: onOpenPhoto,
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.sectionGap),
         DashboardNutritionCard(
           status: nutritionStatus,
           data: nutritionData,
           onRetry: onRetryNutrition,
           onOpenMeals: onOpenMeals,
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.sectionGap),
         DashboardSessionCard(
           status: sessionStatus,
           data: sessionData,
           onRetry: onRetrySession,
           onPrimaryAction: onOpenWorkout,
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.sectionGap),
         DashboardMetricCard(
           status: metricStatus,
           data: metricData,
           onRetry: onRetryMetric,
           onRegisterMetric: onOpenProgress,
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.sectionGap),
         DashboardStepsCard(
           status: stepsStatus,
           data: stepsData,
@@ -139,7 +138,7 @@ class HomeDashboardContent extends StatelessWidget {
           onEnable: onEnableSteps,
           onOpenSettings: onOpenStepsSettings,
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.sectionGap),
         const DashboardMedicalNotice(),
       ],
     );

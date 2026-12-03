@@ -247,4 +247,32 @@ describe('validateEnv (W12-14)', () => {
       },
     );
   });
+
+  describe('NUBE-01: STORAGE_DRIVER', () => {
+    it.each(['', 'local', ' LOCAL '])('acepta %p sin S3_BUCKET', (value) => {
+      expect(() =>
+        validateEnv(mockEnv({ STORAGE_DRIVER: value })),
+      ).not.toThrow();
+    });
+
+    it('acepta s3 con S3_BUCKET', () => {
+      expect(() =>
+        validateEnv(
+          mockEnv({ STORAGE_DRIVER: 's3', S3_BUCKET: 'fittrack360-files' }),
+        ),
+      ).not.toThrow();
+    });
+
+    it('falla al arrancar con s3 sin S3_BUCKET', () => {
+      expect(() => validateEnv(mockEnv({ STORAGE_DRIVER: 's3' }))).toThrow(
+        'Falta la variable de entorno obligatoria: S3_BUCKET',
+      );
+    });
+
+    it('falla al arrancar con un driver desconocido', () => {
+      expect(() => validateEnv(mockEnv({ STORAGE_DRIVER: 'gcs' }))).toThrow(
+        'STORAGE_DRIVER inválido',
+      );
+    });
+  });
 });

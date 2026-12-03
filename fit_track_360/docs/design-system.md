@@ -93,12 +93,14 @@ Flutter names: `AppColors.<camelCase>` (`AppColors.inputFill`, `AppColors.glassT
 
 | Literal alpha | Token | Typical use found |
 | --- | --- | --- |
-| 0, 0.0 | `chartAreaBottom` (or `Colors.transparent` in gradients) | Specular / chart gradient ends |
+| 0, 0.0 | `glassSpecularFade` (specular ends) / `chartAreaBottom` (charts) | Specular / chart gradient ends |
 | 0.02–0.045 | `glassTileFill` | Tile and section fills (`dashboard_*`, `tracker_*`) |
 | 0.05–0.06 | `skeletonFill` | Skeleton blocks, icon wells |
 | 0.075–0.10 | `glassDivider` (borders) / `glassFillPressedSoft` (pressed fill) | Tile borders, dividers, chart grid |
 | 0.10 (input) | `inputBorderDisabled` | TextField disabled border |
 | 0.12 | `glassBorder` | Glass border |
+| 0.12 (glow) | `navItemGlow` | Halo under the selected bottom-nav destination |
+| silver 0.06 | `navItemSelectedBottom` | Lower stop of the selected bottom-nav destination (upper stop `glassFillSelected`) |
 | 0.14–0.16 | `glassFillSelected` | Selected chip/tile |
 | 0.18–0.20 | `inputBorder` (borders) / `ctaShadow` (PrimaryButton glow) | Input and chip borders, CTA glow |
 | 0.24 | `glassRim` | Selected tile border |
@@ -160,7 +162,7 @@ Family: system sans (SF Pro / Inter / Segoe / Roboto). Body line-height ≈ 1.55
 | `badgeGlyph` | 800 | 13 | `accent.white` | Monograms | — |
 | `meta` | 600 | 12 | `text.secondary` | Dates, units, short subtitles | 12, 11.5 |
 | `micro` | 600 | 11 | `text.muted` | Overlines (uppercase), counters, chart legends | 11, 10.5 (non-nav) |
-| `navLabel` / `navLabelSelected` | 500 / 700 | 10.5 | `text.secondary` / `accent.white` | Bottom nav destination | 10.5 (nav) |
+| `navLabel` / `navLabelSelected` | 500 / 700 | 11.5 (shrinks to 11 at most when it does not fit) | `text.secondary` / `accent.white` | Bottom nav destination (UX-06: 11–12 dp, respects `textScaler` up to 1.3) | 10.5, 11.5 (nav) |
 | `timer` | 800 | 42 | `text.primary` | Session stopwatch, tabular figures | 42 |
 
 ### Space

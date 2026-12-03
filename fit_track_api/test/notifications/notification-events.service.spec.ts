@@ -1,3 +1,5 @@
+import { jest } from '@jest/globals';
+import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Notification, NotificationType, Prisma } from '@prisma/client';
 import {
@@ -32,8 +34,26 @@ function createNotificationsFakeStore() {
           isRead: boolean;
           targetRoute: string | null;
           metadata?: Prisma.InputJsonValue;
+          dedupeKey?: string | null;
         };
       }) => {
+        const dedupeKey = data.dedupeKey ?? null;
+        if (
+          dedupeKey !== null &&
+          notifications.some(
+            (n) =>
+              n.userId === data.userId &&
+              n.type === data.type &&
+              n.dedupeKey === dedupeKey,
+          )
+        ) {
+          return Promise.reject(
+            new Prisma.PrismaClientKnownRequestError(
+              'Unique constraint failed on the fields: (`userId`,`type`,`dedupeKey`)',
+              { code: 'P2002', clientVersion: 'test' },
+            ),
+          );
+        }
         const row: Notification = {
           id: `notif-${notifications.length + 1}`,
           userId: data.userId,
@@ -44,6 +64,7 @@ function createNotificationsFakeStore() {
           readAt: null,
           targetRoute: data.targetRoute,
           metadata: (data.metadata ?? null) as Prisma.JsonValue,
+          dedupeKey,
           createdAt: new Date(),
         };
         notifications.push(row);
@@ -215,7 +236,7 @@ describe('NotificationEventsService (NOTIF-BE-02)', () => {
       ['meals', '/app/nutricion'],
       ['biometrics', '/app/progreso'],
     ] as const)(
-      'genera recordatorio de categoría %s con ruta %s y dedupeKey UTC',
+      'genera recordatorio de categoría %s con ruta %s y dedupeKey del día local',
       async (category, expectedRoute) => {
         const created = await service.recordDailyReminder(
           'user-1',
@@ -233,8 +254,52 @@ describe('NotificationEventsService (NOTIF-BE-02)', () => {
           date: '2026-11-28',
           dedupeKey: `${category}:2026-11-28`,
         });
+        expect(created?.dedupeKey).toBe(`${category}:2026-11-28`);
       },
     );
+
+    it('AUD-10: si el recordatorio ya existe (P2002 de la carrera) lo trata como ya enviado, sin despachar ni avisar', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => {});
+
+      const first = await service.recordDailyReminder(
+        'user-1',
+        'workout',
+        '2026-11-11',
+      );
+      const duplicate = await service.recordDailyReminder(
+        'user-1',
+        'workout',
+        '2026-11-11',
+      );
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(first).not.toBeNull();
+      expect(duplicate).toBeNull();
+      expect(store.notifications).toHaveLength(1);
+      expect(dispatched.map((n) => n.id)).toEqual([first?.id]);
+      expect(warn).not.toHaveBeenCalled();
+      warn.mockRestore();
+    });
+
+    it('AUD-10: otro error al persistir sí se registra como advertencia', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => {});
+      store.prisma.notification.create = () =>
+        Promise.reject(new Error('db caída'));
+
+      const created = await service.recordDailyReminder(
+        'user-1',
+        'meals',
+        '2026-11-11',
+      );
+
+      expect(created).toBeNull();
+      expect(warn).toHaveBeenCalledTimes(1);
+      warn.mockRestore();
+    });
   });
 
   describe('hook no bloqueante para NOTIF-BE-04 y tolerancia a fallos', () => {

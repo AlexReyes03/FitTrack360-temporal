@@ -16,6 +16,8 @@ import 'package:fit_track_360/features/notifications/data/device_token_api.dart'
 import 'package:fit_track_360/features/notifications/data/push_device_lifecycle_service.dart';
 import 'package:fit_track_360/features/notifications/presentation/push_device_scope.dart';
 import 'package:fit_track_360/features/settings/presentation/profile_page.dart';
+import 'package:fit_track_360/features/settings/domain/utc_offset_repository.dart';
+import 'package:fit_track_360/features/settings/domain/utc_offset_sync.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -159,26 +161,50 @@ class _FakeDeviceTokenClient implements DeviceTokenClient {
   }
 }
 
-http.Response _profile({bool? notificationsEnabled}) => http.Response.bytes(
-  utf8.encode(
-    jsonEncode({
-      'id': '1',
-      'email': 'ana@test.com',
-      'username': 'ana',
-      'displayName': 'Ana',
-      'createdAt': '2026-11-04T00:00:00.000Z',
-      if (notificationsEnabled != null)
-        'preferences': {
-          'weightUnit': 'kg',
-          'distanceUnit': 'km',
-          'restSeconds': 90,
-          'notificationsEnabled': notificationsEnabled,
-          'biometricEnabled': false,
-        },
-    }),
-  ),
-  200,
-);
+http.Response _profile({bool? notificationsEnabled, int? utcOffsetMinutes}) =>
+    http.Response.bytes(
+      utf8.encode(
+        jsonEncode({
+          'id': '1',
+          'email': 'ana@test.com',
+          'username': 'ana',
+          'displayName': 'Ana',
+          'createdAt': '2026-11-04T00:00:00.000Z',
+          if (notificationsEnabled != null || utcOffsetMinutes != null)
+            'preferences': {
+              'weightUnit': 'kg',
+              'distanceUnit': 'km',
+              'restSeconds': 90,
+              'notificationsEnabled': notificationsEnabled ?? false,
+              'biometricEnabled': false,
+              'utcOffsetMinutes': utcOffsetMinutes,
+            },
+        }),
+      ),
+      200,
+    );
+
+/// Simula el `timeZoneOffset` del dispositivo (A-13).
+class _ZonedNow implements DateTime {
+  _ZonedNow(this.offset);
+
+  Duration offset;
+
+  @override
+  Duration get timeZoneOffset => offset;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeUtcOffsetRepository implements UtcOffsetRepository {
+  final saved = <int>[];
+
+  @override
+  Future<void> saveUtcOffset(int utcOffsetMinutes) async {
+    saved.add(utcOffsetMinutes);
+  }
+}
 
 http.Response _dashboardEmpty() => _dashboard();
 
@@ -231,6 +257,7 @@ Future<GoRouter> _pumpShell(
   required http.Client client,
   StepsSensor? stepsSensor,
   PushDeviceLifecycle? pushDeviceService,
+  UtcOffsetSync? utcOffsetSync,
   void Function()? onLoginNavigation,
 }) async {
   final router = GoRouter(
@@ -250,6 +277,7 @@ Future<GoRouter> _pumpShell(
               stepsSensor ??
               FakeStepsSensor(snapshots: [StepsSnapshot.unavailableDevice]),
           pushDeviceService: pushDeviceService,
+          utcOffsetSync: utcOffsetSync,
         ),
       ),
       GoRoute(
@@ -707,6 +735,60 @@ void main() {
     expect(dashboardCalls, 2);
   });
 
+  group('desfase UTC en la configuración (AUD-10, A-13)', () {
+    testWidgets(
+      'al cargar el perfil sin desfase guardado envía el del dispositivo',
+      (tester) async {
+        final repository = _FakeUtcOffsetRepository();
+        await _pumpShell(
+          tester,
+          connectivity: FakeConnectivityService(online: true),
+          storage: storage,
+          client: MockClient(_route),
+          utcOffsetSync: UtcOffsetSync(
+            repository: repository,
+            now: () => _ZonedNow(const Duration(hours: -6)),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(repository.saved, [-360]);
+      },
+    );
+
+    testWidgets(
+      'si el perfil ya tiene el desfase actual no envía nada y al volver de otra zona sí',
+      (tester) async {
+        final repository = _FakeUtcOffsetRepository();
+        final now = _ZonedNow(const Duration(hours: -6));
+        await _pumpShell(
+          tester,
+          connectivity: FakeConnectivityService(online: true),
+          storage: storage,
+          client: MockClient((request) async {
+            if (request.url.path.endsWith('/users/me')) {
+              return _profile(utcOffsetMinutes: -360);
+            }
+            return _dashboardEmpty();
+          }),
+          utcOffsetSync: UtcOffsetSync(repository: repository, now: () => now),
+        );
+        await tester.pumpAndSettle();
+        expect(repository.saved, isEmpty);
+
+        // Viaje: la app vuelve a primer plano en UTC+9.
+        now.offset = const Duration(hours: 9);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+
+        expect(repository.saved, [540]);
+      },
+    );
+  });
+
   testWidgets('deslizar hacia abajo recarga perfil y dashboard', (
     tester,
   ) async {
@@ -718,7 +800,8 @@ void main() {
       storage: storage,
       client: MockClient((request) async {
         if (request.url.path.endsWith('/users/me')) {
-          profileCalls++;
+          // Solo las lecturas: el PATCH del desfase UTC (A-13) no recarga.
+          if (request.method == 'GET') profileCalls++;
           return _profile();
         }
         dashboardCalls++;

@@ -103,6 +103,36 @@ describe('GET y PATCH /api/v1/users/me (W12-05)', () => {
     });
   });
 
+  it('PATCH guarda el desfase UTC del dispositivo y GET lo devuelve (AUD-10)', async () => {
+    const before = await request(server())
+      .get('/api/v1/users/me')
+      .set('Authorization', `Bearer ${anaToken}`)
+      .expect(200);
+    expect(before.body.preferences.utcOffsetMinutes).toBeNull();
+
+    await request(server())
+      .patch('/api/v1/users/me')
+      .set('Authorization', `Bearer ${anaToken}`)
+      .send({ preferences: { utcOffsetMinutes: -360 } })
+      .expect(200);
+    const patch = await request(server())
+      .patch('/api/v1/users/me')
+      .set('Authorization', `Bearer ${anaToken}`)
+      .send({ preferences: { utcOffsetMinutes: 330 } })
+      .expect(200);
+    expect(patch.body.preferences.utcOffsetMinutes).toBe(330);
+
+    const response = await request(server())
+      .get('/api/v1/users/me')
+      .set('Authorization', `Bearer ${anaToken}`)
+      .expect(200);
+    expect(response.body.preferences).toMatchObject({
+      utcOffsetMinutes: 330,
+      weightUnit: 'kg',
+      notificationsEnabled: false,
+    });
+  });
+
   it.each([
     ['meta de calorías negativa', { goals: { dailyCalorieGoal: -1 } }],
     ['meta de calorías en cero', { goals: { dailyCalorieGoal: 0 } }],
@@ -111,6 +141,22 @@ describe('GET y PATCH /api/v1/users/me (W12-05)', () => {
     ['unidad de distancia inválida', { preferences: { distanceUnit: 'yd' } }],
     ['descanso no entero', { preferences: { restSeconds: 'mucho' } }],
     ['booleano inválido', { preferences: { biometricEnabled: 'si' } }],
+    [
+      'desfase UTC sobre UTC+14 (AUD-10)',
+      { preferences: { utcOffsetMinutes: 841 } },
+    ],
+    [
+      'desfase UTC bajo UTC-12 (AUD-10)',
+      { preferences: { utcOffsetMinutes: -721 } },
+    ],
+    [
+      'desfase UTC no entero (AUD-10)',
+      { preferences: { utcOffsetMinutes: 90.5 } },
+    ],
+    [
+      'desfase UTC como texto (AUD-10)',
+      { preferences: { utcOffsetMinutes: '-360' } },
+    ],
     ['displayName vacío', { displayName: '   ' }],
     ['campo no permitido', { passwordHash: 'x' }],
     ['intento de cambiar el id', { id: 'user-beto' }],
@@ -162,6 +208,7 @@ describe('GET y PATCH /api/v1/users/me (W12-05)', () => {
       restSeconds: 90,
       notificationsEnabled: false,
       biometricEnabled: false,
+      utcOffsetMinutes: null,
     });
   });
 

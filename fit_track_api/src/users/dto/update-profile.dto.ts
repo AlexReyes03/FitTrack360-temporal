@@ -14,6 +14,10 @@ import {
   ValidateNested,
 } from 'class-validator';
 import {
+  UTC_OFFSET_MAX,
+  UTC_OFFSET_MIN,
+} from '../../dashboard/domain/day-summary';
+import {
   DISTANCE_UNITS,
   REST_SECONDS_MAX,
   REST_SECONDS_MIN,
@@ -83,6 +87,19 @@ export class UpdatePreferencesDto {
   @IsOptional()
   @IsBoolean()
   biometricEnabled?: boolean;
+
+  @ApiPropertyOptional({
+    minimum: UTC_OFFSET_MIN,
+    maximum: UTC_OFFSET_MAX,
+    example: -360,
+    description:
+      'Desfase UTC del dispositivo en minutos (UTC-6 = -360). La app lo envía al cambiar; los recordatorios calculan con él el día local (A-13).',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(UTC_OFFSET_MIN)
+  @Max(UTC_OFFSET_MAX)
+  utcOffsetMinutes?: number;
 }
 
 /**

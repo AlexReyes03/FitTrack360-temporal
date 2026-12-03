@@ -217,6 +217,7 @@ export function createNotificationsIntegrationStore() {
           isRead: boolean;
           targetRoute: string | null;
           metadata?: Prisma.InputJsonValue;
+          dedupeKey?: string | null;
         };
       }): Promise<Notification> => {
         const row: Notification = {
@@ -229,6 +230,7 @@ export function createNotificationsIntegrationStore() {
           readAt: null,
           targetRoute: data.targetRoute,
           metadata: (data.metadata ?? null) as Prisma.JsonValue,
+          dedupeKey: data.dedupeKey ?? null,
           createdAt: nextTimestamp(),
         };
         notifications.push(row);

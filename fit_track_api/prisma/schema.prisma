@@ -65,6 +65,10 @@ model UserSettings {
   restSeconds          Int          @default(90)
   notificationsEnabled Boolean      @default(false)
   biometricEnabled     Boolean      @default(false)
+  /// Desfase UTC del dispositivo en minutos (UTC-6 = -360), igual que el
+  /// `utcOffsetMinutes` del dashboard. Lo envía la app al cambiar; null hasta
+  /// entonces (los recordatorios usan UTC). A-13, AUD-10.
+  utcOffsetMinutes     Int?
   createdAt            DateTime     @default(now())
   updatedAt            DateTime     @updatedAt
 }
@@ -257,8 +261,12 @@ model Notification {
   readAt      DateTime?
   targetRoute String?
   metadata    Json?
+  /// Clave de deduplicación por tipo (recordatorios: `<categoría>:<día local>`).
+  /// Única por usuario y tipo; null en las notificaciones que no deduplican.
+  dedupeKey   String?
   createdAt   DateTime         @default(now())
 
+  @@unique([userId, type, dedupeKey])
   @@index([userId, isRead, createdAt])
   @@index([userId, type, createdAt])
 }

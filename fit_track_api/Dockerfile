@@ -28,8 +28,12 @@ COPY seed ./seed
 USER node
 CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && node_modules/.bin/prisma db seed"]
 
+# La poda se hace sobre una copia en /prod: pnpm prune mueve carpetas y en
+# overlayfs no puede mover las que vienen de la capa anterior (EXDEV).
 FROM deps AS build
-RUN cp -a node_modules/.prisma /tmp/prisma-generated \
+RUN cp -a /app /prod \
+  && cd /prod \
+  && cp -a node_modules/.prisma /tmp/prisma-generated \
   && pnpm prune --prod \
   && rm -rf node_modules/.prisma \
   && cp -a /tmp/prisma-generated node_modules/.prisma
@@ -42,9 +46,9 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 
-COPY --from=build /app/package.json ./package.json
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/dist ./dist
+COPY --from=build /prod/package.json ./package.json
+COPY --from=build /prod/node_modules ./node_modules
+COPY --from=build /prod/dist ./dist
 COPY public/exercises ./public/exercises
 
 EXPOSE 3000

@@ -88,7 +88,7 @@ fi
 
 log "Subiendo $REMOTE_DIR/.env (chmod 600) a $IP"
 "${SSH[@]}" "umask 077 && cat > $REMOTE_DIR/.env.new && chmod 600 $REMOTE_DIR/.env.new && mv $REMOTE_DIR/.env.new $REMOTE_DIR/.env" < "$TMP"
-log "Variables escritas: $(sed -n 's/^\([A-Z_]*\)=.*/\1/p' "$TMP" | tr '\n' ' ')"
+log "Variables escritas: $(sed -n 's/^\([A-Z0-9_]*\)=.*/\1/p' "$TMP" | tr '\n' ' ')"
 
 if "${SSH[@]}" "test -f $REMOTE_DIR/docker-compose.yml"; then
   log "Reiniciando la API con los valores nuevos"

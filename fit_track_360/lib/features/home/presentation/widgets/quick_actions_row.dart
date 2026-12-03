@@ -47,11 +47,11 @@ class QuickActionsRow extends StatelessWidget {
               letterSpacing: 0.6,
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.xs),
         ],
         LayoutBuilder(
           builder: (context, constraints) {
-            const spacing = 10.0;
+            const spacing = AppSpacing.xs;
             final textScaler = MediaQuery.textScalerOf(context);
             final columnWidth = (constraints.maxWidth - spacing) / 2;
             final twoColumns =
@@ -99,9 +99,15 @@ class QuickActionsRow extends StatelessWidget {
   }
 }
 
-/// Ancho que ocupa la tarjeta fuera del texto: padding (14 + 14), icono (32)
-/// y separación (10).
-const double _cardChrome = 14 + 14 + 32 + 10;
+/// Padding horizontal de la tarjeta.
+const double _cardPaddingX = AppSpacing.sm;
+
+/// Lado del ícono de la tarjeta.
+const double _iconBox = 32;
+
+/// Ancho que ocupa la tarjeta fuera del texto: padding (12 + 12), icono (32)
+/// y separación (8).
+const double _cardChrome = _cardPaddingX * 2 + _iconBox + AppSpacing.xs;
 
 final TextStyle _labelStyle = AppTypography.body.copyWith(
   color: AppColors.textPrimary,
@@ -185,21 +191,25 @@ class _QuickActionCardState extends State<_QuickActionCard> {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
             curve: Curves.easeOut,
-            padding: const EdgeInsets.all(AppSpacing.sm),
+            constraints: const BoxConstraints(minHeight: _minTapTarget),
+            padding: const EdgeInsets.symmetric(
+              horizontal: _cardPaddingX,
+              vertical: AppSpacing.sm,
+            ),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadii.option),
               color: _pressed
                   ? AppColors.glassFillPressedSoft
                   : AppColors.glassTileFill,
               border: Border.all(
-                color: _pressed ? AppColors.glassRim : AppColors.glassDivider,
+                color: _pressed ? AppColors.glassRim : AppColors.glassBorder,
               ),
             ),
             child: Row(
               children: [
                 Container(
-                  width: 32,
-                  height: 32,
+                  width: _iconBox,
+                  height: _iconBox,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(AppRadii.badge),
                     gradient: const LinearGradient(
@@ -218,7 +228,7 @@ class _QuickActionCardState extends State<_QuickActionCard> {
                     color: AppColors.accentWhite,
                   ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
+                const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -229,7 +239,7 @@ class _QuickActionCardState extends State<_QuickActionCard> {
                       Text(widget.action.label, style: _labelStyle),
                       if (widget.action.subtitle != null &&
                           widget.action.subtitle!.isNotEmpty) ...[
-                        const SizedBox(height: 2),
+                        const SizedBox(height: AppSpacing.hairline),
                         Text(widget.action.subtitle!, style: _subtitleStyle),
                       ],
                     ],
@@ -243,3 +253,6 @@ class _QuickActionCardState extends State<_QuickActionCard> {
     );
   }
 }
+
+/// Área táctil mínima (Material y Apple HIG).
+const double _minTapTarget = 48;

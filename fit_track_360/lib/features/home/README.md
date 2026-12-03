@@ -20,7 +20,7 @@ Aqui va el resumen del dia: workout, macros y pasos (data/domain/presentation).
   botón aparece solo con etiqueta y callback). Nutrición → Comidas, Sesión →
   Entrenos, Métrica → Progreso.
 - **Accesos rápidos sin palabras partidas.** Las etiquetas son cortas
-  («Entrenar», «Comida», «Foto progreso»). Si la palabra más larga no cabe
+  («Entrenar», «Comida», «Foto de progreso»). Si la palabra más larga no cabe
   entera en la columna (pantallas estrechas o texto grande), el bloque pasa
   de cuadrícula de tres columnas a una fila por acceso.
 
@@ -34,3 +34,19 @@ Aqui va el resumen del dia: workout, macros y pasos (data/domain/presentation).
   borraba del árbol de accesibilidad el header (logo y campana).
   `HomeNavigationShell` envuelve el cuerpo en `Semantics(container: true)`.
 - Las pruebas del shell real comparten `test/features/home/support/home_shell_harness.dart`.
+
+## Decisiones (UX fase B: #221, #223, #225, #226)
+
+- **Estados con los componentes comunes.** `DashboardBlockShell` conserva el
+  título del bloque y resuelve carga, vacío y error con `RemoteLoadingView`,
+  `RemoteEmptyView` y `RemoteErrorView` en su variante compacta. Ya no hay
+  `_SkeletonBody`/`_EmptyBody`/`_ErrorBody` ni `DashboardGlassPillButton`: las
+  acciones son `SecondaryButton` compacto (botón, 48 dp).
+- **Tokens.** Tarjetas con `AppSpacing.cardPadding` y separadas con
+  `AppSpacing.sectionGap`; tipografía y colores salen de `AppTypography` y
+  `AppColors`, sin `fontSize` ni `Color(0x…)` literales.
+- **Contraste.** Los textos informativos usan `textSecondary`, no
+  `textMuted`: dentro de un tile `textMuted` queda por debajo de 4.5:1.
+- **Copy.** Lo que falta para la meta sale de `AppFormat.remaining` («Restan
+  1,700 kcal», «Meta alcanzada», «Excedes la meta por 250 kcal») y las cifras
+  llevan separador de miles.

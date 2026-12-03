@@ -5,6 +5,8 @@ import 'package:fit_track_360/core/network/api_client.dart';
 import 'package:fit_track_360/core/network/connectivity_service.dart';
 import 'package:fit_track_360/core/notifications/fcm_messaging_gateway.dart';
 import 'package:fit_track_360/core/session_storage.dart';
+import 'package:fit_track_360/core/widgets/offline_banner.dart';
+import 'package:fit_track_360/core/widgets/remote_state_views.dart';
 import 'package:fit_track_360/design_system/tokens/app_colors.dart';
 import 'package:fit_track_360/features/home/domain/steps_sensor.dart';
 import 'package:fit_track_360/features/home/presentation/app_shell_page.dart';
@@ -324,6 +326,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'sin red el banner convive con los estados comunes de cada bloque',
+    (tester) async {
+      await _pumpShell(
+        tester,
+        connectivity: FakeConnectivityService(online: false),
+        storage: storage,
+        client: MockClient((_) async => throw http.ClientException('sin red')),
+        stepsSensor: FakeStepsSensor(
+          snapshots: [const StepsSnapshot(steps: 1)],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(OfflineBanner), findsOneWidget);
+      // Los bloques remotos fallan con la vista común de UX-03, no con
+      // estados propios ni spinners sueltos.
+      expect(find.byType(RemoteErrorView), findsNWidgets(3));
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('Entrenar'), findsOneWidget);
+    },
+  );
+
   testWidgets('al recuperar la red quita el banner y recarga el perfil', (
     tester,
   ) async {
@@ -456,7 +481,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(sensor.watchCalls, 1);
-      expect(find.text('4321'), findsOneWidget);
+      expect(find.text('4,321'), findsOneWidget);
       expect(find.text('Mostrar mis pasos'), findsNothing);
     },
   );
@@ -541,7 +566,7 @@ void main() {
   for (final (label, path, page) in [
     ('Entrenar', '/app/entrenamientos', 'Pantalla entrenamientos'),
     ('Comida', '/app/comidas', 'Pantalla comidas'),
-    ('Foto progreso', '/app/foto', 'Pantalla foto'),
+    ('Foto de progreso', '/app/foto', 'Pantalla foto'),
   ]) {
     testWidgets('el acceso rápido $label navega a $path', (tester) async {
       await _pumpShell(
@@ -615,7 +640,7 @@ void main() {
 
     expect(find.text('Entrenar'), findsOneWidget);
     expect(find.text('Comida'), findsOneWidget);
-    expect(find.text('Foto progreso'), findsOneWidget);
+    expect(find.text('Foto de progreso'), findsOneWidget);
     expect(find.text('Reintentar'), findsNothing);
 
     pending.complete(_dashboardEmpty());
@@ -720,7 +745,7 @@ void main() {
 
     expect(dashboardCalls, 2);
     expect(profileCalls, 2);
-    expect(find.text('1234'), findsOneWidget);
+    expect(find.text('1,234'), findsOneWidget);
   });
 
   testWidgets('no desborda en una pantalla estrecha', (tester) async {

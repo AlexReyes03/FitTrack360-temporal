@@ -271,6 +271,7 @@ To lower the baseline: migrate literals to tokens, run `flutter test test/design
 | Subtitle | optional, `AppTypography.body` in `text.secondary` |
 | Trailing | optional widget (e.g. compact `SecondaryButton`) |
 | Gaps | back → title `space.sm`; title → trailing `space.sm` |
+| Alignment | back and trailing align to the **top** of the title block (QA-12, H-16), so a tall header (2-line title + long subtitle) does not leave «Volver» floating mid-height. The text block is at least 48 dp tall and centered in it, so 1-line headers look the same as before. Without back nor trailing (root tabs) the height is the text's |
 
 **Back behavior:** `onBack` if given → otherwise `Navigator.maybePop` when the route can pop → otherwise `onBackFallback` (e.g. `context.go('/app')`), so the button is never inert after a deep link. `showBack: false` on root tabs.
 

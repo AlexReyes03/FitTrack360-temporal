@@ -2,10 +2,12 @@ import 'dart:convert';
 
 import 'package:fit_track_360/core/network/api_client.dart';
 import 'package:fit_track_360/core/widgets/remote_state_views.dart';
+import 'package:fit_track_360/features/auth/data/auth_api.dart';
 import 'package:fit_track_360/features/workouts/data/workouts_api.dart';
 import 'package:fit_track_360/features/workouts/presentation/workouts_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -117,5 +119,70 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(flaky.calls, 1);
+  });
+
+  group('QA-12 H-03: sin backend', () {
+    testWidgets('el error de carga usa el texto del glosario', (tester) async {
+      await _pump(tester, _FlakyApi(), FakeConnectivityService());
+      expect(find.text('No se pudo cargar'), findsOneWidget);
+      expect(find.text(apiNetworkErrorMessage), findsOneWidget);
+    });
+
+    testWidgets('«Reintentar» del aviso sin conexión conserva el historial', (
+      tester,
+    ) async {
+      final flaky = _FlakyApi()..fail = false;
+      await _pump(tester, flaky, FakeConnectivityService(online: false));
+      expect(find.text('Pierna'), findsOneWidget);
+
+      flaky.fail = true;
+      await tester.tap(find.text('Reintentar'));
+      await tester.pumpAndSettle();
+
+      expect(flaky.calls, 2);
+      expect(find.text('Pierna'), findsOneWidget);
+      expect(find.text('No se pudo actualizar'), findsOneWidget);
+      expect(find.text(apiNetworkErrorMessage), findsOneWidget);
+    });
+
+    testWidgets('al volver a la pestaña conserva el historial y avisa', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final flaky = _FlakyApi()..fail = false;
+      final router = GoRouter(
+        initialLocation: workoutsRoute,
+        routes: [
+          GoRoute(
+            path: workoutsRoute,
+            builder: (context, state) => WorkoutsPage(
+              api: flaky.api,
+              connectivityService: FakeConnectivityService(),
+            ),
+          ),
+          GoRoute(
+            path: '/otra',
+            builder: (context, state) => const Text('otra'),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+      expect(find.text('Pierna'), findsOneWidget);
+
+      flaky.fail = true;
+      router.push('/otra');
+      await tester.pumpAndSettle();
+      router.pop();
+      await tester.pumpAndSettle();
+
+      expect(flaky.calls, 2);
+      expect(find.text('Pierna'), findsOneWidget);
+      expect(find.text('No se pudo actualizar'), findsOneWidget);
+      expect(find.text('No se pudo cargar'), findsNothing);
+    });
   });
 }

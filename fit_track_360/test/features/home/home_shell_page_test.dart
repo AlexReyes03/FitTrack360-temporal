@@ -14,6 +14,8 @@ import 'package:fit_track_360/features/home/presentation/home_shell_page.dart';
 import 'package:fit_track_360/features/home/presentation/widgets/glass_bottom_nav_bar.dart';
 import 'package:fit_track_360/features/notifications/data/device_token_api.dart';
 import 'package:fit_track_360/features/notifications/data/push_device_lifecycle_service.dart';
+import 'package:fit_track_360/features/notifications/presentation/notifications_scope.dart';
+import 'package:fit_track_360/features/notifications/presentation/notifications_view_model.dart';
 import 'package:fit_track_360/features/notifications/presentation/push_device_scope.dart';
 import 'package:fit_track_360/features/settings/presentation/profile_page.dart';
 import 'package:fit_track_360/features/settings/domain/utc_offset_repository.dart';
@@ -26,6 +28,7 @@ import 'package:http/testing.dart';
 
 import '../settings/fakes.dart' as settings_fakes;
 import 'fake_dashboard.dart';
+import '../notifications/support/fake_notifications_repository.dart';
 
 class FakeConnectivityService implements ConnectivityService {
   FakeConnectivityService({required this.online});
@@ -259,6 +262,7 @@ Future<GoRouter> _pumpShell(
   PushDeviceLifecycle? pushDeviceService,
   UtcOffsetSync? utcOffsetSync,
   void Function()? onLoginNavigation,
+  NotificationsViewModel? notifications,
 }) async {
   final router = GoRouter(
     initialLocation: '/app',
@@ -315,7 +319,12 @@ Future<GoRouter> _pumpShell(
       ),
     ],
   );
-  await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+  final app = MaterialApp.router(routerConfig: router);
+  await tester.pumpWidget(
+    notifications == null
+        ? app
+        : NotificationsScope(notifier: notifications, child: app),
+  );
   return router;
 }
 
@@ -829,6 +838,36 @@ void main() {
     expect(dashboardCalls, 2);
     expect(profileCalls, 2);
     expect(find.text('1,234'), findsOneWidget);
+  });
+
+  testWidgets('QA-12 H-02: deslizar hacia abajo también refresca el badge', (
+    tester,
+  ) async {
+    final repository = _CountingNotificationsRepository();
+    final notifications = NotificationsViewModel(repository: repository);
+    addTearDown(notifications.dispose);
+    await _pumpShell(
+      tester,
+      connectivity: FakeConnectivityService(online: true),
+      storage: storage,
+      notifications: notifications,
+      client: MockClient((request) async {
+        if (request.url.path.endsWith('/users/me')) return _profile();
+        return _dashboardEmpty();
+      }),
+    );
+    await tester.pumpAndSettle();
+    expect(repository.unreadCountCalls, 0);
+
+    await tester.fling(
+      find.text('Nutrición de hoy'),
+      const Offset(0, 400),
+      1000,
+    );
+    await tester.pumpAndSettle();
+
+    expect(repository.unreadCountCalls, 1);
+    expect(notifications.unreadCount, 1);
   });
 
   testWidgets('no desborda en una pantalla estrecha', (tester) async {
@@ -1393,4 +1432,18 @@ void main() {
       },
     );
   });
+}
+
+/// Cuenta las consultas del badge (QA-12, H-02).
+class _CountingNotificationsRepository
+    extends FakeRefreshNotificationsRepository {
+  _CountingNotificationsRepository() : super(seed: refreshSeed());
+
+  int unreadCountCalls = 0;
+
+  @override
+  Future<int> fetchUnreadCount() {
+    unreadCountCalls++;
+    return super.fetchUnreadCount();
+  }
 }

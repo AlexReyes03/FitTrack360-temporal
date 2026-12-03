@@ -20,6 +20,11 @@ import '../tokens/app_typography.dart';
 /// cabe (p. ej. «Entrenamientos» o «Entrenamiento en curso» en 360 dp o con
 /// texto grande), en lugar de partir una palabra larga en dos renglones.
 ///
+/// El botón «Volver» y [trailing] se alinean arriba con el título (QA-12,
+/// H-16): con un encabezado alto (título de dos líneas y subtítulo largo) no
+/// quedan a media altura. Con un encabezado de una línea el texto se centra
+/// en la altura del botón (48 dp), como antes.
+///
 /// Se coloca en el slot `header` de `AppScaffoldTemplate` o de
 /// `FormPageTemplate`.
 class PageHeader extends StatelessWidget {
@@ -71,8 +76,11 @@ class PageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Sin botón ni acción (pestaña raíz) no hay nada que alinear: el alto es
+    // el del texto.
+    final minHeight = showBack || trailing != null ? GlassBackButton.size : 0.0;
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (showBack) ...[
           GlassBackButton(
@@ -82,45 +90,54 @@ class PageHeader extends StatelessWidget {
           const SizedBox(width: AppSpacing.sm),
         ],
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Semantics(
-                header: true,
-                child: singleLineTitle
-                    ? FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Text(
+          // Al menos la altura del botón, centrado: los encabezados de una
+          // línea se ven igual que con la fila centrada.
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: minHeight),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(
+                  header: true,
+                  child: singleLineTitle
+                      ? FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: AppTypography.pageTitle,
+                          ),
+                        )
+                      : Text(
                           title,
-                          maxLines: 1,
-                          softWrap: false,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: AppTypography.pageTitle,
                         ),
-                      )
-                    : Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.pageTitle,
-                      ),
-              ),
-              if (subtitle != null && subtitle!.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.hairline),
-                Text(
-                  subtitle!,
-                  style: AppTypography.body.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
                 ),
+                if (subtitle != null && subtitle!.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.hairline),
+                  Text(
+                    subtitle!,
+                    style: AppTypography.body.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
         if (trailing != null) ...[
           const SizedBox(width: AppSpacing.sm),
-          trailing!,
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: minHeight),
+            child: Center(widthFactor: 1, heightFactor: 1, child: trailing),
+          ),
         ],
       ],
     );

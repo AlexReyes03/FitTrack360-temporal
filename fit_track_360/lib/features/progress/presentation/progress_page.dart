@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/network/connectivity_service.dart';
 import '../../../core/widgets/app_refresh_indicator.dart';
 import '../../../core/widgets/offline_banner.dart';
+import '../../../core/widgets/remote_state_views.dart';
 import '../../../design_system/components/page_header.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_spacing.dart';
@@ -53,6 +54,7 @@ class ProgressPage extends StatefulWidget {
     this.onRetryHistory,
     this.onRetryComparison,
     this.onRefresh,
+    this.refreshErrorMessage,
     this.onRetryConnection,
     this.connectivityService,
     this.photoLoader,
@@ -95,6 +97,11 @@ class ProgressPage extends StatefulWidget {
 
   /// Pull-to-refresh común (UX-03, QA-11). Sin él la lista no se jala.
   final RefreshCallback? onRefresh;
+
+  /// Motivo del último pull-to-refresh fallido (QA-12, H-03). Los datos
+  /// visibles se conservan y se avisa encima, como en Comidas; «Reintentar»
+  /// vuelve a llamar a [onRefresh].
+  final String? refreshErrorMessage;
 
   /// «Reintentar» del aviso sin conexión: vuelve a pedir los datos.
   final VoidCallback? onRetryConnection;
@@ -271,6 +278,17 @@ class _ProgressPageState extends State<ProgressPage> {
               onBack: widget.onBack,
             ),
             const SizedBox(height: AppSpacing.base),
+            if (widget.refreshErrorMessage case final message?) ...[
+              RemoteErrorView(
+                key: const Key('progress-refresh-error'),
+                compact: true,
+                icon: Icons.cloud_off_rounded,
+                title: 'No se pudo actualizar',
+                message: message,
+                onRetry: widget.onRefresh,
+              ),
+              const SizedBox(height: AppSpacing.sectionGap),
+            ],
             ProgressRangeSelector(
               selected: _selectedRange,
               onSelected: _handleRangeSelected,

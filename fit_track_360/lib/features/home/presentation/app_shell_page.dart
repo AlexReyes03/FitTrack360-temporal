@@ -74,7 +74,8 @@ class AppShellPage extends StatefulWidget {
   State<AppShellPage> createState() => _AppShellPageState();
 }
 
-class _AppShellPageState extends State<AppShellPage> {
+class _AppShellPageState extends State<AppShellPage>
+    with WidgetsBindingObserver {
   bool _didInitializeDependencies = false;
   ApiClient? _ownedClient;
   PushDeviceLifecycle? _pushDeviceService;
@@ -92,8 +93,32 @@ class _AppShellPageState extends State<AppShellPage> {
     // Se publica tras el frame: los oyentes (Inicio) pueden recargar y
     // notificar sin marcar widgets durante el build del shell.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _currentTab.value = widget.navigationShell.currentIndex;
+      if (!mounted) return;
+      final current = widget.navigationShell.currentIndex;
+      if (current == _currentTab.value) return;
+      _currentTab.value = current;
+      // QA-12 (H-02): un refresco del badge por cambio de pestaña.
+      _refreshBadge();
     });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// QA-12 (H-02): al volver a primer plano pudieron llegar avisos nuevos.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshBadge();
+  }
+
+  /// Pide el conteo de no leídas sin bloquear ni mostrar errores.
+  void _refreshBadge() {
+    final notifications = NotificationsScope.maybeOf(context);
+    if (notifications == null || notifications.sessionExpired) return;
+    unawaited(notifications.refreshUnreadCount());
   }
 
   @override
@@ -131,6 +156,7 @@ class _AppShellPageState extends State<AppShellPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     final ownedPush = _ownedPushDeviceService;
     if (ownedPush != null) {
       unawaited(ownedPush.dispose());

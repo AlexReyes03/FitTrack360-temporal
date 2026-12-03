@@ -221,7 +221,12 @@ class NotificationsViewModel extends ChangeNotifier implements PushInboxSync {
     }
   }
 
-  /// Actualiza el conteo del badge sin tocar la lista ni mostrar errores.
+  /// Actualiza el conteo del badge sin mostrar errores.
+  ///
+  /// Con la lista ya cargada el badge se calcula sobre ella; si el conteo
+  /// remoto no coincide (llegaron o se leyeron avisos en otro lado), la lista
+  /// se recarga en silencio para que el badge refleje el número nuevo
+  /// (QA-12, H-02).
   Future<void> refreshUnreadCount() async {
     final epoch = _sessionEpoch;
     try {
@@ -230,6 +235,18 @@ class NotificationsViewModel extends ChangeNotifier implements PushInboxSync {
       final changed = _remoteUnreadCount != count;
       _remoteUnreadCount = count;
       sessionExpired = false;
+      final listLoaded =
+          _hasLoaded &&
+          (state is AsyncData<List<AppNotification>> ||
+              state is AsyncEmpty<List<AppNotification>>);
+      if (listLoaded &&
+          !_loading &&
+          !_refreshing &&
+          _pendingRemovals.isEmpty &&
+          count != _countUnread(_notifications)) {
+        await _reloadSilently();
+        return;
+      }
       if (changed) _notify();
     } on SessionExpiredException {
       if (_disposed || epoch != _sessionEpoch) return;
@@ -251,6 +268,11 @@ class NotificationsViewModel extends ChangeNotifier implements PushInboxSync {
       await refreshUnreadCount();
       return;
     }
+    await _reloadSilently();
+  }
+
+  /// Recarga la lista sin pasar por [AsyncLoading] ni mostrar errores.
+  Future<void> _reloadSilently() async {
     final epoch = _sessionEpoch;
     try {
       final fetched = await _repository.fetchNotifications();

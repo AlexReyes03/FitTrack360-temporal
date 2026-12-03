@@ -9,6 +9,7 @@ import 'package:image_picker_platform_interface/image_picker_platform_interface.
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../auth/data/auth_api.dart';
 import '../../../core/network/connectivity_service.dart';
 import '../../../design_system/components/app_snack_bar.dart';
 import '../../../design_system/components/status_banner.dart';
@@ -168,12 +169,15 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
     _vm.selectPendingPhoto(File(picked.path), label: _photoLabel(source));
   }
 
-  /// Pull-to-refresh (QA-11): si falla, los datos visibles se quedan y se
-  /// avisa con un snackbar.
-  Future<void> _refresh() async {
-    final ok = await _vm.refreshMetrics();
-    if (ok || !mounted || _vm.sessionExpired) return;
-    _showSnack('No pudimos actualizar tu progreso. Revisa tu conexión.');
+  /// Pull-to-refresh (QA-11): si falla, los datos visibles se quedan y la
+  /// vista avisa encima con `refreshError` (QA-12, H-03, como Comidas).
+  Future<void> _refresh() => _vm.refreshMetrics();
+
+  /// Texto del aviso «No se pudo actualizar» (glosario §4).
+  String? get _refreshErrorMessage {
+    final error = _vm.refreshError;
+    if (error == null) return null;
+    return error is AuthApiException ? error.message : apiNetworkErrorMessage;
   }
 
   /// Texto amigable para la foto elegida: el nombre que genera el selector
@@ -228,6 +232,7 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
           onRetryHistory: _vm.reloadMetrics,
           onRetryComparison: _vm.refreshComparison,
           onRefresh: _refresh,
+          refreshErrorMessage: _refreshErrorMessage,
           onRetryConnection: _vm.reloadMetrics,
           connectivityService: widget.connectivityService,
           photoLoader: _photoLoader,

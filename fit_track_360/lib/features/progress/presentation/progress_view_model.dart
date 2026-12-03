@@ -60,6 +60,11 @@ class ProgressViewModel extends ChangeNotifier {
   Object? chartError;
   Object? historyError;
 
+  /// Error del último pull-to-refresh que falló con datos en pantalla
+  /// (QA-12, H-03): se conservan y la vista avisa encima, como Comidas. Se
+  /// limpia con la siguiente carga exitosa o al recargar.
+  Object? refreshError;
+
   /// Preferencia kg/lb (UX-14). Los datos quedan en kg; la vista convierte
   /// con [units]. Por defecto la de la app (perfil).
   final UnitsPreference? _unitsPreference;
@@ -134,6 +139,7 @@ class ProgressViewModel extends ChangeNotifier {
     final request = ++_metricsRequest;
 
     if (metrics == null) {
+      refreshError = null;
       chartStatus = ProgressSectionStatus.empty;
       historyStatus = ProgressSectionStatus.empty;
       chartError = null;
@@ -146,6 +152,7 @@ class ProgressViewModel extends ChangeNotifier {
     final hadContent =
         _showsContent(chartStatus) && _showsContent(historyStatus);
     if (!keepVisible || !hadContent) {
+      refreshError = null;
       chartStatus = ProgressSectionStatus.loading;
       historyStatus = ProgressSectionStatus.loading;
       chartError = null;
@@ -162,6 +169,7 @@ class ProgressViewModel extends ChangeNotifier {
         metrics.listHistory(from: range.historyFrom, to: range.to),
       ]);
       if (_disposed || request != _metricsRequest) return true;
+      refreshError = null;
       _applySeries(results[0] as ProgressSeries);
       _applyHistory(
         results[1] as List<BodyMetric>,
@@ -178,7 +186,11 @@ class ProgressViewModel extends ChangeNotifier {
       return false;
     } catch (failure) {
       if (_disposed || request != _metricsRequest) return false;
-      if (keepVisible && hadContent) return false;
+      if (keepVisible && hadContent) {
+        refreshError = failure;
+        _notify();
+        return false;
+      }
       chartStatus = ProgressSectionStatus.error;
       historyStatus = ProgressSectionStatus.error;
       chartError = failure;

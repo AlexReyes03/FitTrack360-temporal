@@ -235,6 +235,8 @@ class _RegisterPageState extends State<RegisterPage> {
       enabled: !_busy,
       onChanged: (value) {
         _viewModel.fieldChanged(field, value);
+        // QA-12 (H-17): el error general se quita al corregir los campos.
+        _viewModel.formChanged(_form);
         // QA-11: «Las contraseñas no coinciden» depende de los dos campos;
         // se recalcula también al editar «Contraseña».
         if (_confirmPasswordTouched &&

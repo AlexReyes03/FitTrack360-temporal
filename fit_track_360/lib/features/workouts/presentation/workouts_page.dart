@@ -137,11 +137,16 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
     final previous = _lastPath;
     _lastPath = path;
     if (path == workoutsRoute && previous != workoutsRoute && mounted) {
-      _load();
+      _reload();
     }
   }
 
   Future<void> _load() => _history.load();
+
+  /// QA-12 (H-03): recarga conservando el historial visible; si falla, se
+  /// avisa encima de la lista (como Comidas). Sin nada cargado equivale a
+  /// [_load].
+  Future<void> _reload() => _history.refresh();
 
   void _onHistoryChanged() {
     if (!mounted) return;
@@ -191,7 +196,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
       message: 'Entrenamiento registrado',
       variant: StatusBannerVariant.success,
     );
-    await _load();
+    await _reload();
   }
 
   void _openSession(WorkoutSession session) {
@@ -211,7 +216,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
         AppSpacing.lg,
       ),
       children: [
-        OfflineBanner(service: _connectivity, onRetry: _load),
+        OfflineBanner(service: _connectivity, onRetry: _reload),
         // Cabecera con la anatomía de PageHeader (UX-02). «Ver rutinas» va
         // debajo del CTA y no junto al título: así «Entrenamientos» cabe en
         // 360 dp y con texto grande sin reducirse de más.
@@ -268,7 +273,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
               compact: true,
               icon: Icons.cloud_off_rounded,
               title: 'No se pudo actualizar',
-              message: 'Mostramos el último historial cargado.',
+              message: _history.refreshError!,
               onRetry: _history.refresh,
             ),
           ),
@@ -295,7 +300,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
               title: 'No se pudo cargar',
               message: error is AuthApiException
                   ? error.message
-                  : 'No se pudo conectar',
+                  : apiNetworkErrorMessage,
               onRetry: _load,
             ),
             dataBuilder: (_) => const SizedBox.shrink(),

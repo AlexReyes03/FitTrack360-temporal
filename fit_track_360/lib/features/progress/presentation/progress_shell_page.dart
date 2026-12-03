@@ -259,6 +259,8 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
             extra: _vm.sessionComparison ?? const PhotoComparison(),
           ),
           onAddPhoto: () => context.push('/app/foto'),
+          onSendToContact: () =>
+              context.push('/app/progreso/enviar', extra: _vm.shareMessage),
           onRetryChart: _vm.reloadMetrics,
           onRetryHistory: _vm.reloadMetrics,
           onRetryComparison: _vm.refreshComparison,

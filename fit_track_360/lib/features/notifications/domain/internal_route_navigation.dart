@@ -26,6 +26,7 @@ const appShellNestedRoutes = <String>[
   '/app/entrenamientos/:id',
   '/app/ejercicios/:id',
   '/app/progreso/comparar',
+  '/app/progreso/enviar',
 ];
 
 /// Cómo se abre una ruta interna.

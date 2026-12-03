@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
+import '../../../../design_system/tokens/app_spacing.dart';
+import '../../../../design_system/tokens/app_typography.dart';
 import '../../data/exercise_labels.dart';
 
 /// Filtros por zona del cuerpo, equipo y músculo objetivo. Los nombres vienen
@@ -30,8 +32,8 @@ class ExerciseFilters extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+      spacing: AppSpacing.xs,
+      runSpacing: AppSpacing.xs,
       children: [
         _FilterDropdown(
           label: ExerciseFieldLabels.bodyPart,
@@ -74,29 +76,25 @@ class _FilterDropdown extends StatelessWidget {
   final String Function(String) optionLabel;
   final ValueChanged<String?> onChanged;
 
+  /// Ancho de cada filtro: caben dos por fila a 360 dp.
+  static const double _width = 168;
+
   @override
   Widget build(BuildContext context) {
     // Un nodo por filtro («Zona del cuerpo, Todos»): sin la etiqueta, los
     // tres se leían solo como «Todos» (QA-11).
     return MergeSemantics(
       child: SizedBox(
-        width: 168,
+        width: _width,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              label,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 6),
+            Text(label, style: AppTypography.meta),
+            const SizedBox(height: AppSpacing.xxs),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
               decoration: BoxDecoration(
-                color: const Color(0xB807080C),
+                color: AppColors.inputFill,
                 borderRadius: BorderRadius.circular(AppRadii.input),
                 border: Border.all(color: AppColors.glassBorder),
               ),
@@ -106,9 +104,9 @@ class _FilterDropdown extends StatelessWidget {
                   isExpanded: true,
                   dropdownColor: AppColors.bgMid,
                   borderRadius: BorderRadius.circular(AppRadii.input),
-                  style: const TextStyle(
+                  style: AppTypography.label.copyWith(
                     color: AppColors.textPrimary,
-                    fontSize: 13.5,
+                    fontWeight: FontWeight.w400,
                   ),
                   iconEnabledColor: AppColors.textMuted,
                   items: [

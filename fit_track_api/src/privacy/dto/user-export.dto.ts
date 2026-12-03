@@ -6,7 +6,7 @@ export class UserExportResponseDto {
 
   @ApiProperty({
     description:
-      'Datos personales exportables sin secretos (sin passwordHash ni firebaseUid)',
+      'Datos personales exportables sin identificadores internos (sin firebaseUid)',
     type: 'object',
     additionalProperties: true,
   })

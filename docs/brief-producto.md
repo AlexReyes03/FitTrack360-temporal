@@ -1,6 +1,6 @@
 # Brief de producto: FitTrack360
 
-> **Versión:** v1, entrega del cuatrimestre. **Corte:** 2026-11-06. **Audiencia:** equipo, docente y revisores del proyecto integrador. **Fuentes:** `docs/specs/01-alcance.md`, `docs/specs/02-prd.md`, `docs/plans/plan-maestro-fittrack360.md`, `docs/permisos.md` y `docs/estado.md`.
+> **Versión:** v1, entrega del cuatrimestre. **Corte:** 2026-11-06 (cuenta y sesión actualizadas a Firebase Auth el 2026-12-01, AUD-15). **Audiencia:** equipo, docente y revisores del proyecto integrador. **Fuentes:** `docs/specs/01-alcance.md`, `docs/specs/02-prd.md`, `docs/plans/plan-maestro-fittrack360.md`, `docs/permisos.md` y `docs/estado.md`.
 
 ## Qué es
 
@@ -14,7 +14,7 @@ No es una app clínica: no calcula dietas terapéuticas ni emite prescripciones.
 
 ## Qué sí hace la primera versión
 
-- **Cuenta y sesión:** registro con consentimiento de privacidad, login, logout, restauración de sesión al reabrir y recuperación de contraseña con código de 6 dígitos. Los tokens viven en almacenamiento cifrado del dispositivo.
+- **Cuenta y sesión:** registro con consentimiento de privacidad y verificación de correo, login con correo y contraseña o con Google, logout, restauración de sesión al reabrir y recuperación de contraseña. La identidad la gestiona Firebase Auth: guarda las contraseñas, emite y renueva el ID token, conserva la sesión en el dispositivo y envía por correo el enlace para restablecer la contraseña (`sendPasswordResetEmail`). El API de NestJS solo verifica el ID token y guarda el perfil en PostgreSQL (I-05).
 - **Entrenamientos:** CRUD de sesiones con series, repeticiones y carga; historial por usuario; rutinas como plantilla.
 - **Alimentación:** CRUD de comidas con alimentos, porciones y macros; búsqueda en USDA FoodData Central a través del proxy de NestJS; captura manual como respaldo. Los macros se copian y congelan en cada registro.
 - **Catálogo:** 1324 ejercicios con filtros por grupo muscular, equipamiento y objetivo; instrucciones en español, GIF de 180x180 y atribución a Gym Visual.
@@ -37,13 +37,12 @@ No es una app clínica: no calcula dietas terapéuticas ni emite prescripciones.
 
 - El destino de nube sigue sin decidirse. El almacenamiento actual usa disco local y no cumple el criterio de nube con ACL del proveedor.
 - P1 no tiene selector de cámara o galería ni compresión implementada. La subida existe con aislamiento por `userId`, pero falta la prueba entre dos cuentas.
-- Mailpit no está en `fit_track_api/docker-compose.yml`; sin SMTP configurado, la recuperación responde 200 sin enviar el código, así que la recepción real no está verificada.
 - No existe la suite de 8 pruebas unitarias, 4 de widget y 1 de integración. Hoy solo hay pruebas de `AsyncState`, del banner offline y del endpoint raíz del API.
 - No se ha ejecutado una prueba de extremo a extremo contra el API y PostgreSQL reales, ni la prueba de P1 y P2 en dispositivo físico.
 
 ## Cómo sabremos que funciona
 
-1. Una persona completa el registro o el login en menos de 3 segundos con conexión 4G o Wi-Fi, y los tokens quedan cifrados en el dispositivo.
+1. Una persona completa el registro o el login en menos de 3 segundos con conexión 4G o Wi-Fi, y la sesión queda en manos del SDK de Firebase Auth en el dispositivo (la app no guarda contraseñas ni tokens propios).
 2. El catálogo carga en menos de 500 ms y permite filtrar al mismo tiempo por `bodyPart` y `equipment`, con GIF y atribución visibles.
 3. Una sesión con 3 ejercicios y 4 series por ejercicio se guarda y aparece en el historial; otro usuario recibe 404 al intentar leerla.
 4. La búsqueda en USDA responde en menos de 2 segundos. Si falla, la captura manual guarda calorías, proteínas, carbohidratos y grasas en menos de 1 minuto.

@@ -34,16 +34,16 @@ flowchart LR
 
 ### Módulo 1: Infraestructura y Núcleo Compartido (Fase 0)
 - Configuración del monorepo con pnpm workspaces y linters unificados.
-- Contenedores Docker para PostgreSQL y Mailpit local.
+- Contenedores Docker para PostgreSQL y el API.
 - Prisma ORM configurado con migraciones iniciales.
 - Tokens y componentes base del Design System Liquid Glass en Flutter.
 - *Entregable:* Entorno de desarrollo local operable con un solo comando (`pnpm dev`).
 
 ### Módulo 2: Autenticación, Sesión Segura y Perfil (Fase 1)
 - Registro con validación temprana y consentimiento expreso de privacidad (LFPDPPP).
-- Inicio de sesión con emisión y rotación de tokens JWT (Access y Refresh).
-- Almacenamiento seguro de credenciales con `flutter_secure_storage`.
-- Recuperación de contraseña mediante código de 6 dígitos enviado por correo (Mailpit/SMTP).
+- Identidad con Firebase Auth (I-05): correo y contraseña o Google, con verificación de correo. Firebase guarda las contraseñas y emite y renueva el ID token; el API de NestJS lo verifica con `firebase-admin` y no emite tokens propios.
+- Sesión persistida por el SDK de Firebase Auth en el dispositivo; la app no guarda contraseñas ni tokens propios.
+- Recuperación de contraseña con el correo de restablecimiento de Firebase Auth (`sendPasswordResetEmail`).
 - Carga de fotografía de perfil o progreso corporal (Capacidad P1).
 - *Entregable:* Flujo completo de sesión móvil conectado a la API con protección ante accesos no autenticados.
 
@@ -97,13 +97,13 @@ El cronograma se distribuye en las semanas académicas del cuatrimestre, con asi
 | :--- | :--- | :---: | :--- | :--- |
 | **R-01** | La API de USDA FDC presenta latencia elevada (>5 s), agota su cuota de peticiones o queda fuera de servicio. | Media / Alto | La API de NestJS implementa timeout de 5 segundos y fallback automático a modo de captura manual; la app móvil permite capturar nombre, porción y macronutrientes directamente sin bloquear al usuario. | Jafet Bahena González |
 | **R-02** | Bloqueo o pérdida de conectividad a internet en instalaciones subterráneas de entrenamiento físico. | Alta / Medio | La aplicación móvil utiliza el componente `connectivity_plus` para detectar la pérdida de red de inmediato, desplegando un banner offline no bloqueante con acción de reintento manual sin cerrar la sesión ni perder datos en captura. | Daniela Carrate Bahena |
-| **R-03** | Exposición accidental de credenciales o secretos (API keys de USDA, secrets de JWT, claves SMTP) en el repositorio Git. | Baja / Crítico | Configuración estricta de `.gitignore`, uso de `.env.example` con valores ficticios, bloqueo en hooks de Husky (`pre-commit`) y validación en CI para rechazar commits que incluyan variables reales. | Isael Alejandro Reyes Vargas |
+| **R-03** | Exposición accidental de credenciales o secretos (API keys de USDA, credenciales de la service account de Firebase) en el repositorio Git. | Baja / Crítico | Configuración estricta de `.gitignore`, uso de `.env.example` con valores ficticios, bloqueo en hooks de Husky (`pre-commit`) y validación en CI para rechazar commits que incluyan variables reales. | Isael Alejandro Reyes Vargas |
 
 ---
 
 ## 6. Criterios de aceptación de alto nivel
 
-1. **Rendimiento de autenticación:** Una persona usuaria completa el registro o inicio de sesión en menos de 3 segundos bajo una conexión de datos estándar (4G/Wi-Fi), recibiendo tokens JWT que se almacenan de forma cifrada en el dispositivo.
+1. **Rendimiento de autenticación:** Una persona usuaria completa el registro o inicio de sesión en menos de 3 segundos bajo una conexión de datos estándar (4G/Wi-Fi), con la sesión gestionada por el SDK de Firebase Auth en el dispositivo.
 2. **Consulta ágil de ejercicios:** La lista de ejercicios carga en menos de 500 milisegundos y permite filtrar simultáneamente por grupo muscular (`bodyPart`) y equipamiento (`equipment`), desplegando la animación GIF correspondiente y la atribución a Gym Visual.
 3. **Persistencia y aislamiento de entrenamientos:** Un usuario registra una sesión con al menos 3 ejercicios y 4 series por ejercicio, garantizando que un usuario distinto reciba un error `404 Not Found` al intentar acceder a dicho recurso.
 4. **Registro nutricional con degradación:** La búsqueda de alimentos mediante USDA FDC devuelve resultados tabulados en menos de 2 segundos; ante desconexión o fallo, la captura manual almacena calorías, proteínas, carbohidratos y grasas en menos de 1 minuto.
@@ -130,7 +130,7 @@ En cumplimiento con la estructura del proyecto integrador, la siguiente tabla de
 | :--- | :--- | :---: | :--- |
 | **SOW / Alcance** | `docs/specs/01-alcance.md` | **Sí** | Obligatorio. Define objetivos, decisiones, fases, plan temporal, riesgos y límites del sistema. |
 | **PRD / Producto** | `docs/specs/02-prd.md` | **Sí** | Obligatorio. Especifica las historias de usuario con criterios comprobables, requisitos no funcionales y necesidades del usuario. |
-| **Integraciones** | `docs/specs/03-integraciones.md` | **Sí** | Requerido. FitTrack360 consume la API externa de USDA FDC, servicios SMTP de correo, almacenamiento de imágenes y catálogo multimedia de Gym Visual. |
+| **Integraciones** | `docs/specs/03-integraciones.md` | **Sí** | Requerido. FitTrack360 consume la API externa de USDA FDC, Firebase Auth y Cloud Messaging, almacenamiento de imágenes y catálogo multimedia de Gym Visual. |
 | **Arquitectura** | `docs/specs/04-arquitectura.md` | **Sí** | Requerido. Describe la interacción entre cliente Flutter, backend NestJS, persistencia PostgreSQL, proxies seguros y estrategia de aislamiento de datos. |
 | **Modelo de datos** | `docs/specs/05-datos.md` | **Sí** | Requerido. El dominio maneja múltiples entidades relacionales interconectadas (`User`, `WorkoutSession`, `WorkoutSet`, `MealLog`, `MealItem`, `Exercise`, `Photo`). |
 | **Convenciones** | `docs/specs/06-convenciones.md` | **Sí** | Obligatorio. Estandariza la estructura del código, patrones MVVM y por capas, guías de estilo, Conventional Commits y estrategia de pruebas. |

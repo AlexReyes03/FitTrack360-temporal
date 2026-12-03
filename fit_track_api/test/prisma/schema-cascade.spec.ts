@@ -109,10 +109,6 @@ describe('Prisma Schema, Migrations & Cascade Rules (Tasks W11-01 & W12-01)', ()
     });
 
     it('configura onDelete: Cascade desde User hacia sesiones, series, comidas e ítems', () => {
-      expect(getField('RefreshToken', 'user').relationOnDelete).toBe('Cascade');
-      expect(getField('PasswordResetCode', 'user').relationOnDelete).toBe(
-        'Cascade',
-      );
       expect(getField('WorkoutSession', 'user').relationOnDelete).toBe(
         'Cascade',
       );
@@ -128,15 +124,15 @@ describe('Prisma Schema, Migrations & Cascade Rules (Tasks W11-01 & W12-01)', ()
   });
 
   describe('W12-BE-00.1 · Identidad AUTH-01 en User, metas en UserSettings y modelos Routine / RoutineExercise', () => {
-    it('preserva firebaseUid único y passwordHash opcional en User, y mantiene metas y preferencias en UserSettings sin duplicarlas en User', () => {
+    it('preserva firebaseUid único en User sin columna passwordHash (AUD-15), y mantiene metas y preferencias en UserSettings sin duplicarlas en User', () => {
       const firebaseUid = getField('User', 'firebaseUid');
       expect(firebaseUid.isRequired).toBe(false);
       expect(firebaseUid.isUnique).toBe(true);
       expect(firebaseUid.type).toBe('String');
 
-      const passwordHash = getField('User', 'passwordHash');
-      expect(passwordHash.isRequired).toBe(false);
-      expect(passwordHash.type).toBe('String');
+      expect(getModel('User').fields.map((f) => f.name)).not.toContain(
+        'passwordHash',
+      );
 
       expect(getField('User', 'privacyConsentAt').isRequired).toBe(true);
       expect(getField('User', 'privacyNoticeVersion').isRequired).toBe(true);
@@ -620,7 +616,6 @@ describe('Prisma Schema, Migrations & Cascade Rules (Tasks W11-01 & W12-01)', ()
 
       // User conserva AUTH-01 y agrega relaciones notifications y deviceTokens
       expect(getField('User', 'firebaseUid').isUnique).toBe(true);
-      expect(getField('User', 'passwordHash').isRequired).toBe(false);
       expect(getField('User', 'notifications').type).toBe('Notification');
       expect(getField('User', 'notifications').isList).toBe(true);
       expect(getField('User', 'deviceTokens').type).toBe('DeviceToken');
@@ -871,6 +866,61 @@ describe('Prisma Schema, Migrations & Cascade Rules (Tasks W11-01 & W12-01)', ()
       // Los registros de user-2 se preservan intactos
       expect(notifications.map((n) => n.id)).toEqual(['notif-3']);
       expect(deviceTokens.map((d) => d.id)).toEqual(['dt-3']);
+    });
+  });
+  describe('AUD-15 · Sin restos de la autenticación nativa (Firebase Auth gestiona contraseñas y tokens)', () => {
+    const migrationsDir = path.resolve(process.cwd(), 'prisma/migrations');
+    const dropMigration = '20261201150000_drop_native_auth_leftovers';
+
+    it('el esquema no declara RefreshToken, PasswordResetCode ni User.passwordHash', () => {
+      const modelNames = Prisma.dmmf.datamodel.models.map((m) => m.name);
+      expect(modelNames).not.toContain('RefreshToken');
+      expect(modelNames).not.toContain('PasswordResetCode');
+
+      const userFieldNames = getModel('User').fields.map((f) => f.name);
+      expect(userFieldNames).not.toContain('passwordHash');
+      expect(userFieldNames).not.toContain('refreshTokens');
+      expect(userFieldNames).not.toContain('passwordResetCodes');
+    });
+
+    it('una migración nueva elimina las tablas y la columna sin editar migraciones anteriores', () => {
+      const migrations = fs
+        .readdirSync(migrationsDir)
+        .filter((name) => /^\d{14}_/.test(name))
+        .sort();
+      // Se busca por nombre: otras migraciones pueden llegar después (p. ej.
+      // AUD-10). Solo importa que vaya después de la que creó las tablas y
+      // que ninguna posterior las vuelva a crear.
+      expect(migrations).toContain(dropMigration);
+      const dropIndex = migrations.indexOf(dropMigration);
+      expect(dropIndex).toBeGreaterThan(
+        migrations.indexOf('20261022072417_init_auth'),
+      );
+      for (const later of migrations.slice(dropIndex + 1)) {
+        const laterSql = fs.readFileSync(
+          path.join(migrationsDir, later, 'migration.sql'),
+          'utf-8',
+        );
+        expect(laterSql).not.toMatch(
+          /CREATE TABLE "(RefreshToken|PasswordResetCode)"|ADD COLUMN "passwordHash"/,
+        );
+      }
+
+      const sql = fs.readFileSync(
+        path.join(migrationsDir, dropMigration, 'migration.sql'),
+        'utf-8',
+      );
+      expect(sql).toContain('DROP TABLE "RefreshToken"');
+      expect(sql).toContain('DROP TABLE "PasswordResetCode"');
+      expect(sql).toContain('DROP COLUMN "passwordHash"');
+
+      // La migración inicial conserva su historia (no se reescribe).
+      const initSql = fs.readFileSync(
+        path.join(migrationsDir, '20261022072417_init_auth/migration.sql'),
+        'utf-8',
+      );
+      expect(initSql).toContain('CREATE TABLE "RefreshToken"');
+      expect(initSql).toContain('CREATE TABLE "PasswordResetCode"');
     });
   });
 });

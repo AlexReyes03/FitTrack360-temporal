@@ -94,6 +94,7 @@ fit-track-360-monorepo/
 - Módulos autocontenidos en `src/<modulo>/`.
 - Respuestas tipadas con DTOs de salida para evitar fugas de campos internos (ej. `firebaseUid`).
 - Rutas REST en plural y minúsculas: `/api/v1/exercises`, `/api/v1/workouts`.
+- Listados que crecen con el uso se paginan con `PageQueryDto` (`src/common/pagination/`): `page` desde 1, `pageSize` 20 por defecto y máximo 100 (más → 400), respuesta `{ items, total, page, pageSize }` y orden estable con `id` como desempate (decisión A-11 de `04-arquitectura.md`).
 
 #### Errores del API
 - Toda respuesta de error sale del filtro global `src/common/filters/http-exception.filter.ts` con el cuerpo `{ code, message, requestId }`, mensaje en español y `code` estable (`VALIDATION_ERROR`, `BAD_REQUEST`, `UNAUTHORIZED`, `NOT_FOUND`, `CONFLICT`, `INTERNAL_ERROR`, …).

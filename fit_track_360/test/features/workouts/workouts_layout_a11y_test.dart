@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:fit_track_360/core/network/api_client.dart';
+import 'package:fit_track_360/features/workouts/data/workout_page.dart';
 import 'package:fit_track_360/features/workouts/data/workout_session.dart';
 import 'package:fit_track_360/features/workouts/data/workouts_api.dart';
 import 'package:fit_track_360/features/workouts/domain/workout_session_draft.dart';
@@ -58,6 +59,15 @@ class _FormApi implements WorkoutsApi {
   Future<WorkoutSession> getById(String id) => throw UnimplementedError();
   @override
   Future<List<WorkoutSession>> list() async => const [];
+
+  @override
+  Future<WorkoutPage> fetchPage({
+    int page = 1,
+    int pageSize = WorkoutsApi.defaultPageSize,
+    DateTime? to,
+    String? toId,
+  }) async =>
+      WorkoutPage(items: const [], total: 0, page: page, pageSize: pageSize);
 }
 
 /// Un texto cabe en una sola línea y no se corta con «…».

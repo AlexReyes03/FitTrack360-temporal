@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   UnauthorizedException,
   UseGuards,
@@ -30,6 +31,8 @@ import {
 } from '../auth/jwt-auth.guard';
 import { CreateWorkoutDto } from './dto/create-workout.dto';
 import { UpdateWorkoutDto } from './dto/update-workout.dto';
+import { WorkoutPageResponseDto } from './dto/workout-page-response.dto';
+import { WorkoutQueryDto } from './dto/workout-query.dto';
 import { WorkoutResponseDto } from './dto/workout-response.dto';
 import { WorkoutsService } from './workouts.service';
 
@@ -67,18 +70,26 @@ export class WorkoutsController {
   @Get()
   @ApiOperation({
     summary:
-      'Obtiene todas las sesiones de entrenamiento del usuario autenticado',
+      'Historial paginado de sesiones del usuario autenticado (startedAt desc, id desc)',
   })
   @ApiOkResponse({
-    description: 'Lista de sesiones de entrenamiento pertenecientes al usuario',
-    type: [WorkoutResponseDto],
+    description:
+      'Página del historial. total cuenta todas las sesiones del filtro, no solo esta página',
+    type: WorkoutPageResponseDto,
+  })
+  @ApiBadRequestResponse({
+    description:
+      'page < 1, pageSize fuera de 1..100, fechas inválidas o from posterior a to (400)',
   })
   @ApiUnauthorizedResponse({
     description: 'Token no proporcionado o inválido (401)',
   })
-  findAll(@Req() req: AuthenticatedRequest): Promise<WorkoutResponseDto[]> {
+  findAll(
+    @Req() req: AuthenticatedRequest,
+    @Query() query: WorkoutQueryDto,
+  ): Promise<WorkoutPageResponseDto> {
     const userId = this.getUserId(req);
-    return this.workoutsService.findAll(userId);
+    return this.workoutsService.findAll(userId, query);
   }
 
   @Get(':id')

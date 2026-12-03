@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:ui' show Rect;
 
 import 'package:fit_track_360/core/session_storage.dart';
+import 'package:fit_track_360/features/workouts/data/workout_page.dart';
 import 'package:fit_track_360/features/workouts/data/workout_session.dart';
 import 'package:fit_track_360/features/workouts/domain/workout_set.dart';
+import 'package:fit_track_360/features/workouts/domain/workout_summary.dart';
 import 'package:fit_track_360/features/workouts/domain/workout_summary_sharer.dart';
 import 'package:fit_track_360/features/workouts/domain/workouts_repository.dart';
 
@@ -77,7 +79,7 @@ class FakeWorkoutsRepository implements WorkoutsRepository {
 
   final List<WorkoutSession> sessions;
   Object? getError;
-  final Object? listError;
+  Object? listError;
   final Object? createError;
   Object? deleteError;
   int getCalls = 0;
@@ -99,6 +101,46 @@ class FakeWorkoutsRepository implements WorkoutsRepository {
   Future<List<WorkoutSession>> list() async {
     if (listError != null) throw listError!;
     return sessions;
+  }
+
+  /// Páginas pedidas a [fetchPage], en orden.
+  final List<int> requestedPages = [];
+
+  /// Error por número de página (p. ej. solo la 2).
+  final Map<int, Object> pageErrors = {};
+
+  /// Si no es null, [fetchPage] espera a que se complete.
+  Completer<void>? pageGate;
+
+  @override
+  Future<WorkoutPage> fetchPage({
+    required int page,
+    required int pageSize,
+  }) async {
+    requestedPages.add(page);
+    if (pageGate != null) await pageGate!.future;
+    if (listError != null) throw listError!;
+    final error = pageErrors[page];
+    if (error != null) throw error;
+    final start = (page - 1) * pageSize;
+    final items = start >= sessions.length
+        ? const <WorkoutSession>[]
+        : sessions.sublist(start, (start + pageSize).clamp(0, sessions.length));
+    return WorkoutPage(
+      items: items,
+      total: sessions.length,
+      page: page,
+      pageSize: pageSize,
+    );
+  }
+
+  int findPreviousCalls = 0;
+
+  @override
+  Future<WorkoutSession?> findPrevious(WorkoutSession current) async {
+    findPreviousCalls++;
+    if (listError != null) throw listError!;
+    return findPreviousSession(sessions, current);
   }
 
   @override

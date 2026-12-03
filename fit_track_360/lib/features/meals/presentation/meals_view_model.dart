@@ -43,8 +43,9 @@ class MealsViewModel extends ChangeNotifier {
     _set(const AsyncLoading());
     final now = _now();
     try {
-      final entries = await _repository.list();
-      final totals = await _dayTotalsOrNull(LocalDay.of(now));
+      final day = LocalDay.of(now);
+      final entries = await _repository.listForDay(day);
+      final totals = await _dayTotalsOrNull(day);
       final summary = DailySummary.forDay(
         now,
         entries,

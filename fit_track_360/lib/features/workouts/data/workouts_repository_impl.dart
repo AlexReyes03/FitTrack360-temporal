@@ -1,4 +1,6 @@
+import '../domain/workout_summary.dart';
 import '../domain/workouts_repository.dart';
+import 'workout_page.dart';
 import 'workout_session.dart';
 import 'workouts_api.dart';
 
@@ -13,6 +15,23 @@ class ApiWorkoutsRepository implements WorkoutsRepository {
 
   @override
   Future<List<WorkoutSession>> list() => _api.list();
+
+  @override
+  Future<WorkoutPage> fetchPage({required int page, required int pageSize}) =>
+      _api.fetchPage(page: page, pageSize: pageSize);
+
+  /// Cursor `(startedAt, id)` del API: devuelve la sesión inmediatamente
+  /// anterior en el mismo orden total que el historial, incluido un empate de
+  /// `startedAt`. No se resta 1 ms al timestamp.
+  @override
+  Future<WorkoutSession?> findPrevious(WorkoutSession current) async {
+    final page = await _api.fetchPage(
+      pageSize: 1,
+      to: current.startedAt,
+      toId: current.id,
+    );
+    return findPreviousSession(page.items, current);
+  }
 
   @override
   Future<WorkoutSession> createWithPayload(Map<String, dynamic> payload) =>

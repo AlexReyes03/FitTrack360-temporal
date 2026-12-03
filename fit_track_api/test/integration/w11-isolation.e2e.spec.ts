@@ -174,8 +174,9 @@ describe('W11-BE-06 · Pruebas de Aislamiento y Ownership (Regla S4 · 404 Not F
         .get('/api/v1/workouts')
         .set('Authorization', `Bearer ${ctx.userA.accessToken}`)
         .expect(200);
-      expect(listA.body).toHaveLength(1);
-      expect(listA.body[0].id).toBe(userAWorkoutId);
+      expect(listA.body.total).toBe(1);
+      expect(listA.body.items).toHaveLength(1);
+      expect(listA.body.items[0].id).toBe(userAWorkoutId);
     });
   });
 

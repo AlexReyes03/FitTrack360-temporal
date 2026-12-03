@@ -8,20 +8,16 @@ datasource db {
 }
 
 model User {
-  id                   String              @id @default(uuid())
+  id                   String           @id @default(uuid())
   /// UID de Firebase Auth. Obligatorio para cuentas nuevas (AUTH-01).
-  firebaseUid          String?             @unique
-  email                String              @unique
-  username             String              @unique
-  /// En desuso tras Firebase Auth; se conserva nullable por wipe 2A.
-  passwordHash         String?
+  firebaseUid          String?          @unique
+  email                String           @unique
+  username             String           @unique
   displayName          String
   privacyConsentAt     DateTime
   privacyNoticeVersion String
-  createdAt            DateTime            @default(now())
-  updatedAt            DateTime            @updatedAt
-  refreshTokens        RefreshToken[]
-  passwordResetCodes   PasswordResetCode[]
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
   workoutSessions      WorkoutSession[]
   routines             Routine[]
   photos               Photo[]
@@ -71,24 +67,6 @@ model UserSettings {
   biometricEnabled     Boolean      @default(false)
   createdAt            DateTime     @default(now())
   updatedAt            DateTime     @updatedAt
-}
-
-model RefreshToken {
-  id        String    @id @default(uuid())
-  userId    String
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tokenHash String
-  expiresAt DateTime
-  revokedAt DateTime?
-}
-
-model PasswordResetCode {
-  id        String    @id @default(uuid())
-  userId    String
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  codeHash  String
-  expiresAt DateTime
-  usedAt    DateTime?
 }
 
 model Exercise {

@@ -47,7 +47,7 @@ FitTrack360 es una aplicación móvil diseñada para deportistas y personas acti
 ## 4. Requisitos no funcionales (NFR)
 
 ### NFR-01: Seguridad y protección de credenciales (S1, S3)
-- **Condición:** Los tokens de sesión JWT (Access Token de 15 minutos y Refresh Token de 7 días) deben guardarse exclusivamente en almacenamiento cifrado del dispositivo (`flutter_secure_storage` respaldado por Android KeyStore y Apple Keychain). En ningún caso se deben escribir tokens, contraseñas o datos personales en `SharedPreferences`, `UserDefaults` ni en registros de consola (`print` o `console.log`).
+- **Condición:** La sesión la gestiona el SDK de Firebase Auth (I-05): Firebase guarda la contraseña, emite el ID token (vigencia de 1 hora) y lo renueva con su propio refresh token, que el SDK persiste en el dispositivo. La app no guarda contraseñas ni tokens propios; otros datos sensibles de la app (por ejemplo, el registro pendiente de verificar) van en `flutter_secure_storage` (Android KeyStore y Apple Keychain). En ningún caso se deben escribir tokens, contraseñas o datos personales en `SharedPreferences`, `UserDefaults` ni en registros de consola (`print` o `console.log`).
 - **Verificación:** Inspección de almacenamiento en emulador y validación de filtros en la API para garantizar que las respuestas de error omitan volcados de pila o variables de entorno.
 
 ### NFR-02: Rendimiento y tiempo de respuesta (F3, F6)

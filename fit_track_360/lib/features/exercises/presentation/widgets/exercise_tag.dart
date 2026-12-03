@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
+import '../../../../design_system/tokens/app_spacing.dart';
+import '../../../../design_system/tokens/app_typography.dart';
 
 /// Etiqueta compacta del catálogo.
 class ExerciseTag extends StatelessWidget {
@@ -13,10 +15,13 @@ class ExerciseTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xs,
+        vertical: AppSpacing.hairline,
+      ),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadii.badge),
-        color: highlight ? const Color(0x1FFFFFFF) : const Color(0x0DFFFFFF),
+        color: highlight ? AppColors.glassFillStrong : AppColors.glassTileFill,
         border: Border.all(
           color: highlight
               ? AppColors.glassBorderStrong
@@ -25,10 +30,9 @@ class ExerciseTag extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: TextStyle(
+        style: AppTypography.micro.copyWith(
           color: highlight ? AppColors.textPrimary : AppColors.textSecondary,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
+          letterSpacing: 0,
         ),
       ),
     );

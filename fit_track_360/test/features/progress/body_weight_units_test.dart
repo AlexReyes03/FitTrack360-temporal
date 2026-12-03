@@ -45,7 +45,7 @@ void main() {
   test('en lb los mensajes y el rango usan libras', () {
     expect(
       validateBodyWeight(' ', pounds).error,
-      'Ingresa tu peso en lb para guardar el check-in.',
+      'Ingresa tu peso en lb para guardar la medición.',
     );
     const range = 'Ingresa un peso válido entre 44.1 y 1102.3 lb.';
     // 44 lb = 19.96 kg (debajo de 20 kg); 1103 lb = 500.31 kg.

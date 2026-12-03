@@ -9,8 +9,12 @@ import 'package:image_picker_platform_interface/image_picker_platform_interface.
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/network/connectivity_service.dart';
+import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/permission_denied_notice.dart';
+import '../../../design_system/components/page_header.dart';
 import '../../../design_system/components/primary_button.dart';
+import '../../../design_system/components/secondary_button.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_spacing.dart';
@@ -36,6 +40,7 @@ class ProgressPhotoPage extends StatefulWidget {
     this.photoSession,
     this.pickPhoto,
     this.requestCameraPermission,
+    this.connectivityService,
   });
 
   /// Sustituibles en pruebas.
@@ -44,6 +49,9 @@ class ProgressPhotoPage extends StatefulWidget {
   final ProgressPhotoSessionStore? photoSession;
   final PickProgressPhoto? pickPhoto;
   final Future<PermissionStatus> Function()? requestCameraPermission;
+
+  /// Fuente de conectividad del aviso sin conexión; inyectable en pruebas.
+  final ConnectivityService? connectivityService;
 
   @override
   State<ProgressPhotoPage> createState() => _ProgressPhotoPageState();
@@ -191,37 +199,32 @@ class _ProgressPhotoPageState extends State<ProgressPhotoPage> {
             constraints: const BoxConstraints(
               maxWidth: AppSpacing.contentMaxWidth,
             ),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.xs,
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.lg,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    IconButton(
-                      onPressed: _goBack,
-                      tooltip: 'Volver',
-                      icon: const Icon(
-                        Icons.arrow_back,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    const Expanded(
-                      child: Text(
-                        'Foto de progreso',
-                        style: AppTypography.pageTitle,
-                      ),
-                    ),
-                  ],
-                ),
                 Padding(
-                  padding: const EdgeInsets.only(left: AppSpacing.sm),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                    0,
+                  ),
+                  child: PageHeader(title: 'Foto de progreso', onBack: _goBack),
+                ),
+                // Sin red la subida fallaría: se avisa antes de intentarlo.
+                // El propio aviso vuelve a consultar la conexión.
+                OfflineBanner(
+                  service: widget.connectivityService,
+                  onRetry: () {},
+                ),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      0,
+                      AppSpacing.md,
+                      AppSpacing.lg,
+                    ),
                     children: _body(),
                   ),
                 ),
@@ -250,15 +253,11 @@ class _ProgressPhotoPageState extends State<ProgressPhotoPage> {
         ),
         const SizedBox(height: AppSpacing.md),
         PrimaryButton(label: 'Ver comparación', onPressed: _openComparison),
-        const SizedBox(height: AppSpacing.xs),
-        Center(
-          child: TextButton(
-            onPressed: _busy ? null : _openChoices,
-            child: const Text(
-              'Agregar otra foto',
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-          ),
+        const SizedBox(height: AppSpacing.sm),
+        SecondaryButton(
+          label: 'Agregar otra foto',
+          expand: true,
+          onPressed: _busy ? null : _openChoices,
         ),
       ] else
         PrimaryButton(

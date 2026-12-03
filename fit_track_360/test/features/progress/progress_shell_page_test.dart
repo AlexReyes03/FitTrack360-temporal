@@ -99,7 +99,7 @@ void main() {
     await tapSelectPhoto(tester);
 
     expect(vm.selectedCheckInPhotoLabel, 'Foto elegida de la galería');
-    expect(find.text('Foto adjunta al check-in'), findsOneWidget);
+    expect(find.text('Foto adjunta a la medición'), findsOneWidget);
   });
 
   testWidgets(
@@ -144,9 +144,9 @@ void main() {
     await tester.ensureVisible(find.byType(TextField).first);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, '74.2');
-    await tester.ensureVisible(find.text('Guardar check-in'));
+    await tester.ensureVisible(find.text('Guardar medición'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Guardar check-in'));
+    await tester.tap(find.text('Guardar medición'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('aún no se guarda'), findsOneWidget);
@@ -482,29 +482,29 @@ void main() {
       await tester.pumpAndSettle();
 
       Future<void> save() async {
-        await tester.ensureVisible(find.text('Guardar check-in'));
+        await tester.ensureVisible(find.text('Guardar medición'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Guardar check-in'));
+        await tester.tap(find.text('Guardar medición'));
         await tester.pumpAndSettle();
       }
 
       await tester.ensureVisible(fieldFor('checkin-weight-field'));
       await tester.enterText(fieldFor('checkin-weight-field'), '75.0');
       await save();
-      expect(find.text('Check-in registrado correctamente.'), findsOneWidget);
+      expect(find.text('Medición registrada correctamente.'), findsOneWidget);
 
       // Un error de validación nuevo reemplaza al éxito anterior.
       await save();
-      expect(find.text('Check-in registrado correctamente.'), findsNothing);
+      expect(find.text('Medición registrada correctamente.'), findsNothing);
       expect(vm.checkInFeedback, isNull);
 
       // Editar cualquier campo también lo borra.
       await tester.enterText(fieldFor('checkin-weight-field'), '74.0');
       await save();
-      expect(find.text('Check-in registrado correctamente.'), findsOneWidget);
+      expect(find.text('Medición registrada correctamente.'), findsOneWidget);
       await tester.enterText(fieldFor('checkin-notes-field'), 'Nota');
       await tester.pump();
-      expect(find.text('Check-in registrado correctamente.'), findsNothing);
+      expect(find.text('Medición registrada correctamente.'), findsNothing);
     },
   );
 
@@ -539,12 +539,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(fieldFor('checkin-weight-field'), '75.0');
       await tapSelectPhoto(tester);
-      await tester.ensureVisible(find.text('Guardar check-in'));
+      await tester.ensureVisible(find.text('Guardar medición'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Guardar check-in'));
+      await tester.tap(find.text('Guardar medición'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Check-in registrado correctamente.'), findsOneWidget);
+      expect(find.text('Medición registrada correctamente.'), findsOneWidget);
 
       // Segundo check-in 7 días después con peso, grasa, cintura, nota y foto.
       now = DateTime.utc(2026, 11, 22, 12);
@@ -556,9 +556,9 @@ void main() {
       await tester.enterText(fieldFor('checkin-notes-field'), 'En ayunas');
       await tapSelectPhoto(tester);
 
-      await tester.ensureVisible(find.text('Guardar check-in'));
+      await tester.ensureVisible(find.text('Guardar medición'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Guardar check-in'));
+      await tester.tap(find.text('Guardar medición'));
       await tester.pumpAndSettle();
 
       expect(metrics.created, hasLength(2));
@@ -682,7 +682,7 @@ void main() {
       expect(find.textContaining('Permiso de cámara denegado'), findsOneWidget);
     });
 
-    testWidgets('«Quitar» descarta la foto elegida', (tester) async {
+    testWidgets('«Eliminar» descarta la foto elegida', (tester) async {
       final vm = ProgressViewModel(photos: FakeProgressPhotosRepository());
       addTearDown(vm.dispose);
 
@@ -758,6 +758,9 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
         expect(find.text('Sin fotos para comparar'), findsNothing);
+        // El botón compacto mide 48 dp: asegurar que quede entero en pantalla.
+        await tester.ensureVisible(find.text('Ver detalle'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Ver detalle'));
         await tester.pumpAndSettle();
 

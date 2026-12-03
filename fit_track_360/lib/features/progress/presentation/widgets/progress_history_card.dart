@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
+import '../../../../design_system/tokens/app_typography.dart';
 import '../state/progress_view_state.dart';
 import 'progress_section_shell.dart';
 
@@ -32,15 +33,17 @@ class ProgressHistoryCard extends StatelessWidget {
       status: effectiveStatus,
       emptyTitle: 'Sin registros anteriores',
       emptyDescription:
-          'Tus check-ins de peso y su variación semanal aparecerán aquí.',
+          'Tus mediciones de peso y su variación semanal aparecerán aquí.',
+      emptyIcon: Icons.history_rounded,
+      loadingMessage: 'Cargando historial…',
       errorMessage: 'No se pudo cargar el historial de progreso.',
       onRetry: onRetry,
-      skeletonHeight: 148,
+      skeletonLines: 4,
       child: Column(
         children: [
           for (var i = 0; i < entries.length; i++) ...[
             _HistoryRow(entry: entries[i]),
-            if (i < entries.length - 1) const SizedBox(height: 10),
+            if (i < entries.length - 1) const SizedBox(height: AppSpacing.xs),
           ],
         ],
       ),
@@ -86,7 +89,10 @@ class _HistoryRow extends StatelessWidget {
 
   Widget _card(String diffText, bool isPositiveTrend, String weightText) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.base,
+        vertical: AppSpacing.sm,
+      ),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadii.inner),
         color: AppColors.controlFillIdle,
@@ -101,21 +107,18 @@ class _HistoryRow extends StatelessWidget {
               children: [
                 Text(
                   entry.dateLabel,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
+                  style: AppTypography.label.copyWith(
                     color: AppColors.textPrimary,
                   ),
                 ),
                 if (entry.note != null && entry.note!.isNotEmpty) ...[
-                  const SizedBox(height: 3),
+                  const SizedBox(height: AppSpacing.hairline),
                   Text(
                     entry.note!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.textSecondary,
+                    style: AppTypography.meta.copyWith(
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ],
@@ -128,27 +131,28 @@ class _HistoryRow extends StatelessWidget {
             children: [
               Text(
                 weightText,
-                style: const TextStyle(
-                  fontSize: 15.5,
+                style: AppTypography.cardTitle.copyWith(
                   fontWeight: FontWeight.w800,
                   color: AppColors.accentWhite,
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.xxs),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xs,
+                  vertical: AppSpacing.hairline,
+                ),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(AppRadii.badge),
                   color: isPositiveTrend
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : Colors.white.withValues(alpha: 0.04),
+                      ? AppColors.glassDivider
+                      : AppColors.glassTileFill,
                   border: Border.all(color: AppColors.glassBorder),
                 ),
                 child: Text(
                   diffText,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
+                  style: AppTypography.micro.copyWith(
+                    letterSpacing: 0,
                     color: AppColors.textSecondary,
                   ),
                 ),

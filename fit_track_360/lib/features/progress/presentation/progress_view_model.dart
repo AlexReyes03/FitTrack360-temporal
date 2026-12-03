@@ -22,8 +22,8 @@ import 'state/progress_view_state.dart';
 /// La app real siempre lo inyecta desde `ProgressShellPage`; las pruebas de
 /// widgets previas a la conexión real conservan este comportamiento.
 const String kMetricsBlockedReason =
-    'Tu peso aún no se guarda: las métricas se guardarán cuando el backend '
-    'de métricas corporales esté disponible (#122).';
+    'Tu peso aún no se guarda: el registro de mediciones todavía no está '
+    'disponible.';
 
 /// ViewModel de Progreso: fotos vía [ProgressPhotosRepository] y métricas
 /// biométricas vía [ProgressMetricsRepository].
@@ -213,7 +213,7 @@ class ProgressViewModel extends ChangeNotifier {
     _notify();
   }
 
-  /// Check-in: [draft] ya viene validado. Crea la métrica, sube la foto
+  /// Medición: [draft] ya viene validado. Crea la métrica, sube la foto
   /// vinculada con `metricId`, guarda la nota local y recarga la vista.
   Future<void> submitCheckIn(ProgressCheckInDraft draft) async {
     if (isSubmittingCheckIn) return;
@@ -253,8 +253,10 @@ class ProgressViewModel extends ChangeNotifier {
 
       await reloadMetrics();
       if (_disposed) return;
+      // Con la sesión expirada la app ya lleva a iniciar sesión: no se
+      // muestra además un error (glosario de copy, regla 4).
       if (sessionExpired) {
-        _setFeedback('Sesión expirada.', ProgressFeedbackTone.error);
+        checkInFeedback = null;
       } else if (photoFailure != null) {
         _setFeedback(
           'Tu peso se guardó, pero la foto no se pudo subir '
@@ -263,13 +265,13 @@ class ProgressViewModel extends ChangeNotifier {
         );
       } else {
         _setFeedback(
-          'Check-in registrado correctamente.',
+          'Medición registrada correctamente.',
           ProgressFeedbackTone.success,
         );
       }
     } on SessionExpiredException {
       sessionExpired = true;
-      _setFeedback('Sesión expirada.', ProgressFeedbackTone.error);
+      checkInFeedback = null;
     } on ProgressMetricException catch (error) {
       _setFeedback(error.message, ProgressFeedbackTone.error);
     } on ProgressPhotoUnavailableException {
@@ -278,7 +280,7 @@ class ProgressViewModel extends ChangeNotifier {
       _setFeedback(error.message, ProgressFeedbackTone.error);
     } catch (_) {
       _setFeedback(
-        'No se pudo completar el check-in.',
+        'No se pudo guardar la medición.',
         ProgressFeedbackTone.error,
       );
     } finally {

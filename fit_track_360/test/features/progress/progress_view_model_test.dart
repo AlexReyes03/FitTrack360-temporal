@@ -86,7 +86,8 @@ void main() {
     await vm.submitCheckIn(_draft);
 
     expect(vm.checkInFeedback, contains('aún no se guarda'));
-    expect(vm.checkInFeedback, contains('#122'));
+    // Sin referencias internas a issues en el copy visible.
+    expect(vm.checkInFeedback, isNot(contains('#')));
     expect(vm.checkInFeedback, isNot(contains('listo para guardar')));
     expect(repo.uploaded, isEmpty);
     expect(vm.sessionPhotos, isEmpty);
@@ -396,7 +397,7 @@ void main() {
         expect(metrics.created.single.bodyFatPercent, 18.2);
         expect(metrics.created.single.waistCm, 81.5);
         expect(photos.uploaded, isEmpty);
-        expect(vm.checkInFeedback, 'Check-in registrado correctamente.');
+        expect(vm.checkInFeedback, 'Medición registrada correctamente.');
         expect(vm.isSubmittingCheckIn, isFalse);
         expect(vm.chartStatus, ProgressSectionStatus.data);
         expect(vm.chartData.currentWeightKg, 74.2);
@@ -413,7 +414,7 @@ void main() {
         photos: FakeProgressPhotosRepository(),
       );
       await vm.submitCheckIn(_draft);
-      expect(vm.checkInFeedback, 'Check-in registrado correctamente.');
+      expect(vm.checkInFeedback, 'Medición registrada correctamente.');
       var notified = 0;
       vm.addListener(() => notified++);
 
@@ -440,7 +441,7 @@ void main() {
       expect(vm.initialPhotoSlot!.weightLabel, '74.2 kg');
       expect(vm.currentPhotoSlot, isNull);
       expect(vm.selectedCheckInPhotoLabel, isNull);
-      expect(vm.checkInFeedback, 'Check-in registrado correctamente.');
+      expect(vm.checkInFeedback, 'Medición registrada correctamente.');
 
       vm.selectPendingPhoto(_photo('b.jpg'), label: 'b.jpg');
       await vm.submitCheckIn(
@@ -487,19 +488,23 @@ void main() {
       vm.dispose();
     });
 
-    test('sesión expirada al crear marca sessionExpired', () async {
-      final metrics = FakeProgressMetricsRepository(
-        createError: const SessionExpiredException(),
-      );
-      final vm = _metricsVm(metrics);
+    test(
+      'sesión expirada al crear marca sessionExpired sin aviso extra',
+      () async {
+        final metrics = FakeProgressMetricsRepository(
+          createError: const SessionExpiredException(),
+        );
+        final vm = _metricsVm(metrics);
 
-      await vm.submitCheckIn(_draft);
+        await vm.submitCheckIn(_draft);
 
-      expect(vm.sessionExpired, isTrue);
-      expect(vm.checkInFeedback, 'Sesión expirada.');
+        expect(vm.sessionExpired, isTrue);
+        // La app ya redirige a iniciar sesión; no se muestra además un error.
+        expect(vm.checkInFeedback, isNull);
 
-      vm.dispose();
-    });
+        vm.dispose();
+      },
+    );
 
     test('si falla la foto la métrica ya quedó creada', () async {
       final metrics = FakeProgressMetricsRepository();

@@ -1,6 +1,6 @@
 # Estado del proyecto — FitTrack360
 
-> **Última actualización:** 2026-12-03 · **Actualizó:** Daniela Carrate (QA-12 #336: detalles de la QA7; antes, QA-14 #338 y QA-13 #337)
+> **Última actualización:** 2026-12-03 · **Actualizó:** Daniela Carrate (PERM-01 #344: permisos de H6; antes, QA-12 #336, QA-14 #338 y QA-13 #337)
 > Actualiza la fecha y tu nombre cada vez que edites. Describe solo lo que está en `main` o en un PR abierto; no adelantes avance.
 
 ## Qué hay
@@ -15,6 +15,8 @@ Integrado en `main`:
 - Banner offline con Reintentar (W8-23). Conectado al shell autenticado en el PR #76 (W9-09).
 - Borrador de `docs/permisos.md` y plantillas de `docs/ia/bitacora.md` y este archivo (W8-24 y W8-25).
 - En PR abierto, QA-12 (#336): detalles de la QA7 en la app: «Registrar entrenamiento pasado» en una línea que se reduce; el badge de la campana se refresca al deslizar en Inicio, al cambiar de pestaña y al volver a primer plano; sin backend, Entrenamientos, Progreso y Notificaciones conservan lo cargado y avisan «No se pudo actualizar» con el texto del glosario (como Comidas); Perfil descarta el borrador sin guardar al salir de la pestaña y avisa al volver; «Editar alimento» a pantalla completa como «Agregar alimento»; el error de formato de «Recupera tu contraseña» sale una vez; el error general del registro se quita al corregir los campos; «Volver» del `PageHeader` alineado arriba con el título.
+
+En PR abierto (PERM-01, #344): permisos completos de H6. Pantalla previa común («Qué usamos», «Para qué», «Si no lo permites») antes de cámara, ubicación, notificaciones y biometría; tres estados con «Abrir ajustes» en el permanente; P2 distingue GPS apagado («Activar ubicación»), denegado, permanente y sin señal, con zona manual y «Quitar ubicación»; P3 queda activo dentro de la app sin permiso (aviso en Inicio desde las 20:00) y Perfil detecta las notificaciones apagadas en el sistema al volver a primer plano; O1 confirma con biometría al eliminar la cuenta y explica cuando Face ID está negado; O7 implementado (selector de contactos del sistema y WhatsApp/SMS, sin permisos). Manifiesto fusionado de release revisado (`VIBRATE` quitado; el resto justificado) y `NSLocalNetworkUsageDescription` agregado. Evidencia de P1 y P2 en emulador en `docs/evidencias/permisos/`; las capturas en iPhone siguen pendientes con guía.
 
 Integrado en `main` (QA-13, #337, PR #339): copy y formatos de la QA7 según `docs/copy/glosario.md`. Fechas del detalle de sesión como «3 dic 2026, 11:55», coma de miles en contadores y cotas, signo «−» y «0 lb» en Progreso, avisos `SYSTEM` como «Aviso general», «Iniciar entrenamiento», rutina vacía con el botón deshabilitado, diálogos destructivos como pregunta y la marca «FitTrack360» en iOS y Android. Excepciones documentadas en el glosario: la pestaña «Entrenos» (nombre accesible «Entrenamientos») y la tarjeta «Entrenar ahora» de Inicio.
 

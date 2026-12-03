@@ -9,6 +9,7 @@ import 'package:image_picker_platform_interface/image_picker_platform_interface.
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/network/connectivity_service.dart';
 import '../../../design_system/components/app_snack_bar.dart';
 import '../../../design_system/components/status_banner.dart';
 import '../data/progress_metrics_api.dart';
@@ -36,6 +37,7 @@ class ProgressShellPage extends StatefulWidget {
     this.requestCameraPermission,
     this.photoSession,
     this.photoLoader,
+    this.connectivityService,
   });
 
   final ProgressViewModel? viewModel;
@@ -50,6 +52,9 @@ class ProgressShellPage extends StatefulWidget {
   /// Miniaturas de la comparación. Por defecto `ProgressPhotosApi` con el
   /// cliente del shell.
   final ProgressPhotoLoader? photoLoader;
+
+  /// Fuente de conectividad del aviso sin conexión; inyectable en pruebas.
+  final ConnectivityService? connectivityService;
 
   @override
   State<ProgressShellPage> createState() => _ProgressShellPageState();
@@ -223,6 +228,8 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
           onRetryHistory: _vm.reloadMetrics,
           onRetryComparison: _vm.refreshComparison,
           onRefresh: _refresh,
+          onRetryConnection: _vm.reloadMetrics,
+          connectivityService: widget.connectivityService,
           photoLoader: _photoLoader,
         );
       },

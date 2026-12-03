@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
+import '../../../../design_system/tokens/app_typography.dart';
 import '../state/progress_view_state.dart';
 import 'progress_section_shell.dart';
 
@@ -36,31 +37,32 @@ class ProgressWeightChartCard extends StatelessWidget {
       status: effectiveStatus,
       emptyTitle: 'Sin registros en este rango',
       emptyDescription:
-          'Guarda tu primer check-in para ver la tendencia de tu peso.',
+          'Guarda tu primera medición para ver la tendencia de tu peso.',
+      emptyIcon: Icons.show_chart_rounded,
+      loadingMessage: 'Cargando gráfica…',
       errorMessage: 'No se pudo cargar la gráfica de evolución.',
       onRetry: onRetry,
-      skeletonHeight: 196,
+      skeletonLines: 4,
       trailing: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xs,
+          vertical: AppSpacing.xxs,
+        ),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadii.pill),
-          color: Colors.white.withValues(alpha: 0.08),
+          color: AppColors.glassDivider,
           border: Border.all(color: AppColors.glassBorder),
         ),
         child: Text(
           range.label,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textSecondary,
-          ),
+          style: AppTypography.meta.copyWith(fontWeight: FontWeight.w700),
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _SummaryRow(data: data),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.base),
           _WeightChartPlaceholder(data: data, range: range),
         ],
       ),
@@ -118,12 +120,10 @@ class _MetricPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      padding: const EdgeInsets.all(AppSpacing.xs),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadii.option),
-        color: emphasized
-            ? Colors.white.withValues(alpha: 0.08)
-            : AppColors.controlFillIdle,
+        color: emphasized ? AppColors.glassDivider : AppColors.controlFillIdle,
         border: Border.all(
           color: emphasized
               ? AppColors.glassBorderStrong
@@ -135,19 +135,18 @@ class _MetricPill extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
-              fontSize: 11.5,
+            style: AppTypography.micro.copyWith(
+              letterSpacing: 0,
               fontWeight: FontWeight.w500,
-              color: AppColors.textMuted,
+              color: AppColors.textSecondary,
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: AppSpacing.hairline),
           Text(
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 15,
+            style: AppTypography.cardTitle.copyWith(
               fontWeight: FontWeight.w800,
               color: emphasized ? AppColors.accentWhite : AppColors.textPrimary,
             ),
@@ -218,7 +217,12 @@ class _WeightChartPlaceholder extends StatelessWidget {
       label: _semanticSummary(minWeight, maxWeight),
       excludeSemantics: true,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 14, 14, 10),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.sm,
+          AppSpacing.sm,
+          AppSpacing.sm,
+          AppSpacing.xs,
+        ),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadii.inner),
           color: AppColors.controlFillIdle,
@@ -254,7 +258,7 @@ class _WeightChartPlaceholder extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.xs),
             Padding(
               padding: const EdgeInsets.only(left: _yAxisWidth + _yAxisGap),
               child: SizedBox(
@@ -315,10 +319,10 @@ class _AxisLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: const TextStyle(
-        fontSize: 11,
+      style: AppTypography.micro.copyWith(
+        letterSpacing: 0,
         fontWeight: FontWeight.w500,
-        color: AppColors.textMuted,
+        color: AppColors.textSecondary,
       ),
     );
   }
@@ -338,7 +342,7 @@ class _WeightTrendPainter extends CustomPainter {
     if (points.isEmpty || size.width <= 0 || size.height <= 0) return;
 
     final gridPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.08)
+      ..color = AppColors.chartGrid
       ..strokeWidth = 1;
 
     for (var i = 0; i < 3; i++) {
@@ -383,16 +387,13 @@ class _WeightTrendPainter extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [
-            Colors.white.withValues(alpha: 0.20),
-            Colors.white.withValues(alpha: 0.0),
-          ],
+          colors: const [AppColors.chartAreaTop, AppColors.chartAreaBottom],
         ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
       canvas.drawPath(areaPath, areaPaint);
     }
 
     final linePaint = Paint()
-      ..color = AppColors.accentWhite
+      ..color = AppColors.chartLine
       ..strokeWidth = 2.4
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round

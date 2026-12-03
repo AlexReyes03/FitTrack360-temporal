@@ -2,9 +2,12 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/widgets/remote_state_views.dart';
+import '../../../../design_system/components/secondary_button.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
+import '../../../../design_system/tokens/app_typography.dart';
 import '../../data/progress_photos_api.dart';
 import '../state/progress_view_state.dart';
 import 'progress_section_shell.dart';
@@ -50,14 +53,17 @@ class ProgressPhotoComparisonCard extends StatelessWidget {
           'Agrega una foto inicial y una reciente para comparar tu avance.',
       emptyActionLabel: onAddPhoto == null ? null : 'Agregar foto',
       onEmptyAction: onAddPhoto,
+      emptyIcon: Icons.photo_library_outlined,
+      loadingMessage: 'Cargando fotos…',
       errorMessage: 'No se pudo cargar la comparación de fotos.',
       onRetry: onRetry,
-      skeletonHeight: 184,
       trailing:
           effectiveStatus == ProgressSectionStatus.data &&
               onCompareFullScreen != null
-          ? ProgressGlassActionPill(
+          ? SecondaryButton(
               label: 'Ver detalle',
+              semanticLabel: 'Ver detalle de la comparación de fotos',
+              size: SecondaryButtonSize.compact,
               onPressed: onCompareFullScreen,
             )
           : null,
@@ -125,7 +131,7 @@ class _PhotoComparisonSlotTile extends StatelessWidget {
     final loader = photoLoader;
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadii.inner),
         color: AppColors.controlFillIdle,
@@ -139,16 +145,19 @@ class _PhotoComparisonSlotTile extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xs,
+                  vertical: AppSpacing.hairline,
+                ),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(AppRadii.pill),
-                  color: Colors.white.withValues(alpha: 0.10),
+                  color: AppColors.glassDivider,
                   border: Border.all(color: AppColors.glassBorder),
                 ),
                 child: Text(
                   slot?.label ?? fallbackLabel,
-                  style: const TextStyle(
-                    fontSize: 11.5,
+                  style: AppTypography.micro.copyWith(
+                    letterSpacing: 0,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                   ),
@@ -158,15 +167,13 @@ class _PhotoComparisonSlotTile extends StatelessWidget {
               if (slot != null)
                 Text(
                   slot!.weightLabel,
-                  style: const TextStyle(
-                    fontSize: 12,
+                  style: AppTypography.meta.copyWith(
                     fontWeight: FontWeight.w700,
-                    color: AppColors.textSecondary,
                   ),
                 ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.xs),
           AspectRatio(
             aspectRatio: 3 / 4,
             child: Container(
@@ -176,8 +183,8 @@ class _PhotoComparisonSlotTile extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    Colors.white.withValues(alpha: hasPhoto ? 0.12 : 0.05),
-                    Colors.white.withValues(alpha: 0.02),
+                    hasPhoto ? AppColors.glassBorder : AppColors.skeletonFill,
+                    AppColors.glassTileFill,
                   ],
                 ),
                 border: Border.all(color: AppColors.glassBorder),
@@ -194,7 +201,7 @@ class _PhotoComparisonSlotTile extends StatelessWidget {
                     )
                   : Center(
                       child: Padding(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(AppSpacing.sm),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -207,22 +214,22 @@ class _PhotoComparisonSlotTile extends StatelessWidget {
                                   ? AppColors.textPrimary
                                   : AppColors.textMuted,
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: AppSpacing.xs),
                             Text(
                               hasPhoto
                                   ? (slot!.caption ?? 'Foto registrada')
                                   : 'Sin foto aún',
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textSecondary,
-                              ),
+                              style: AppTypography.meta,
                             ),
                             if (!hasPhoto && onAddPhoto != null) ...[
-                              const SizedBox(height: 8),
-                              ProgressGlassActionPill(
+                              const SizedBox(height: AppSpacing.xs),
+                              SecondaryButton(
                                 label: 'Agregar',
+                                semanticLabel:
+                                    'Agregar foto ${fallbackLabel.toLowerCase()}',
+                                icon: Icons.add_rounded,
+                                size: SecondaryButtonSize.compact,
                                 onPressed: onAddPhoto,
                               ),
                             ],
@@ -232,10 +239,10 @@ class _PhotoComparisonSlotTile extends StatelessWidget {
                     ),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             slot?.dateLabel ?? 'Pendiente',
-            style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+            style: AppTypography.meta.copyWith(fontWeight: FontWeight.w500),
           ),
         ],
       ),
@@ -289,13 +296,7 @@ class _ComparisonThumbnailState extends State<_ComparisonThumbnail> {
         }
         if (bytes == null) {
           return const Center(
-            child: SizedBox.square(
-              dimension: 22,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: AppColors.accentWhite,
-              ),
-            ),
+            child: RemoteLoadingIndicator(semanticLabel: 'Cargando foto'),
           );
         }
         return Image.memory(
@@ -316,22 +317,22 @@ class _ThumbnailFailure extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    return Center(
       child: Padding(
-        padding: EdgeInsets.all(8),
+        padding: const EdgeInsets.all(AppSpacing.xs),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
+            const Icon(
               Icons.broken_image_outlined,
               color: AppColors.textMuted,
               size: 28,
             ),
-            SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xxs),
             Text(
               'No se pudo cargar la foto.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+              style: AppTypography.meta.copyWith(fontWeight: FontWeight.w500),
             ),
           ],
         ),

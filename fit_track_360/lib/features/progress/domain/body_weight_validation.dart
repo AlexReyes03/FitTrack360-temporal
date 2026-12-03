@@ -1,6 +1,6 @@
 import '../../../core/units/measurement_units.dart';
 
-/// Límites del peso del check-in. El DTO de métricas del API (#179) solo exige
+/// Límites del peso de la medición. El DTO de métricas del API (#179) solo exige
 /// un número finito y positivo; el rango 20–500 kg evita capturas absurdas.
 class BodyWeightLimits {
   BodyWeightLimits._();
@@ -9,7 +9,7 @@ class BodyWeightLimits {
   static const double maxKg = 500;
 }
 
-/// Cotas de las medidas opcionales del check-in, iguales a las del API
+/// Cotas de las medidas opcionales de la medición, iguales a las del API
 /// (`BODY_METRIC_LIMITS` en `fit_track_api/src/common/validation/
 /// training-limits.ts`, AUD-08). Se validan antes de enviar para mostrar el
 /// error en el campo y no el genérico del servidor.
@@ -39,7 +39,7 @@ class BodyWeightValidation {
 }
 
 const String kBodyWeightRequiredError =
-    'Ingresa tu peso en kg para guardar el check-in.';
+    'Ingresa tu peso en kg para guardar la medición.';
 const String kBodyWeightInvalidError =
     'Ingresa un peso válido entre 20 y 500 kg.';
 
@@ -54,7 +54,7 @@ BodyWeightValidation validateBodyWeight(String input, MeasurementUnits units) {
   final symbol = units.weightSymbol;
   if (text.isEmpty) {
     return BodyWeightValidation._(
-      error: 'Ingresa tu peso en $symbol para guardar el check-in.',
+      error: 'Ingresa tu peso en $symbol para guardar la medición.',
     );
   }
   final weightKg = _decimal.hasMatch(text) ? units.parseWeightToKg(text) : null;

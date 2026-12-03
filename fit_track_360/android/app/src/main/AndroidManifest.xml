@@ -15,6 +15,14 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <!-- O5: pasos del día (ACTIVITY_RECOGNITION / pedometer). -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION"/>
+    <!-- O7: el selector de contactos del sistema y url_launcher no necesitan
+         permisos. Se quitan por si algún plugin los agrega al manifiesto fusionado. -->
+    <uses-permission
+        android:name="android.permission.READ_CONTACTS"
+        tools:node="remove"/>
+    <uses-permission
+        android:name="android.permission.CALL_PHONE"
+        tools:node="remove"/>
     <application
         android:label="FitTrack360"
         android:name="${applicationName}"
@@ -69,6 +77,19 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- O7: apps que abren sms:, tel: y https://wa.me/ (visibilidad de paquetes, Android 11+). -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="sms"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="tel"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https" android:host="wa.me"/>
         </intent>
     </queries>
 </manifest>

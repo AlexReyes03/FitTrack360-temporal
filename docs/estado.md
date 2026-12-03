@@ -1,6 +1,6 @@
 # Estado del proyecto — FitTrack360
 
-> **Última actualización:** 2026-12-03 · **Actualizó:** Daniela Carrate (QA-12 #336: detalles de la QA7; antes, QA-14 #338 y QA-13 #337)
+> **Última actualización:** 2026-12-03 · **Actualizó:** Daniela Carrate (QA-15 #342: reporte de pruebas H5; antes, QA-12 #336, QA-14 #338 y QA-13 #337)
 > Actualiza la fecha y tu nombre cada vez que edites. Describe solo lo que está en `main` o en un PR abierto; no adelantes avance.
 
 ## Qué hay
@@ -14,6 +14,7 @@ Integrado en `main`:
 - `AsyncState<T>` sealed con sus pruebas (W8-22). Todavía no lo usa ninguna pantalla.
 - Banner offline con Reintentar (W8-23). Conectado al shell autenticado en el PR #76 (W9-09).
 - Borrador de `docs/permisos.md` y plantillas de `docs/ia/bitacora.md` y este archivo (W8-24 y W8-25).
+- En PR abierto, QA-15 (#342): reporte de pruebas del H5 en [`docs/pruebas.md`](pruebas.md) con la corrida real del 2026-12-03 (Flutter 1891 pruebas y 94.2 % de cobertura; API 683 + 8 e2e y 94.4 %), la primera prueba de integración de Flutter (`fit_track_360/integration_test/`, Comidas contra el API y PostgreSQL en el simulador), los comandos `pnpm test` y `pnpm test:integration`, las builds debug/release diagnosticadas y la trazabilidad F1–F7, S1–S8, P1–P3 y optativas.
 - En PR abierto, QA-12 (#336): detalles de la QA7 en la app: «Registrar entrenamiento pasado» en una línea que se reduce; el badge de la campana se refresca al deslizar en Inicio, al cambiar de pestaña y al volver a primer plano; sin backend, Entrenamientos, Progreso y Notificaciones conservan lo cargado y avisan «No se pudo actualizar» con el texto del glosario (como Comidas); Perfil descarta el borrador sin guardar al salir de la pestaña y avisa al volver; «Editar alimento» a pantalla completa como «Agregar alimento»; el error de formato de «Recupera tu contraseña» sale una vez; el error general del registro se quita al corregir los campos; «Volver» del `PageHeader` alineado arriba con el título.
 
 Integrado en `main` (QA-13, #337, PR #339): copy y formatos de la QA7 según `docs/copy/glosario.md`. Fechas del detalle de sesión como «3 dic 2026, 11:55», coma de miles en contadores y cotas, signo «−» y «0 lb» en Progreso, avisos `SYSTEM` como «Aviso general», «Iniciar entrenamiento», rutina vacía con el botón deshabilitado, diálogos destructivos como pregunta y la marca «FitTrack360» en iOS y Android. Excepciones documentadas en el glosario: la pestaña «Entrenos» (nombre accesible «Entrenamientos») y la tarjeta «Entrenar ahora» de Inicio.
@@ -40,8 +41,8 @@ Según `docs/plans/plan-maestro-fittrack360.md`:
 - [ ] Shell de la app: router, tema dark completo y conectar `AsyncState` (F6) y el banner offline (F7) a todas las pantallas que lo necesiten.
 - [ ] F2 en adelante: workouts, meals, progreso, catálogo de ejercicios.
 - [ ] Capacidades P1, P2, P3 y optativas O1, O5, O7, O10 (ver `docs/permisos.md`).
-- [ ] Pruebas mínimas: 8 unitarias, 4 de widget y 1 de integración, con un solo comando.
-- [ ] `docs/planeacion`, `docs/pruebas.md`, `docs/distribucion/`.
+- [ ] Pruebas mínimas: 8 unitarias, 4 de widget y 1 de integración, con un solo comando. En PR abierto (QA-15, #342): ver [`docs/pruebas.md`](pruebas.md), sección 9.
+- [ ] `docs/planeacion`, `docs/distribucion/` (`docs/pruebas.md` en PR abierto, QA-15).
 
 ## Autenticación actual (Firebase Auth)
 

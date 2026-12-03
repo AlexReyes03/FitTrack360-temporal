@@ -20,6 +20,7 @@ interface Settings {
   restSeconds: number;
   notificationsEnabled: boolean;
   biometricEnabled: boolean;
+  utcOffsetMinutes: number | null;
 }
 
 const PROFILE_SELECT = {
@@ -119,6 +120,7 @@ function toResponse(
       restSeconds: settings.restSeconds,
       notificationsEnabled: settings.notificationsEnabled,
       biometricEnabled: settings.biometricEnabled,
+      utcOffsetMinutes: settings.utcOffsetMinutes,
     },
   };
 }

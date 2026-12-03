@@ -36,6 +36,7 @@ describe('Notificaciones /api/v1/notifications · Ciclo completo y contrato (NOT
         readAt: null,
         targetRoute: null,
         metadata: null,
+        dedupeKey: null,
         createdAt: new Date('2026-01-03T00:00:00.000Z'),
       },
       {
@@ -48,6 +49,7 @@ describe('Notificaciones /api/v1/notifications · Ciclo completo y contrato (NOT
         readAt: new Date('2026-01-02T00:00:00.000Z'),
         targetRoute: null,
         metadata: null,
+        dedupeKey: null,
         createdAt: new Date('2026-01-02T00:00:00.000Z'),
       },
       {
@@ -60,6 +62,7 @@ describe('Notificaciones /api/v1/notifications · Ciclo completo y contrato (NOT
         readAt: null,
         targetRoute: null,
         metadata: null,
+        dedupeKey: null,
         createdAt: new Date('2026-01-01T00:00:00.000Z'),
       },
       {
@@ -72,6 +75,7 @@ describe('Notificaciones /api/v1/notifications · Ciclo completo y contrato (NOT
         readAt: null,
         targetRoute: null,
         metadata: null,
+        dedupeKey: null,
         createdAt: new Date('2026-01-04T00:00:00.000Z'),
       },
     );

@@ -44,12 +44,16 @@ class UserProfile {
   final String displayName;
   final bool notificationsEnabled;
 
+  /// Desfase UTC guardado en el API (A-13); null si la app aún no lo envía.
+  final int? utcOffsetMinutes;
+
   const UserProfile({
     required this.id,
     required this.email,
     required this.username,
     required this.displayName,
     this.notificationsEnabled = false,
+    this.utcOffsetMinutes,
   });
 
   factory UserProfile.fromJson(Map<String, dynamic> json) {
@@ -57,12 +61,16 @@ class UserProfile {
     final notificationsEnabled = preferences is Map<String, dynamic>
         ? preferences['notificationsEnabled'] == true
         : json['notificationsEnabled'] == true;
+    final utcOffset = preferences is Map<String, dynamic>
+        ? preferences['utcOffsetMinutes']
+        : null;
     return UserProfile(
       id: json['id'] as String,
       email: json['email'] as String,
       username: json['username'] as String,
       displayName: json['displayName'] as String,
       notificationsEnabled: notificationsEnabled,
+      utcOffsetMinutes: utcOffset is num ? utcOffset.toInt() : null,
     );
   }
 }

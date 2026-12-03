@@ -43,6 +43,8 @@ describe('UsersService: perfil, metas y preferencias (W12-05)', () => {
         // y concede el permiso (docs/permisos.md).
         notificationsEnabled: false,
         biometricEnabled: false,
+        // AUD-10: sin desfase reportado por la app los recordatorios usan UTC.
+        utcOffsetMinutes: null,
       },
       workoutCount: 0,
     });
@@ -95,6 +97,25 @@ describe('UsersService: perfil, metas y preferencias (W12-05)', () => {
       restSeconds: 60,
       notificationsEnabled: false,
       biometricEnabled: true,
+      utcOffsetMinutes: null,
+    });
+  });
+
+  it('PATCH guarda el desfase UTC (AUD-10) sin tocar las demás preferencias', async () => {
+    const { service } = buildService();
+
+    await service.updateMe('user-ana', {
+      preferences: { weightUnit: 'lb', notificationsEnabled: true },
+    });
+    await service.updateMe('user-ana', {
+      preferences: { utcOffsetMinutes: -360 },
+    });
+    const profile = await service.findMe('user-ana');
+
+    expect(profile.preferences).toMatchObject({
+      weightUnit: 'lb',
+      notificationsEnabled: true,
+      utcOffsetMinutes: -360,
     });
   });
 
@@ -113,6 +134,9 @@ describe('UsersService: perfil, metas y preferencias (W12-05)', () => {
     [{ goals: { carbsGoalG: -5 } }],
     [{ goals: { fatGoalG: -0.5 } }],
     [{ preferences: { restSeconds: 0 } }],
+    [{ preferences: { utcOffsetMinutes: 841 } }],
+    [{ preferences: { utcOffsetMinutes: -721 } }],
+    [{ preferences: { utcOffsetMinutes: 30.5 } }],
   ])('rechaza la regla de negocio violada en %j', async (dto) => {
     const { service, store } = buildService();
     await expect(service.updateMe('user-ana', dto)).rejects.toBeInstanceOf(

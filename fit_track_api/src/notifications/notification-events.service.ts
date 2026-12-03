@@ -3,6 +3,10 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { Notification, NotificationType, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
+  reminderDedupeKey,
+  type ReminderCategory,
+} from './domain/reminder-day';
+import {
   CreateNotificationInput,
   NotificationsService,
 } from './notifications.service';
@@ -24,7 +28,7 @@ export interface LoginEventContext {
   deviceLabel?: string;
 }
 
-export type ReminderCategory = 'workout' | 'meals' | 'biometrics';
+export type { ReminderCategory };
 
 interface ReminderTemplate {
   title: string;
@@ -183,26 +187,29 @@ export class NotificationEventsService {
   }
 
   /**
-   * Persiste un recordatorio diario para la categoría indicada con clave
-   * de deduplicación UTC en metadata.
+   * Persiste un recordatorio diario para la categoría y el día local del
+   * usuario (A-13). La columna `dedupeKey` es única por usuario y tipo: si
+   * otra ejecución ya lo creó, devuelve null sin despachar el push.
    */
   async recordDailyReminder(
     userId: string,
     category: ReminderCategory,
-    utcDateKey: string,
+    localDateKey: string,
   ): Promise<Notification | null> {
     const template = REMINDER_TEMPLATES[category];
+    const dedupeKey = reminderDedupeKey(category, localDateKey);
     return this.persistAndDispatch({
       userId,
       type: NotificationType.REMINDER,
       title: template.title,
       body: template.body,
       targetRoute: template.targetRoute,
+      dedupeKey,
       metadata: {
         event: 'daily_reminder',
         category,
-        date: utcDateKey,
-        dedupeKey: `${category}:${utcDateKey}`,
+        date: localDateKey,
+        dedupeKey,
       },
     });
   }
@@ -214,7 +221,14 @@ export class NotificationEventsService {
       const created = await this.notifications.create(input);
       this.dispatchNonBlocking(created);
       return created;
-    } catch {
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        // Carrera entre dos ejecuciones: la otra ya la creó (ya enviada).
+        this.logger.debug(
+          `Notificación de tipo ${input.type} ya registrada (dedupeKey)`,
+        );
+        return null;
+      }
       this.logger.warn(
         `No se pudo persistir la notificación de tipo ${input.type}`,
       );
@@ -241,4 +255,11 @@ export class NotificationEventsService {
         });
     }
   }
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2002'
+  );
 }

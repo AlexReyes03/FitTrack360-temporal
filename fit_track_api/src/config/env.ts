@@ -3,6 +3,7 @@ import {
   resolveTrustProxy,
 } from '../common/rate-limit/rate-limit.config';
 import { assertValidRequestTimeoutMs } from '../gateway/request-timeout.middleware';
+import { resolveStorageDriverName } from '../storage/storage-driver';
 import { resolveApiPort } from './port';
 
 export type AppEnv = Record<string, unknown>;
@@ -104,6 +105,10 @@ export function validateEnv(env: AppEnv): AppEnv {
   resolveTrustProxy(
     typeof env.TRUST_PROXY === 'string' ? env.TRUST_PROXY : undefined,
   );
+
+  if (resolveStorageDriverName(env.STORAGE_DRIVER) === 's3') {
+    requireNonEmpty(env, 'S3_BUCKET');
+  }
 
   const authMode = resolveAuthMode(env);
   checkMessagingMode(env);

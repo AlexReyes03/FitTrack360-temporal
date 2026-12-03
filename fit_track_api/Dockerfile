@@ -1,4 +1,7 @@
-FROM node:22-alpine AS build
+# Etapas: deps (instala y compila) -> migrate (prisma migrate deploy + seed,
+# solo para el despliegue, NUBE-01) -> build (poda devDependencies) ->
+# runtime (imagen final, por defecto). `runtime` debe seguir siendo la última.
+FROM node:22-alpine AS deps
 
 RUN apk add --no-cache openssl \
   && corepack enable \
@@ -16,8 +19,17 @@ RUN printf 'nodeLinker: hoisted\nallowBuilds:\n  "@parcel/watcher": true\n  unrs
   && pnpm rebuild prisma @prisma/client @prisma/engines @firebase/util protobufjs sharp \
   && pnpm exec prisma generate \
   && node -e "require('sharp')" \
-  && pnpm run build \
-  && cp -a node_modules/.prisma /tmp/prisma-generated \
+  && pnpm run build
+
+# Migraciones y seed idempotente al desplegar. Usa la CLI de Prisma y ts-node
+# (devDependencies), por eso no vive en la imagen runtime.
+FROM deps AS migrate
+COPY seed ./seed
+USER node
+CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && node_modules/.bin/prisma db seed"]
+
+FROM deps AS build
+RUN cp -a node_modules/.prisma /tmp/prisma-generated \
   && pnpm prune --prod \
   && rm -rf node_modules/.prisma \
   && cp -a /tmp/prisma-generated node_modules/.prisma

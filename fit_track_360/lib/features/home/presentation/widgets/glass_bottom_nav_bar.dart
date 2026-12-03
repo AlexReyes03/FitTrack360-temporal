@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -47,7 +48,14 @@ class GlassBottomNavBar extends StatelessWidget {
             maxWidth: AppSpacing.contentMaxWidth,
           ),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
+            // Margen lateral mínimo (barra de pestañas en iPhone): con 6 destinos cada
+            // punto de ancho cuenta para que las etiquetas no se corten.
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xxs,
+              6,
+              AppSpacing.xxs,
+              10,
+            ),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(AppRadii.card),
@@ -116,7 +124,7 @@ class GlassBottomNavBar extends StatelessWidget {
                       ),
                       Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
+                          horizontal: AppSpacing.hairline,
                           vertical: 6,
                         ),
                         child: Row(
@@ -236,7 +244,9 @@ class _NavItemTileState extends State<_NavItemTile> {
             duration: const Duration(milliseconds: 150),
             curve: Curves.easeOut,
             constraints: const BoxConstraints(minHeight: _minTapTarget),
-            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 7),
+            // Sin relleno lateral: la etiqueta usa todo el ancho del destino
+            // (el borde de 1 dp ya la separa del vecino).
+            padding: const EdgeInsets.symmetric(vertical: 7),
             decoration: decoration,
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -273,6 +283,52 @@ const double _labelMaxTextScale = 1.3;
 
 const double _minTapTarget = 48;
 
+/// Tamaño de letra con el que [text] cabe en [maxWidth] en una línea: el
+/// preferido si cabe; si no, el mayor que quepa sin bajar de
+/// [_labelMinFontSize]. Se vuelve a medir después de escalar porque el ancho
+/// no es proporcional al tamaño (espaciado fijo, redondeo de glifos).
+@visibleForTesting
+double navLabelFontSize({
+  required String text,
+  required TextStyle style,
+  required double preferredSize,
+  required double maxWidth,
+  required TextDirection textDirection,
+  Locale? locale,
+}) {
+  final painter = TextPainter(
+    textDirection: textDirection,
+    locale: locale,
+    maxLines: 1,
+    textScaler: TextScaler.noScaling,
+  );
+  double widthAt(double size) {
+    painter
+      ..text = TextSpan(
+        text: text,
+        style: style.copyWith(fontSize: size),
+      )
+      ..layout();
+    return painter.width;
+  }
+
+  try {
+    var size = preferredSize;
+    var width = widthAt(size);
+    if (width <= maxWidth || width <= 0) return size;
+    size = math.max(_labelMinFontSize, size * maxWidth / width);
+    while (size > _labelMinFontSize && widthAt(size) > maxWidth) {
+      size = math.max(_labelMinFontSize, size - _labelFontStep);
+    }
+    return size;
+  } finally {
+    painter.dispose();
+  }
+}
+
+/// Paso con el que se reduce la letra hasta que la etiqueta cabe.
+const double _labelFontStep = 0.1;
+
 /// Etiqueta de un destino: respeta el `textScaler` del sistema (hasta
 /// [_labelMaxTextScale]); si no cabe en el ancho, reduce la letra solo hasta
 /// [_labelMinFontSize] y despues recorta con elipsis, sin desbordar.
@@ -292,25 +348,20 @@ class _NavLabel extends StatelessWidget {
     final scaler = MediaQuery.textScalerOf(context)
         .clamp(minScaleFactor: 1, maxScaleFactor: _labelMaxTextScale);
     final preferred = scaler.scale(style.fontSize!);
-    var fontSize = preferred;
-    if (maxWidth.isFinite) {
-      final painter = TextPainter(
-        text: TextSpan(
-          text: text,
-          style: style.copyWith(fontSize: preferred),
-        ),
-        textDirection: Directionality.of(context),
-        maxLines: 1,
-      )..layout();
-      final width = painter.width;
-      painter.dispose();
-      if (width > maxWidth && width > 0) {
-        fontSize = (preferred * maxWidth / width).clamp(
-          _labelMinFontSize,
-          preferred,
-        );
-      }
-    }
+    final fontSize = maxWidth.isFinite
+        ? navLabelFontSize(
+            text: text,
+            // Se mide con el mismo estilo con el que se pinta: el `Text`
+            // hereda la familia del tema (en iOS, SF Pro Text). Medir sin ella
+            // usaba otra fuente, más angosta, y el texto pintado se cortaba
+            // («Ejercic…», «Progre…» en un iPhone de 402 pt).
+            style: DefaultTextStyle.of(context).style.merge(style),
+            preferredSize: preferred,
+            maxWidth: maxWidth,
+            textDirection: Directionality.of(context),
+            locale: Localizations.maybeLocaleOf(context),
+          )
+        : preferred;
     return Text(
       text,
       maxLines: 1,

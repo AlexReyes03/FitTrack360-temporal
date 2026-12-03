@@ -89,7 +89,7 @@ void main() {
     expect(find.text('Rutinas lista'), findsOneWidget);
   });
 
-  testWidgets('«Entrenar ahora» abre el tracker y al volver recarga', (
+  testWidgets('«Iniciar entrenamiento» abre el tracker y al volver recarga', (
     tester,
   ) async {
     final requests = <String>[];
@@ -98,7 +98,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(requests, hasLength(1));
 
-    await tester.tap(find.text('Entrenar ahora'));
+    await tester.tap(find.text('Iniciar entrenamiento'));
     await tester.pumpAndSettle();
     expect(find.text('Tracker'), findsOneWidget);
 

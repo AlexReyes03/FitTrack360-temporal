@@ -256,7 +256,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Rutina:'), findsNothing);
-    expect(find.text('Entrenar ahora'), findsOneWidget);
+    expect(find.text('Iniciar entrenamiento'), findsOneWidget);
     expect(find.text('Nuevo'), findsOneWidget);
     expect(find.text('Registrar entrenamiento'), findsNothing);
   });

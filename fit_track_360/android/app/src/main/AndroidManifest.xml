@@ -16,7 +16,7 @@
     <!-- O5: pasos del día (ACTIVITY_RECOGNITION / pedometer). -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION"/>
     <application
-        android:label="Fit Track 360"
+        android:label="FitTrack360"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"

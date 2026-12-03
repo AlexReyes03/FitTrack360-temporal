@@ -61,7 +61,7 @@ class RoutineDetail {
     );
   }
 
-  /// Rutina de dominio para «Entrenar ahora». Omite los ejercicios sin id
+  /// Rutina de dominio para «Iniciar entrenamiento». Omite los ejercicios sin id
   /// (no se pueden registrar) y completa objetivos ausentes con 1 serie de
   /// [defaultTargetReps] repeticiones.
   Routine toRoutine() {

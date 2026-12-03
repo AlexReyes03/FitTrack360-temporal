@@ -178,7 +178,7 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
 
     return ProgressSectionShell(
       title: 'Nueva medición',
-      subtitle: 'Registra tu peso, una nota breve y una foto opcional',
+      subtitle: 'Registra tu peso, una nota breve y una foto opcional.',
       status: widget.status,
       emptyTitle: 'Formulario no disponible',
       emptyDescription: 'Intenta nuevamente en unos momentos.',
@@ -269,7 +269,7 @@ class _ProgressCheckInCardState extends State<ProgressCheckInCard> {
             key: const Key('checkin-notes-field'),
             controller: _notesController,
             label: 'Notas del día (opcional)',
-            hint: 'Ej. Medición en ayunas, buen descanso',
+            hint: 'Ej. En ayunas',
             textCapitalization: TextCapitalization.sentences,
             // Último campo: «Listo» guarda la medición (UX-06, #226).
             textInputAction: TextInputAction.done,

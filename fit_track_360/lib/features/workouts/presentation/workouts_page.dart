@@ -34,7 +34,7 @@ import 'workout_history_view_model.dart';
 import 'widgets/tracker_controls.dart';
 import '../../../design_system/components/page_header.dart';
 
-/// Ruta del listado de rutinas (plantillas para «Entrenar ahora»).
+/// Ruta del listado de rutinas (plantillas para «Iniciar entrenamiento»).
 const routinesRoute = '/app/rutinas';
 
 /// Ruta de esta pestaña; al volver a ella se recarga el historial.
@@ -42,7 +42,7 @@ const workoutsRoute = '/app/entrenamientos';
 
 /// Pestaña Entrenamientos: acciones para entrenar e historial en tarjetas.
 ///
-/// Flujo único: rutina o borrador → tracker («Entrenar ahora»). El formulario
+/// Flujo único: rutina o borrador → tracker («Iniciar entrenamiento»). El formulario
 /// ([WorkoutFormPage]) es solo para «Registrar entrenamiento pasado».
 class WorkoutsPage extends StatefulWidget {
   const WorkoutsPage({
@@ -223,7 +223,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
           onBack: () => Navigator.of(context).maybePop(),
         ),
         const SizedBox(height: AppSpacing.md),
-        PrimaryButton(label: 'Entrenar ahora', onPressed: _startTracker),
+        PrimaryButton(label: 'Iniciar entrenamiento', onPressed: _startTracker),
         const SizedBox(height: AppSpacing.xs),
         SecondaryButton(
           label: 'Ver rutinas',

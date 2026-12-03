@@ -1,5 +1,9 @@
 /// Tipos de aviso que la app muestra en el centro de notificaciones.
-enum AppNotificationType { newLogin, passwordChanged, reminder }
+///
+/// [system] cubre los avisos generales del backend (`SYSTEM`, p. ej. la
+/// bienvenida) y cualquier tipo que la app aún no conozca: antes caían en
+/// «Recordatorio» (QA-13, H-06).
+enum AppNotificationType { newLogin, passwordChanged, reminder, system }
 
 /// Etiqueta legible para filtros y listas.
 extension AppNotificationTypeLabel on AppNotificationType {
@@ -7,6 +11,7 @@ extension AppNotificationTypeLabel on AppNotificationType {
     AppNotificationType.newLogin => 'Inicio de sesión',
     AppNotificationType.passwordChanged => 'Contraseña',
     AppNotificationType.reminder => 'Recordatorio',
+    AppNotificationType.system => 'Aviso general',
   };
 }
 
@@ -16,6 +21,7 @@ extension AppNotificationTypeApi on AppNotificationType {
     AppNotificationType.newLogin => 'new_login',
     AppNotificationType.passwordChanged => 'password_changed',
     AppNotificationType.reminder => 'reminder',
+    AppNotificationType.system => 'system',
   };
 }
 
@@ -105,7 +111,7 @@ class AppNotification {
       'reminder' ||
       'dailyreminder' ||
       'trainingreminder' => AppNotificationType.reminder,
-      _ => AppNotificationType.reminder,
+      _ => AppNotificationType.system,
     };
   }
 

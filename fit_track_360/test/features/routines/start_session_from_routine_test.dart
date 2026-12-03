@@ -87,7 +87,7 @@ void main() {
           isA<EmptyRoutineException>().having(
             (e) => e.message,
             'message',
-            'La rutina no tiene ejercicios. Agrega al menos uno para iniciar.',
+            emptyRoutineMessage,
           ),
         ),
       );

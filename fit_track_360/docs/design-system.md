@@ -267,7 +267,7 @@ To lower the baseline: migrate literals to tokens, run `flutter test test/design
 | Part | Spec |
 | --- | --- |
 | Back (`GlassBackButton`) | 48×48 dp, `radius.option`, gradient `glassFillStrong` → `glassFillSoft`, border `glassBorderStrong`; Pressed: `glassFillPressed*` + `glassBorderPressed` + 1 dp lift. Icon `arrow_back_rounded` 22 dp. Tooltip and semantics label **«Volver»** |
-| Title | `AppTypography.pageTitle`, max 2 lines, `Semantics(header: true)`. With `singleLineTitle: true`, one line that scales down (`FittedBox.scaleDown`) instead of wrapping: for long single words such as «Entrenamientos» or «Entrenamiento en curso» at 360 dp or with large text |
+| Title | `AppTypography.pageTitle`, max 2 lines, `Semantics(header: true)`. With `singleLineTitle: true`, one line that scales down (`FittedBox.scaleDown`) instead of wrapping: for long single words such as «Entrenamientos» or «Entrenamiento en curso» at 360 dp or with large text. With `wrapTitle: true`, as many lines as needed and no ellipsis: for user-written names that appear nowhere else on the screen, such as the routine name in its detail (up to 120 characters; QA-16, N-05) |
 | Subtitle | optional, `AppTypography.body` in `text.secondary` |
 | Trailing | optional widget (e.g. compact `SecondaryButton`) |
 | Gaps | back → title `space.sm`; title → trailing `space.sm` |

@@ -63,6 +63,11 @@ class _ExercisesPageState extends State<ExercisesPage> {
   String? _target;
   int _page = 1;
 
+  /// Los tres desplegables están a la vista. QA-16 (N-06): al elegir un
+  /// filtro se pliegan para que la lista recupere espacio; el botón
+  /// «Filtros (N)» los vuelve a abrir.
+  bool _filtersExpanded = true;
+
   /// Descarta respuestas viejas cuando el usuario cambia de filtro rápido.
   int _requestId = 0;
 
@@ -236,6 +241,7 @@ class _ExercisesPageState extends State<ExercisesPage> {
     setState(() {
       _bodyPart = value;
       _page = 1;
+      if (value != null) _filtersExpanded = false;
     });
     _load();
   }
@@ -244,6 +250,7 @@ class _ExercisesPageState extends State<ExercisesPage> {
     setState(() {
       _equipment = value;
       _page = 1;
+      if (value != null) _filtersExpanded = false;
     });
     _load();
   }
@@ -252,6 +259,7 @@ class _ExercisesPageState extends State<ExercisesPage> {
     setState(() {
       _target = value;
       _page = 1;
+      if (value != null) _filtersExpanded = false;
     });
     _load();
   }
@@ -267,6 +275,12 @@ class _ExercisesPageState extends State<ExercisesPage> {
     });
     _load();
   }
+
+  /// Desplegables con un valor elegido (la búsqueda no cuenta).
+  int get _activeFilterCount =>
+      [_bodyPart, _equipment, _target].where((value) => value != null).length;
+
+  void _toggleFilters() => setState(() => _filtersExpanded = !_filtersExpanded);
 
   bool get _hasFilters =>
       _searchController.text.trim().isNotEmpty ||
@@ -328,18 +342,40 @@ class _ExercisesPageState extends State<ExercisesPage> {
                 onSubmitted: _onSearchSubmitted,
               ),
             ),
+            // QA-16 (N-06): «Filtros» pliega los desplegables y comparte
+            // renglón con «Limpiar filtros», así la lista no queda en una
+            // franja pequeña cuando hay un filtro activo.
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              child: ExerciseFilters(
-                bodyPart: _bodyPart,
-                equipment: _equipment,
-                target: _target,
-                onBodyPartChanged: _onBodyPartChanged,
-                onEquipmentChanged: _onEquipmentChanged,
-                onTargetChanged: _onTargetChanged,
+              child: Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  SecondaryButton(
+                    key: const Key('exercises-toggle-filters'),
+                    icon: _filtersExpanded
+                        ? Icons.expand_less_rounded
+                        : Icons.tune_rounded,
+                    label: _activeFilterCount == 0
+                        ? 'Filtros'
+                        : 'Filtros ($_activeFilterCount)',
+                    semanticLabel: _filtersLabel,
+                    size: SecondaryButtonSize.compact,
+                    selected: _activeFilterCount > 0,
+                    onPressed: _toggleFilters,
+                  ),
+                  if (_hasFilters && _state is! AsyncEmpty<ExercisePage>)
+                    SecondaryButton(
+                      key: const Key('exercises-clear-filters'),
+                      icon: Icons.filter_alt_off_outlined,
+                      label: 'Limpiar filtros',
+                      size: SecondaryButtonSize.compact,
+                      onPressed: _clearFilters,
+                    ),
+                ],
               ),
             ),
-            if (_hasFilters && _state is! AsyncEmpty<ExercisePage>)
+            if (_filtersExpanded)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.md,
@@ -347,15 +383,13 @@ class _ExercisesPageState extends State<ExercisesPage> {
                   AppSpacing.md,
                   0,
                 ),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: SecondaryButton(
-                    key: const Key('exercises-clear-filters'),
-                    icon: Icons.filter_alt_off_outlined,
-                    label: 'Limpiar filtros',
-                    size: SecondaryButtonSize.compact,
-                    onPressed: _clearFilters,
-                  ),
+                child: ExerciseFilters(
+                  bodyPart: _bodyPart,
+                  equipment: _equipment,
+                  target: _target,
+                  onBodyPartChanged: _onBodyPartChanged,
+                  onEquipmentChanged: _onEquipmentChanged,
+                  onTargetChanged: _onTargetChanged,
                 ),
               ),
             if (_refreshError && _state is AsyncData<ExercisePage>)
@@ -452,6 +486,14 @@ class _ExercisesPageState extends State<ExercisesPage> {
         return const SizedBox.shrink();
       },
     );
+  }
+
+  /// Nombre accesible del botón «Filtros»: qué hace y cuántos hay activos.
+  String get _filtersLabel {
+    final action = _filtersExpanded ? 'Ocultar filtros' : 'Mostrar filtros';
+    final count = _activeFilterCount;
+    if (count == 0) return action;
+    return '$action, ${AppFormat.count(count, 'activo', 'activos')}';
   }
 
   String _resultsLabel(int total) =>

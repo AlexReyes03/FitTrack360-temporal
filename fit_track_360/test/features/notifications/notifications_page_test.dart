@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fit_track_360/features/auth/data/auth_api.dart';
 import 'package:fit_track_360/design_system/components/glass_dialog.dart';
 import 'package:fit_track_360/design_system/components/primary_button.dart';
 import 'package:fit_track_360/features/notifications/domain/app_notification.dart';
@@ -460,10 +461,7 @@ void main() {
           find.text('No se pudieron cargar tus notificaciones'),
           findsOneWidget,
         );
-        expect(
-          find.text('Revisa tu conexión e inténtalo de nuevo.'),
-          findsOneWidget,
-        );
+        expect(find.text(apiNetworkErrorMessage), findsOneWidget);
         expect(find.text('Reintentar'), findsOneWidget);
 
         repository.fetchError = null;

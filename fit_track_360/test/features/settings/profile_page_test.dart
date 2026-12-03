@@ -159,7 +159,7 @@ void main() {
       final deps = _Deps();
       deps.repository.fetchError = Exception('500');
       await _pump(tester, deps);
-      expect(find.text('No pudimos cargar tu perfil.'), findsOneWidget);
+      expect(find.text('No se pudo cargar tu perfil'), findsOneWidget);
 
       deps.repository.fetchError = null;
       await tester.tap(find.text('Reintentar'));
@@ -173,7 +173,7 @@ void main() {
       final deps = _Deps(online: false);
       deps.repository.fetchError = Exception('sin red');
       await _pump(tester, deps);
-      expect(find.text('No pudimos cargar tu perfil.'), findsOneWidget);
+      expect(find.text('No se pudo cargar tu perfil'), findsOneWidget);
       expect(find.text('Reintentar'), findsWidgets);
 
       final logout = find.byKey(const Key('profile-error-logout-button'));
@@ -1263,7 +1263,7 @@ void main() {
       await _pump(tester, deps);
 
       expect(find.text('login'), findsOneWidget);
-      expect(find.text('No pudimos cargar tu perfil.'), findsNothing);
+      expect(find.text('No se pudo cargar tu perfil'), findsNothing);
     });
   });
 

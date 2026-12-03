@@ -70,6 +70,10 @@ class HomeDashboardViewModel extends ChangeNotifier {
       _stepsUnavailableReason == StepsUnavailableReason.blocked;
   bool get sessionExpired => _sessionExpired;
 
+  /// Error de la última carga del resumen (los tres bloques remotos comparten
+  /// la respuesta), o `null` si no falló.
+  Object? get loadError => _nutrition.errorOrNull;
+
   /// Carga el resumen remoto. La primera vez prepara el bloque de pasos sin
   /// mostrar diálogos del sistema (el permiso se pide en contexto).
   Future<void> load() => _fetch(keepVisible: false);
@@ -81,6 +85,10 @@ class HomeDashboardViewModel extends ChangeNotifier {
 
   Future<void> _fetch({required bool keepVisible}) async {
     final sequence = ++_loadSequence;
+    // QA-16 (N-04): si la app arrancó sin backend la unidad quedó en kg; cada
+    // carga (también el pull-to-refresh, «Reintentar» y la reconexión) la
+    // vuelve a pedir hasta conocerla.
+    unawaited(_units.ensureLoaded());
     _sessionExpired = false;
     _nutrition = _loadingUnlessVisible(_nutrition, keepVisible);
     _session = _loadingUnlessVisible(_session, keepVisible);

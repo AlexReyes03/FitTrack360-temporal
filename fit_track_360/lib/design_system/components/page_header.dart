@@ -19,6 +19,8 @@ import '../tokens/app_typography.dart';
 /// Con [singleLineTitle] el título va en una sola línea y se reduce si no
 /// cabe (p. ej. «Entrenamientos» o «Entrenamiento en curso» en 360 dp o con
 /// texto grande), en lugar de partir una palabra larga en dos renglones.
+/// Con [wrapTitle] el título no se corta: ocupa los renglones que necesite
+/// (nombres largos escritos por la persona).
 ///
 /// El botón «Volver» y [trailing] se alinean arriba con el título (QA-12,
 /// H-16): con un encabezado alto (título de dos líneas y subtítulo largo) no
@@ -38,7 +40,11 @@ class PageHeader extends StatelessWidget {
     this.onBackFallback,
     this.backTooltip = 'Volver',
     this.singleLineTitle = false,
-  });
+    this.wrapTitle = false,
+  }) : assert(
+         !(singleLineTitle && wrapTitle),
+         'singleLineTitle y wrapTitle son excluyentes',
+       );
 
   final String title;
   final String? subtitle;
@@ -60,6 +66,12 @@ class PageHeader extends StatelessWidget {
   /// `true`: título en una línea que se reduce (`FittedBox.scaleDown`) si no
   /// cabe; `false` (por defecto): hasta dos líneas con elipsis.
   final bool singleLineTitle;
+
+  /// `true`: el título ocupa las líneas que necesite, sin «…». Para textos
+  /// que escribe la persona y que no se repiten en la pantalla, como el
+  /// nombre de una rutina (hasta 120 caracteres; QA-16, N-05). Reducirlo a
+  /// una línea lo haría ilegible.
+  final bool wrapTitle;
 
   void _handleBack(BuildContext context) {
     if (onBack != null) {
@@ -114,8 +126,8 @@ class PageHeader extends StatelessWidget {
                         )
                       : Text(
                           title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                          maxLines: wrapTitle ? null : 2,
+                          overflow: wrapTitle ? null : TextOverflow.ellipsis,
                           style: AppTypography.pageTitle,
                         ),
                 ),

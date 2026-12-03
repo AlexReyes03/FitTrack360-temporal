@@ -5,6 +5,7 @@
 // leídos) y el aviso de «Deshacer» con `showAppSnackBar`.
 import 'dart:math' as math;
 
+import 'package:fit_track_360/features/auth/data/auth_api.dart';
 import 'package:fit_track_360/design_system/components/page_header.dart';
 import 'package:fit_track_360/design_system/components/secondary_button.dart';
 import 'package:fit_track_360/design_system/tokens/app_colors.dart';
@@ -244,10 +245,7 @@ void main() {
       find.text('No se pudieron cargar tus notificaciones'),
       findsOneWidget,
     );
-    expect(
-      find.text('Revisa tu conexión e inténtalo de nuevo.'),
-      findsOneWidget,
-    );
+    expect(find.text(apiNetworkErrorMessage), findsOneWidget);
   });
 
   test('la antigüedad sigue el glosario (día relativo, sin «d»)', () {

@@ -112,4 +112,33 @@ void main() {
     expect(source.calls, 2);
     preference.dispose();
   });
+
+  group('QA-16 N-04: isLoaded', () {
+    test('es falso mientras la lectura falla y verdadero al leerla', () async {
+      final source = _FakeSource(_imperial)..error = Exception('sin backend');
+      final preference = UnitsPreference(source: source);
+      expect(preference.isLoaded, isFalse);
+
+      await preference.ensureLoaded();
+      expect(preference.isLoaded, isFalse);
+      expect(preference.value, MeasurementUnits.metric);
+
+      source.error = null;
+      await preference.ensureLoaded();
+      expect(preference.isLoaded, isTrue);
+      expect(preference.value, _imperial);
+    });
+
+    test('update la marca como conocida y reset la olvida', () {
+      final preference = UnitsPreference(source: _FakeSource(_imperial));
+      preference.update(_imperial);
+      expect(preference.isLoaded, isTrue);
+      preference.reset();
+      expect(preference.isLoaded, isFalse);
+    });
+
+    test('sin fuente (pruebas) el métrico ya es la preferencia', () {
+      expect(UnitsPreference().isLoaded, isTrue);
+    });
+  });
 }

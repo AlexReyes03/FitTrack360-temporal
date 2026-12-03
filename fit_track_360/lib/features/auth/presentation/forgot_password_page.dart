@@ -38,6 +38,10 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   final GlobalKey _bannerKey = GlobalKey();
 
   bool _emailTouched = false;
+
+  /// Se envió con el campo vacío: «Ingresa tu correo electrónico.» va bajo el
+  /// campo y se quita al escribir (QA-16, N-01).
+  bool _emptySubmitted = false;
   String? _lastStatus;
 
   @override
@@ -74,18 +78,34 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   }
 
   String? get _emailError {
-    if (!_emailTouched) return null;
     final email = _emailController.text.trim();
-    if (email.isEmpty || AuthValidators.isValidEmail(email)) return null;
+    if (email.isEmpty) {
+      return _emptySubmitted ? AuthMessages.recoveryRequiredEmail : null;
+    }
+    if (!_emailTouched || AuthValidators.isValidEmail(email)) return null;
     return AuthMessages.emailFormatHint;
+  }
+
+  /// QA-16 (N-01): al escribir, el error del campo deja de aplicar; el de
+  /// formato vuelve a revisarse al salir del campo o al enviar.
+  void _onEmailChanged(String _) {
+    if (!_emptySubmitted && _emailError == null) return;
+    setState(() {
+      _emptySubmitted = false;
+      _emailTouched = false;
+    });
   }
 
   Future<void> _submit() async {
     // «Enviar» del teclado no repite la solicitud en curso.
     if (_viewModel.isSubmitting) return;
-    setState(() => _emailTouched = true);
-    // QA-12 (H-15): el formato inválido ya se explica bajo el campo; no se
-    // repite en la tarjeta (y se quita el aviso de un envío anterior).
+    setState(() {
+      _emailTouched = true;
+      _emptySubmitted = _emailController.text.trim().isEmpty;
+    });
+    // QA-12 (H-15) y QA-16 (N-01): el campo vacío o con formato inválido ya
+    // se explica bajo el campo; no se repite en la tarjeta (y se quita el
+    // aviso de un envío anterior).
     if (_emailError != null) {
       _viewModel.clearStatus();
       _emailFocusNode.requestFocus();
@@ -118,6 +138,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
               autofillHints: const [AutofillHints.email],
               textInputAction: TextInputAction.send,
               onSubmitted: (_) => _submit(),
+              onChanged: _onEmailChanged,
               errorText: _emailError,
               enabled: !submitting,
             ),

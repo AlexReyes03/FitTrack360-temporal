@@ -5,6 +5,7 @@ import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
 import '../../../../design_system/tokens/app_typography.dart';
+import '../../../auth/data/auth_api.dart';
 import 'dashboard_block_shell.dart';
 
 /// Modelo visual para el bloque de sesión de entrenamiento en el dashboard.
@@ -41,12 +42,17 @@ class DashboardSessionCard extends StatelessWidget {
     this.status = DashboardBlockStatus.data,
     this.data = DashboardSessionData.preview,
     this.onRetry,
+    this.errorMessage = apiNetworkErrorMessage,
     this.onPrimaryAction,
   });
 
   final DashboardBlockStatus status;
   final DashboardSessionData data;
   final VoidCallback? onRetry;
+
+  /// Motivo de la falla con el texto del glosario (QA-16, N-03); el título
+  /// del bloque ya dice qué no se pudo cargar.
+  final String errorMessage;
   final VoidCallback? onPrimaryAction;
 
   @override
@@ -58,7 +64,7 @@ class DashboardSessionCard extends StatelessWidget {
       loadingMessage: 'Cargando tu último entrenamiento…',
       emptyTitle: 'Sin entrenamientos',
       emptyMessage: 'Aún no tienes sesiones registradas. Inicia un entrenamiento para ver tu actividad.',
-      errorMessage: 'No pudimos cargar tu última sesión.',
+      errorMessage: errorMessage,
       onRetry: onRetry,
       emptyActionLabel: 'Iniciar entrenamiento',
       onEmptyAction: onPrimaryAction,

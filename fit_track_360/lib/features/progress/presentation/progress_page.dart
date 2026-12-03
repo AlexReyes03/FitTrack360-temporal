@@ -11,6 +11,7 @@ import '../../../design_system/components/secondary_button.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_spacing.dart';
 import '../../../design_system/tokens/app_typography.dart';
+import '../../auth/data/auth_api.dart';
 import '../../home/presentation/widgets/home_navigation_shell.dart';
 import '../data/progress_photos_api.dart';
 import 'state/progress_view_state.dart';
@@ -28,6 +29,7 @@ class ProgressPage extends StatefulWidget {
   const ProgressPage({
     super.key,
     this.initialRange = ProgressRange.d30,
+    this.loadErrorMessage = apiNetworkErrorMessage,
     this.chartStatus = ProgressSectionStatus.data,
     this.checkInStatus = ProgressSectionStatus.data,
     this.historyStatus = ProgressSectionStatus.data,
@@ -107,6 +109,10 @@ class ProgressPage extends StatefulWidget {
   /// visibles se conservan y se avisa encima, como en Comidas; «Reintentar»
   /// vuelve a llamar a [onRefresh].
   final String? refreshErrorMessage;
+
+  /// Texto de error de la gráfica y el historial cuando la carga falla, con
+  /// el mismo mensaje del glosario que el resto de las pestañas (QA-16).
+  final String loadErrorMessage;
 
   /// «Reintentar» del aviso sin conexión: vuelve a pedir los datos.
   final VoidCallback? onRetryConnection;
@@ -304,6 +310,7 @@ class _ProgressPageState extends State<ProgressPage> {
               status: widget.chartStatus,
               data: chartData,
               onRetry: widget.onRetryChart,
+              errorMessage: widget.loadErrorMessage,
             ),
             if (widget.onSendToContact case final onSend?) ...[
               const SizedBox(height: AppSpacing.sm),
@@ -335,6 +342,7 @@ class _ProgressPageState extends State<ProgressPage> {
               status: widget.historyStatus,
               entries: historyEntries,
               onRetry: widget.onRetryHistory,
+              errorMessage: widget.loadErrorMessage,
             ),
             const SizedBox(height: AppSpacing.sectionGap),
             ProgressPhotoComparisonCard(

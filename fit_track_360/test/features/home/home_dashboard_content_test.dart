@@ -1,3 +1,4 @@
+import 'package:fit_track_360/features/auth/data/auth_api.dart';
 import 'package:fit_track_360/features/home/domain/steps_sensor.dart';
 import 'package:fit_track_360/features/home/presentation/widgets/dashboard_block_shell.dart';
 import 'package:fit_track_360/features/home/presentation/widgets/dashboard_steps_card.dart';
@@ -58,7 +59,7 @@ void main() {
         find.textContaining('Aún no tienes sesiones registradas'),
         findsOneWidget,
       );
-      expect(find.text('No pudimos cargar tu última métrica.'), findsOneWidget);
+      expect(find.text(apiNetworkErrorMessage), findsOneWidget);
       expect(find.text('No disponible'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Reintentar'));

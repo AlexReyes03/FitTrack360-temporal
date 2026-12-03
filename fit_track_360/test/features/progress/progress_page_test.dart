@@ -1,3 +1,4 @@
+import 'package:fit_track_360/features/auth/data/auth_api.dart';
 import 'package:fit_track_360/features/progress/domain/body_weight_validation.dart';
 
 import 'dart:io';
@@ -116,10 +117,7 @@ void main() {
     );
     await tester.ensureVisible(find.text('Reintentar'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('No se pudo cargar el historial de progreso.'),
-      findsOneWidget,
-    );
+    expect(find.text(apiNetworkErrorMessage), findsOneWidget);
 
     await tester.tap(find.text('Reintentar'));
     await tester.pump();

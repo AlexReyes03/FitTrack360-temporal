@@ -208,6 +208,13 @@ class RegisterViewModel extends AuthFormViewModel<AuthUser> {
       privacyConsent: _privacyConsent,
     );
     _validationIssue = issue;
+    // QA-16 (N-02): «Las contraseñas no coinciden.» ya sale bajo «Confirmar
+    // contraseña»; no se repite en la tarjeta (y se quita un aviso anterior).
+    if (issue == AuthMessages.passwordMismatch) {
+      _validationIssue = null;
+      setState(const AsyncEmpty());
+      return Future.value(false);
+    }
     if (issue != null) {
       showError(issue);
       return Future.value(false);

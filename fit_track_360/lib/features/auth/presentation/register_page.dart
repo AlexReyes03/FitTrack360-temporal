@@ -182,6 +182,15 @@ class _RegisterPageState extends State<RegisterPage> {
       _confirmPasswordTouched = true;
     });
     final ok = await _viewModel.submit(_form);
+    // QA-16 (N-02): la falta de coincidencia solo se explica bajo «Confirmar
+    // contraseña»; se lleva el foco ahí para corregirla.
+    if (!ok &&
+        mounted &&
+        _fieldError(RegisterField.confirmPassword) ==
+            AuthMessages.passwordMismatch &&
+        _viewModel.errorMessage == null) {
+      _confirmPasswordFocusNode.requestFocus();
+    }
     final created = ok || _viewModel.emailVerificationRequired;
     // La cuenta ya existe: se ofrece guardar las credenciales nuevas.
     if (created) TextInput.finishAutofillContext();

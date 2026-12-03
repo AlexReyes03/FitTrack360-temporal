@@ -4,6 +4,7 @@ import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
 import '../../../../design_system/tokens/app_typography.dart';
+import '../../../auth/data/auth_api.dart';
 import 'dashboard_block_shell.dart';
 
 /// Modelo visual para la última métrica corporal en el dashboard.
@@ -35,12 +36,17 @@ class DashboardMetricCard extends StatelessWidget {
     this.status = DashboardBlockStatus.data,
     this.data = DashboardMetricData.preview,
     this.onRetry,
+    this.errorMessage = apiNetworkErrorMessage,
     this.onRegisterMetric,
   });
 
   final DashboardBlockStatus status;
   final DashboardMetricData data;
   final VoidCallback? onRetry;
+
+  /// Motivo de la falla con el texto del glosario (QA-16, N-03); el título
+  /// del bloque ya dice qué no se pudo cargar.
+  final String errorMessage;
 
   /// Lleva a Progreso para registrar la primera métrica corporal.
   final VoidCallback? onRegisterMetric;
@@ -54,7 +60,7 @@ class DashboardMetricCard extends StatelessWidget {
       loadingMessage: 'Cargando tu última métrica…',
       emptyTitle: 'Sin mediciones',
       emptyMessage: 'Sin mediciones registradas todavía. Registra tu peso para seguir tu avance.',
-      errorMessage: 'No pudimos cargar tu última métrica.',
+      errorMessage: errorMessage,
       onRetry: onRetry,
       emptyActionLabel: 'Registrar peso',
       onEmptyAction: onRegisterMetric,

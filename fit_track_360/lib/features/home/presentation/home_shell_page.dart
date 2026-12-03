@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/async_state.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/connectivity_service.dart';
+import '../../../core/network/remote_error_message.dart';
 import '../../../core/notifications/local_reminder_service.dart';
 import '../../../core/notifications/reminder_service.dart';
 import '../../../core/session_storage.dart';
@@ -374,6 +375,9 @@ class _HomeShellPageState extends State<HomeShellPage>
                           _inAppReminderBanner(permission),
                         HomeDashboardContent(
                           displayName: _displayName,
+                          loadErrorMessage: remoteErrorMessage(
+                            _dashboard.loadError,
+                          ),
                           nutritionStatus: _blockStatus(_dashboard.nutrition),
                           nutritionData:
                               _dashboard.nutrition.dataOrNull ??

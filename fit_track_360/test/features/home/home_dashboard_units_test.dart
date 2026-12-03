@@ -72,6 +72,59 @@ void main() {
     expect(units.value.weight, WeightUnit.lb);
     vm.dispose();
   });
+
+  test('QA-16 N-04: si arrancó sin backend, el pull-to-refresh recupera la '
+      'unidad', () async {
+    final source = _FlakyUnitsSource();
+    final units = UnitsPreference(source: source);
+    final vm = vmWith(units);
+    await vm.load();
+    await Future<void>.delayed(Duration.zero);
+
+    // Sin perfil la unidad queda en kg (el métrico por defecto).
+    expect(units.isLoaded, isFalse);
+    expect(vm.metric.dataOrNull!.unit, 'kg');
+
+    // Vuelve el backend: deslizar en Inicio vuelve a pedir la preferencia.
+    source.fail = false;
+    await vm.refresh();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(units.isLoaded, isTrue);
+    expect(vm.metric.dataOrNull!.weightValue, '163.6');
+    expect(vm.metric.dataOrNull!.unit, 'lb');
+    vm.dispose();
+  });
+
+  test('QA-16 N-04: «Reintentar» también la vuelve a pedir', () async {
+    final source = _FlakyUnitsSource();
+    final units = UnitsPreference(source: source);
+    final vm = vmWith(units);
+    await vm.load();
+    await Future<void>.delayed(Duration.zero);
+    final callsBefore = source.calls;
+
+    source.fail = false;
+    await vm.load();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(source.calls, greaterThan(callsBefore));
+    expect(vm.metric.dataOrNull!.unit, 'lb');
+    vm.dispose();
+  });
+}
+
+/// Perfil que falla mientras [fail] es `true` (la app arrancó sin backend).
+class _FlakyUnitsSource implements UnitsPreferenceSource {
+  bool fail = true;
+  int calls = 0;
+
+  @override
+  Future<MeasurementUnits?> load() async {
+    calls++;
+    if (fail) throw Exception('sin backend');
+    return const MeasurementUnits(weight: WeightUnit.lb);
+  }
 }
 
 class _CountingSource implements UnitsPreferenceSource {

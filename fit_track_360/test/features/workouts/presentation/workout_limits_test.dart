@@ -293,6 +293,9 @@ void main() {
         WorkoutLimits.maxNotesLength,
       );
       expect(find.text(WorkoutLimits.notesTooLongError), findsOneWidget);
+      // QA-16: el contador lleva separador de miles, como el resto de la app.
+      expect(find.text('0/1,000'), findsOneWidget);
+      expect(find.text('0/1000'), findsNothing);
     });
   });
 }

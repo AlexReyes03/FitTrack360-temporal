@@ -5,6 +5,7 @@ import 'package:fit_track_360/design_system/templates/form_page_template.dart';
 import 'package:fit_track_360/features/auth/data/auth_api.dart';
 import 'package:fit_track_360/features/auth/domain/auth_messages.dart';
 import 'package:fit_track_360/features/auth/presentation/register_page.dart';
+import 'package:fit_track_360/features/auth/presentation/widgets/auth_status_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fit_track_360/features/auth/domain/email_verification.dart';
@@ -326,6 +327,26 @@ void main() {
     },
   );
 
+  testWidgets(
+    'QA-16 N-02: «Las contraseñas no coinciden.» sale una sola vez y lleva el '
+    'foco a «Confirmar contraseña»',
+    (tester) async {
+      final auth = FakeAuthService();
+      await _pumpRegister(tester, auth);
+      await _fillAll(tester, confirm: 'Password2');
+      await _acceptConsent(tester);
+      await _tapSubmit(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text(AuthMessages.passwordMismatch), findsOneWidget);
+      expect(find.byType(AuthStatusBanner), findsNothing);
+      final confirm = tester.widget<TextField>(find.byType(TextField).at(4));
+      expect(confirm.decoration?.errorText, AuthMessages.passwordMismatch);
+      expect(confirm.focusNode?.hasFocus, isTrue);
+      expect(auth.registerCalls, 0);
+    },
+  );
+
   testWidgets('QA-12 H-17: el error general se quita al corregir los campos', (
     tester,
   ) async {
@@ -335,8 +356,9 @@ void main() {
     await _acceptConsent(tester);
     await _tapSubmit(tester);
     await tester.pumpAndSettle();
-    // Campo de confirmación + tarjeta bajo «Crear cuenta».
-    expect(find.text(AuthMessages.passwordMismatch), findsNWidgets(2));
+    // QA-16 (N-02): solo bajo «Confirmar contraseña», sin repetirse en la
+    // tarjeta bajo «Crear cuenta».
+    expect(find.text(AuthMessages.passwordMismatch), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).at(4), 'Password1');
     await tester.pumpAndSettle();
@@ -356,7 +378,7 @@ void main() {
       // Editar otro campo no resuelve que las contraseñas no coincidan.
       await tester.enterText(find.byType(TextField).at(0), 'Ana María');
       await tester.pumpAndSettle();
-      expect(find.text(AuthMessages.passwordMismatch), findsNWidgets(2));
+      expect(find.text(AuthMessages.passwordMismatch), findsOneWidget);
     },
   );
 

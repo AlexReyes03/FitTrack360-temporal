@@ -9,6 +9,7 @@ import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_radii.dart';
 import '../../../design_system/tokens/app_spacing.dart';
 import '../../../design_system/tokens/app_typography.dart';
+import '../../../design_system/widgets/app_character_counter.dart';
 import '../domain/exercise_reference.dart';
 import '../domain/workout_limits.dart';
 import 'widgets/tracker_controls.dart';
@@ -539,6 +540,8 @@ class _NotesSection extends StatelessWidget {
             minLines: 3,
             maxLines: 5,
             maxLength: WorkoutLimits.maxNotesLength,
+            // «0/1,000» con separador de miles (QA-16).
+            buildCounter: appCharacterCounter,
             onChanged: onChanged,
             // Multilínea: «Intro» agrega un renglón en lugar de enviar.
             keyboardType: TextInputType.multiline,
@@ -551,7 +554,6 @@ class _NotesSection extends StatelessWidget {
               hintStyle: AppTypography.body.copyWith(
                 color: AppColors.textMuted,
               ),
-              counterStyle: AppTypography.meta,
               errorText: errorText,
               errorMaxLines: 2,
               errorStyle: AppTypography.caption.copyWith(

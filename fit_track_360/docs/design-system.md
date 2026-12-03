@@ -82,6 +82,7 @@ Units in **dp** (base 16: 1 rem in the web reference ≈ 16 dp). Colors in hex.
 | `control.borderIdle` | white 32 % | Idle radio/checkbox border |
 | `input.fill` | `rgba(7,8,12,0.72)` (`0xB807080C`) | TextField background |
 | `input.border` / `focused` / `disabled` | white 18 % / 60 % / 10 % | TextField borders |
+| `backdrop.glowStrong` / `glowSilver` / `glowSoft` | white 9 % / `#a1a1aa` 8 % / white 5 % (`0x17FFFFFF` / `0x14A1A1AA` / `0x0DFFFFFF`) | The three radial vignettes of `AppBackground` |
 | `navBar.fill` | `0xAD0A0C12` | Base fill of the bottom nav bar; diagonal overlay `navBar.glassTop/Mid/Bottom` = white 9.4 % / 3.1 % / 5.5 % |
 | `chart.line` | `accent.white` | Main series stroke |
 | `chart.grid` | white 8 % | Horizontal guide lines |
@@ -114,9 +115,9 @@ Flutter names: `AppColors.<camelCase>` (`AppColors.inputFill`, `AppColors.glassT
 1. Base fill `bg.deep`.
 2. Vertical linear gradient: `bg.deep` (0%) → `bg.mid` (50%) → `bg.deep` (100%).
 3. Three radial vignettes (approximate CSS positions):
-   - Center `(12%, 8%)`, radius ~38% of the short side, white at 9% → transparent.
-   - Center `(88%, 22%)`, radius ~42%, `#a1a1aa` at 8% → transparent.
-   - Center `(50%, 85%)`, radius ~45%, white at 5% → transparent.
+   - Center `(12%, 8%)`, radius ~38% of the short side, white at 9% (`backdropGlowStrong`) → transparent.
+   - Center `(88%, 22%)`, radius ~42%, `#a1a1aa` at 8% (`backdropGlowSilver`) → transparent.
+   - Center `(50%, 85%)`, radius ~45%, white at 5% (`backdropGlowSoft`) → transparent.
 
 **Glass fill (surface):** diagonal linear gradient, white opacity 8.5% → 2.5% → 5%.
 
@@ -157,6 +158,8 @@ Family: system sans (SF Pro / Inter / Segoe / Roboto). Body line-height ≈ 1.55
 | `bannerTitle` | 700 | 15 | `zinc.100` (variant overrides) | StatusBanner / OfflineBanner title | 15 (banner) |
 | `body` | 400 | 14 | `text.primary` | Paragraphs | 14 (w400), 13.5 |
 | `label` | 600 | 14 | `text.secondary` | Field labels, secondary data | 14 (w600) |
+| `input` | 400 | 15.5 | `text.primary` | Text typed inside `DsTextField` | 15.5 (input) |
+| `fieldError` | 400 | 12.5 | `danger.text` | Error message under a field (`DsTextField`) | 12.5 (field error) |
 | `caption` | 500 | 13 | `text.secondary` | Helper notes, separators | 13, 12.5 |
 | `bannerBody` | 400 | 13 | `zinc.100` (variant overrides) | Banner message | 13 (banner) |
 | `badgeGlyph` | 800 | 13 | `accent.white` | Monograms | — |

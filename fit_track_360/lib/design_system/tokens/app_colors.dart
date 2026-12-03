@@ -67,6 +67,16 @@ class AppColors {
   static const Color dangerSolidRim = Color(0x99FCA5A5);
   static const Color dangerSolidShadow = Color(0x4DEF4444);
 
+  // Fondo de pantalla (AppBackground)
+  /// Viñeta radial superior izquierda del fondo (blanco 9 %).
+  static const Color backdropGlowStrong = Color(0x17FFFFFF);
+
+  /// Viñeta radial superior derecha del fondo ([textSecondary] al 8 %).
+  static const Color backdropGlowSilver = Color(0x14A1A1AA);
+
+  /// Viñeta radial inferior del fondo (blanco 5 %).
+  static const Color backdropGlowSoft = Color(0x0DFFFFFF);
+
   // Sombras y velos
   /// Sombra exterior de GlassSurface y de la barra de navegación (78 % negro).
   static const Color glassShadow = Color(0xC7000000);

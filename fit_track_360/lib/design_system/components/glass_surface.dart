@@ -47,12 +47,9 @@ class GlassSurface extends StatelessWidget {
                       end: Alignment.bottomRight,
                       stops: [0.0, 0.5, 1.0],
                       colors: [
-                        // ds-exception: falta token glassSurfaceTop (pedido en #241, T4)
-                        Color(0x16FFFFFF),
-                        // ds-exception: falta token glassSurfaceMid (pedido en #241, T4)
-                        Color(0x07FFFFFF),
-                        // ds-exception: falta token glassSurfaceBottom (pedido en #241, T4)
-                        Color(0x0DFFFFFF),
+                        AppColors.glassSurfaceTop,
+                        AppColors.glassSurfaceMid,
+                        AppColors.glassSurfaceBottom,
                       ],
                     ),
                     border: Border.all(color: AppColors.glassBorder),

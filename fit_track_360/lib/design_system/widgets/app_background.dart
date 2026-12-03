@@ -34,23 +34,21 @@ class AppBackground extends StatelessWidget {
             child: _RadialVignette(
               center: Alignment(-0.76, -0.84),
               radius: shortSide * 0.38,
-              // ds-exception: receta del fondo
-              color: Colors.white.withValues(alpha: 0.09),
+              color: AppColors.backdropGlowStrong,
             ),
           ),
           Positioned.fill(
             child: _RadialVignette(
               center: Alignment(0.76, -0.56),
               radius: shortSide * 0.42,
-              color: AppColors.textSecondary.withValues(alpha: 0.08),
+              color: AppColors.backdropGlowSilver,
             ),
           ),
           Positioned.fill(
             child: _RadialVignette(
               center: Alignment(0, 0.7),
               radius: shortSide * 0.45,
-              // ds-exception: receta del fondo
-              color: Colors.white.withValues(alpha: 0.05),
+              color: AppColors.backdropGlowSoft,
             ),
           ),
           Positioned.fill(child: child),

@@ -217,6 +217,43 @@ void main() {
       expect(theme.snackBarTheme.behavior, SnackBarBehavior.floating);
     });
 
+    testWidgets('acepta un messenger explícito cuando el contexto no tiene', (
+      tester,
+    ) async {
+      final key = GlobalKey<ScaffoldMessengerState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          scaffoldMessengerKey: key,
+          home: const Scaffold(body: SizedBox.shrink()),
+        ),
+      );
+
+      // El contexto del propio messenger no tiene un ScaffoldMessenger
+      // ancestro: sin `messenger:` el aviso no se mostraría.
+      final messenger = key.currentState!;
+      expect(
+        showAppSnackBar(messenger.context, message: 'Sin messenger'),
+        isNull,
+      );
+      showAppSnackBar(
+        messenger.context,
+        messenger: messenger,
+        message: 'Un aviso con un texto bastante largo',
+        maxLines: 2,
+        actionLabel: 'Ver',
+        onAction: () {},
+        persist: false,
+      );
+      await tester.pumpAndSettle();
+
+      final text = tester.widget<Text>(
+        find.text('Un aviso con un texto bastante largo'),
+      );
+      expect(text.maxLines, 2);
+      expect(text.overflow, TextOverflow.ellipsis);
+      expect(find.widgetWithText(SnackBarAction, 'Ver'), findsOneWidget);
+    });
+
     testWidgets('con AppSnackBarInsets deja libre el alto de la barra', (
       tester,
     ) async {

@@ -42,6 +42,10 @@ class AppSnackBarInsets extends InheritedWidget {
 /// Con acción, Flutter deja el aviso abierto hasta que se toque ([persist]
 /// por defecto). Pasa `persist: false` cuando la acción es opcional y el aviso
 /// debe expirar solo (p. ej. «Deshacer»).
+///
+/// [messenger] permite mostrar el aviso desde arriba del `MaterialApp` (p. ej.
+/// con `scaffoldMessengerKey`), donde [context] no tiene un
+/// `ScaffoldMessenger` ancestro. [maxLines] recorta mensajes largos con «…».
 ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppSnackBar(
   BuildContext context, {
   required String message,
@@ -50,12 +54,14 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppSnackBar(
   VoidCallback? onAction,
   Duration duration = const Duration(seconds: 4),
   bool? persist,
+  ScaffoldMessengerState? messenger,
+  int? maxLines,
 }) {
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  if (messenger == null) return null;
+  final target = messenger ?? ScaffoldMessenger.maybeOf(context);
+  if (target == null) return null;
   final palette = StatusBannerPalette.of(variant);
   final obstruction = AppSnackBarInsets.bottomOf(context);
-  return (messenger..hideCurrentSnackBar()).showSnackBar(
+  return (target..hideCurrentSnackBar()).showSnackBar(
     SnackBar(
       key: ValueKey('app-snack-bar-${variant.name}'),
       duration: duration,
@@ -75,7 +81,12 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppSnackBar(
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(message, style: TextStyle(color: palette.text)),
+            child: Text(
+              message,
+              maxLines: maxLines,
+              overflow: maxLines != null ? TextOverflow.ellipsis : null,
+              style: TextStyle(color: palette.text),
+            ),
           ),
         ],
       ),

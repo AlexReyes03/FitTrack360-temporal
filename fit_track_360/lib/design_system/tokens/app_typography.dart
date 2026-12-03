@@ -111,6 +111,20 @@ class AppTypography {
     color: AppColors.textSecondary,
   );
 
+  /// Texto que escribe el usuario dentro de DsTextField.
+  static const TextStyle input = TextStyle(
+    fontWeight: FontWeight.w400,
+    fontSize: 15.5,
+    color: AppColors.textPrimary,
+  );
+
+  /// Mensaje de error bajo un campo de texto (DsTextField).
+  static const TextStyle fieldError = TextStyle(
+    fontWeight: FontWeight.w400,
+    fontSize: 12.5,
+    color: AppColors.dangerText,
+  );
+
   /// Metadatos: fechas, unidades, subtítulos cortos.
   static const TextStyle meta = TextStyle(
     fontWeight: FontWeight.w600,

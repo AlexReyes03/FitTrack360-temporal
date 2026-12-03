@@ -664,8 +664,8 @@ void main() {
       await tester.tap(find.text('Eliminar'));
       await tester.pump();
 
-      expect(find.text('Eliminando cuenta...'), findsOneWidget);
-      await tester.tap(find.text('Eliminando cuenta...'));
+      expect(find.text('Eliminando cuenta…'), findsOneWidget);
+      await tester.tap(find.text('Eliminando cuenta…'));
       await tester.pump();
       expect(deps.repository.deleteCalls, 1);
 

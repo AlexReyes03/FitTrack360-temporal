@@ -30,13 +30,14 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Línea base medida al abrir #221 (fase A) y bajada al migrar los
-/// componentes del DS de #243. Solo puede bajar.
+/// Línea base medida al abrir #221 (fase A), bajada al migrar los
+/// componentes del DS de #243 y ajustada al valor real de `main` el
+/// 2026-12-02. Solo puede bajar.
 const Map<String, int> _baseline = {
-  'fontSize': 118,
-  'hexColor': 21,
-  'whiteAlpha': 70,
-  'radiusLiteral': 11,
+  'fontSize': 103,
+  'hexColor': 17,
+  'whiteAlpha': 54,
+  'radiusLiteral': 5,
 };
 
 final Map<String, RegExp> _patterns = {

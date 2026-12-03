@@ -152,7 +152,8 @@ void main() {
   });
 
   testWidgets(
-    'AppShellPage refresca unreadCount una sola vez al montar y muestra el badge',
+    'AppShellPage refresca unreadCount una vez al montar y una por cambio de '
+    'pestaña',
     (tester) async {
       final repository = _UnreadCountRepository(unread: 4);
       final notifications = NotificationsViewModel(repository: repository);
@@ -198,10 +199,11 @@ void main() {
       expect(notifications.unreadCount, 4);
       expect(find.text('4'), findsOneWidget);
 
+      // QA-12 (H-02): cambiar de pestaña refresca el badge una sola vez.
       await tester.tap(find.text('Entrenos'));
       await tester.pumpAndSettle();
 
-      expect(repository.unreadCalls, 1);
+      expect(repository.unreadCalls, 2);
     },
   );
 

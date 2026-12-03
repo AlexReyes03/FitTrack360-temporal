@@ -11,6 +11,7 @@ import '../../../core/session_storage.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../notifications/data/push_device_lifecycle_service.dart';
+import '../../notifications/presentation/notifications_scope.dart';
 import '../../notifications/presentation/push_device_scope.dart';
 import '../../settings/data/utc_offset_api_repository.dart';
 import '../../settings/domain/utc_offset_sync.dart';
@@ -227,6 +228,17 @@ class _HomeShellPageState extends State<HomeShellPage>
     await Future.wait([_loadProfile(syncPush: false), _dashboard.refresh()]);
   }
 
+  /// Pull-to-refresh: además del resumen, actualiza el badge de la campana
+  /// (QA-12, H-02). Al volver a la pestaña el shell ya lo refresca.
+  Future<void> _pullToRefresh() async {
+    final notifications = NotificationsScope.maybeOf(context);
+    await Future.wait([
+      _refreshAll(),
+      if (notifications != null && !notifications.sessionExpired)
+        notifications.refreshUnreadCount(),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Material(
@@ -240,7 +252,7 @@ class _HomeShellPageState extends State<HomeShellPage>
               listenable: _dashboard,
               builder: (context, _) {
                 return RefreshIndicator(
-                  onRefresh: _refreshAll,
+                  onRefresh: _pullToRefresh,
                   color: AppColors.accentWhite,
                   backgroundColor: AppColors.bgMid,
                   child: SingleChildScrollView(

@@ -10,10 +10,10 @@
 | `versionName` / `versionCode` (APK) | `1.0.0` / `2` |
 | Paquete (`applicationId`) | `com.example.fit_track_360` · Google Play no acepta paquetes `com.example`: cambiarlo antes de subir el AAB (ver [privada.md](privada.md#1-antes-de-la-primera-subida)) |
 | `minSdk` / `targetSdk` | 24 / 36 |
-| Commit | `c31eff9162f9ba37240aad028df8427287c1b75d` (rama `release/rel01-v1-distribucion`) |
-| Fecha de la build | 3 dic 2026, 3:05 p.m. (hora del centro de México) |
+| Commit | `b6824d2d1788d88294427edd7d5acb583be8fe3b` (`main`, tras #357; árbol limpio) |
+| Fecha de la build | 3 dic 2026, 4:54 p.m. (hora del centro de México) |
 | Flutter / Dart | 3.47.7 / 3.13.5 |
-| `API_BASE_URL` | `https://api.fittrack360.invalid` · **marcador de prueba, no apto para distribuir**: el destino en la nube aún no está decidido (ver `docs/estado.md`). Antes de entregar, vuelve a correr el script con la URL HTTPS real. |
+| `API_BASE_URL` | `https://184-196-120-221.sslip.io` |
 | Ofuscación | `--obfuscate --split-debug-info` (símbolos en `simbolos/` junto a los artefactos, fuera del repo) |
 | Carpeta de salida | `../fittrack360-release/1.0.0+2/` (fuera del repo) |
 
@@ -21,8 +21,8 @@
 
 | Artefacto | Archivo | Tamaño | SHA-256 |
 | --- | --- | --- | --- |
-| AAB (Google Play) | `fittrack360-1.0.0+2.aab` | 56.8 MB (59,552,698 bytes) | `d33e93d6d4cca520d7daa77a84eac6822ab89502d659934cb3bebb5667330eb2` |
-| APK universal (instalación directa) | `fittrack360-1.0.0+2.apk` | 58.0 MB (60,819,809 bytes) | `f274b24f63449b0b342b463d61b701d3580713c58cb59ea5c5b2a622d956e316` |
+| AAB (Google Play) | `fittrack360-1.0.0+2.aab` | 57.0 MB (59,782,300 bytes) | `a80bc5acf15f5f1b5a1d5ec4c86013c3f65ffa4f42c63d191bb2722b8480208c` |
+| APK universal (instalación directa) | `fittrack360-1.0.0+2.apk` | 58.2 MB (61,034,473 bytes) | `308f748f424029f63983e9986e93c8bc942d5d3f78f607a5cabb96847d8bd574` |
 
 Comprobar un archivo descargado (debe imprimir el mismo hash):
 
@@ -57,7 +57,6 @@ Leídos del APK con `aapt2 dump badging`; deben coincidir con `docs/permisos.md`
 - `android.permission.RECEIVE_BOOT_COMPLETED`
 - `android.permission.USE_BIOMETRIC`
 - `android.permission.USE_FINGERPRINT`
-- `android.permission.VIBRATE`
 - `android.permission.WAKE_LOCK`
 - `com.example.fit_track_360.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`
 - `com.google.android.c2dm.permission.RECEIVE`

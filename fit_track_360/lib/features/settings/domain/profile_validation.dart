@@ -1,3 +1,4 @@
+import '../../../core/format/app_format.dart';
 import 'user_profile.dart';
 
 /// Límites iguales a los del API (paridad F5/S7): calorías 1..20000,
@@ -89,7 +90,9 @@ String? validateDisplayName(String value) {
 String? validateCalorieGoal(int? value) {
   if (value == null) return 'Escribe un número entero.';
   if (value < ProfileLimits.minCalories || value > ProfileLimits.maxCalories) {
-    return 'La meta de calorías debe estar entre 1 y 20000.';
+    return 'La meta de calorías debe estar entre '
+        '${AppFormat.number(ProfileLimits.minCalories)} y '
+        '${AppFormat.number(ProfileLimits.maxCalories)}.';
   }
   return null;
 }
@@ -97,7 +100,8 @@ String? validateCalorieGoal(int? value) {
 String? validateMacro(int? value) {
   if (value == null) return 'Escribe un número entero.';
   if (value < ProfileLimits.minMacro || value > ProfileLimits.maxMacro) {
-    return 'El macro debe estar entre 0 y 2000 g.';
+    return 'El macro debe estar entre ${ProfileLimits.minMacro} y '
+        '${AppFormat.grams(ProfileLimits.maxMacro)}.';
   }
   return null;
 }
@@ -106,7 +110,8 @@ String? validateRestSeconds(int? value) {
   if (value == null) return 'Escribe un número entero.';
   if (value < ProfileLimits.minRestSeconds ||
       value > ProfileLimits.maxRestSeconds) {
-    return 'El descanso debe estar entre 1 y 3600 segundos.';
+    return 'El descanso debe estar entre ${ProfileLimits.minRestSeconds} y '
+        '${AppFormat.number(ProfileLimits.maxRestSeconds)} segundos.';
   }
   return null;
 }

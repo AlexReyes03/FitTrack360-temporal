@@ -18,6 +18,7 @@ import '../domain/workouts_repository.dart';
 import 'tracker_page.dart';
 import 'widgets/tracker_location_section.dart';
 import 'widgets/tracker_sets_section.dart';
+import '../../../core/format/app_format.dart';
 
 /// Estado editable de una serie en la sesión activa.
 class TrackerEditableSet {
@@ -60,11 +61,12 @@ class TrackerEditableSet {
   );
 
   String? _errorText(MeasurementUnits units) {
-    final max = units.maxWeightInputText(TrackerViewModel.maxWeightKg);
+    final max = units.maxWeightLabel(TrackerViewModel.maxWeightKg);
     final messages = [
-      if (hasWeightError) 'Peso: de 0 a $max ${units.weightSymbol}',
+      if (hasWeightError) 'Peso: de 0 a $max',
       if (hasRepsError)
-        'Repeticiones: entero de 1 a ${TrackerViewModel.maxReps}',
+        'Repeticiones: entero de 1 a '
+            '${AppFormat.number(TrackerViewModel.maxReps)}',
     ];
     return messages.isEmpty ? null : messages.join(' · ');
   }

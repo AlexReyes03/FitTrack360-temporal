@@ -162,12 +162,18 @@ void main() {
       expect(metric.weightNumber(-0.01), '0.0');
     });
 
-    test('formatWeightDelta pone signo y no muestra «-0.0»', () {
+    test('formatWeightDelta pone signo y no muestra «-0.0» (QA-13)', () {
       expect(metric.formatWeightDelta(0.4), '+0.4 kg');
-      expect(metric.formatWeightDelta(-1.44), '-1.4 kg');
-      expect(metric.formatWeightDelta(0.04), '0.0 kg');
-      expect(metric.formatWeightDelta(-0.04), '0.0 kg');
-      expect(imperial.formatWeightDelta(-1), '-2.2 lb');
+      // Menos tipográfico (U+2212), no guion.
+      expect(metric.formatWeightDelta(-1.44), '\u22121.4 kg');
+      // Cero sin decimal sobrante ni signo.
+      expect(metric.formatWeightDelta(0.04), '0 kg');
+      expect(metric.formatWeightDelta(-0.04), '0 kg');
+      expect(imperial.formatWeightDelta(0), '0 lb');
+      expect(imperial.formatWeightDelta(-1), '\u22122.2 lb');
+      expect(metric.formatWeightDelta(2), '+2 kg');
+      expect(metric.formatWeightDelta(-1500), '\u22121,500 kg');
+      expect(metric.formatWeightDelta(-1), isNot(contains('-')));
     });
 
     test('símbolos', () {

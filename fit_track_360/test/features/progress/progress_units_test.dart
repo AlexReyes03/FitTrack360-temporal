@@ -182,7 +182,7 @@ void main() {
       );
 
       expect(find.text('155.4 lb'), findsWidgets); // actual y mínimo del eje
-      expect(find.text('-1.1 lb'), findsOneWidget);
+      expect(find.text('\u22121.1 lb'), findsOneWidget);
       expect(find.text('156.0 lb'), findsWidgets); // promedio y mitad del eje
       expect(find.text('156.5 lb'), findsOneWidget); // máximo del eje
       expect(find.textContaining('kg'), findsNothing);
@@ -192,7 +192,7 @@ void main() {
           )
           .label;
       expect(summary, contains('Peso actual 155.4 lb'));
-      expect(summary, contains('variación -1.1 lb'));
+      expect(summary, contains('variación \u22121.1 lb'));
       expect(summary, isNot(contains('kg')));
     });
 
@@ -300,7 +300,7 @@ void main() {
       );
 
       expect(find.text('155.4 lb'), findsOneWidget);
-      expect(find.text('-1.1 lb vs sem. ant.'), findsOneWidget);
+      expect(find.text('\u22121.1 lb vs sem. ant.'), findsOneWidget);
       expect(find.text('Sin cambio'), findsOneWidget);
       expect(find.textContaining('kg'), findsNothing);
     });
@@ -328,7 +328,7 @@ void main() {
 
       expect(
         find.bySemanticsLabel(
-          '22 nov, 155.4 lb, -1.1 lb vs sem. ant., Tras vacaciones',
+          '22 nov, 155.4 lb, \u22121.1 lb vs sem. ant., Tras vacaciones',
         ),
         findsOneWidget,
       );

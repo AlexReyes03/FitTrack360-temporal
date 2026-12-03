@@ -73,7 +73,7 @@ void main() {
     await flush(tester);
 
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.text('1324 resultados'), findsOneWidget);
+    expect(find.text('1,324 resultados'), findsOneWidget);
     expect(find.text('3/4 sit-up'), findsOneWidget);
     expect(find.text('Cintura'), findsOneWidget);
     expect(find.text('Peso corporal'), findsOneWidget);

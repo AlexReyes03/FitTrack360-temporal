@@ -22,6 +22,7 @@ import '../data/exercise.dart';
 import '../data/exercises_api.dart';
 import 'widgets/exercise_card.dart';
 import 'widgets/exercise_filters.dart';
+import '../../../core/format/app_format.dart';
 
 /// Catálogo de ejercicios: búsqueda, filtros y carga incremental.
 class ExercisesPage extends StatefulWidget {
@@ -454,7 +455,7 @@ class _ExercisesPageState extends State<ExercisesPage> {
   }
 
   String _resultsLabel(int total) =>
-      total == 1 ? '1 resultado' : '$total resultados';
+      AppFormat.count(total, 'resultado', 'resultados');
 
   Widget _empty() {
     return _refreshable(

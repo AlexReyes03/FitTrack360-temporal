@@ -42,6 +42,8 @@ El script (`scripts/release-android.mjs`, con pruebas en `scripts/__tests__/rele
 4. Verifica el APK con `apksigner` (firma v2/v3 válida y que no sea la clave de debug) y el AAB con `jarsigner` y `keytool`; exige que ambos tengan el mismo certificado y que el APK diga la misma versión que `pubspec.yaml` (`aapt2 dump badging`).
 5. Calcula SHA-256, escribe `SHA256SUMS` y regenera [artefactos.md](artefactos.md) con el commit, la fecha, Flutter, la URL del API, el certificado y los permisos del manifiesto fusionado.
 
+**Reproducibilidad:** dos corridas sobre el mismo código de la app (3 dic 2026, una antes y otra después de commitear los documentos) dieron los mismos SHA-256 para el AAB y el APK; cambiar solo documentación no cambia los artefactos.
+
 Para entregar: correrlo **sobre el commit de `main`** que se va a etiquetar, con el árbol limpio, y subir `artefactos.md` en un PR corto. La tabla actual se generó en la rama de este PR como prueba (ver su fila «Commit» y su aviso de URL marcador).
 
 ## Ícono y nombre de la app

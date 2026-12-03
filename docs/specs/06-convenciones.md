@@ -121,8 +121,10 @@ La suite de pruebas garantiza la estabilidad del sistema y se ejecuta con comand
 | **Monorepo Lint** | Oxlint / Dart Analyzer | `pnpm run lint` | Ausencia de advertencias y errores estáticos en Flutter y NestJS. |
 | **Monorepo Formato** | Prettier / Dart Format | `pnpm run format:check` | Cumplimiento del espaciado, saltos de línea y estilo de código. |
 | **Monorepo Tipos** | TypeScript Compiler | `pnpm run typecheck:api` | Tipado estricto sin errores de compilación en el backend. |
-| **API Pruebas** | Jest | `pnpm --dir fit_track_api run test` | 8 pruebas unitarias sobre servicios de autenticación, usuarios y catálogo. |
-| **Flutter Pruebas** | Flutter Test | `flutter test -C fit_track_360` | Pruebas unitarias de ViewModels, validadores y pruebas de widgets. |
+| **API Pruebas** | Jest | `pnpm test:api` (e2e: `pnpm --dir fit_track_api run test:e2e`) | Pruebas unitarias de servicios y pruebas HTTP con supertest; e2e contra PostgreSQL real. |
+| **Flutter Pruebas** | Flutter Test | `pnpm test:app` | Pruebas unitarias de ViewModels, validadores y pruebas de widgets. |
+| **Todo lo anterior** | Jest + Flutter Test | `pnpm test` | API y Flutter con un solo comando. |
+| **Integración Flutter** | `integration_test` | `pnpm test:integration -- --device <id>` | La app en un simulador o emulador contra un API y un PostgreSQL temporales. Resultados y cobertura en `docs/pruebas.md`. |
 
 ### Regla de oro ante defectos (Bugfix Rule)
 Si se descubre un defecto en cualquier ambiente, la persona asignada debe escribir primero una prueba que reproduzca el fallo en rojo (*red*), aplicar la corrección hasta que la prueba pase a verde (*green*), y subir ambos cambios juntos en el mismo Pull Request.

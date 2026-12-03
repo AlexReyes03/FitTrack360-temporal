@@ -24,15 +24,15 @@ void main() {
     expect(find.text('Accesos rápidos'), findsOneWidget);
     expect(find.text('Entrenar'), findsOneWidget);
     expect(find.text('Comida'), findsOneWidget);
-    expect(find.text('Foto progreso'), findsOneWidget);
+    expect(find.text('Foto de progreso'), findsOneWidget);
     expect(find.text('Nutrición de hoy'), findsOneWidget);
-    expect(find.text('1480'), findsOneWidget);
+    expect(find.text('1,480'), findsOneWidget);
     expect(find.text('Sesión de entrenamiento'), findsOneWidget);
     expect(find.text('Tren superior · Fuerza'), findsOneWidget);
     expect(find.text('Última métrica'), findsOneWidget);
     expect(find.text('74.2'), findsOneWidget);
     expect(find.text('Pasos de hoy'), findsOneWidget);
-    expect(find.text('6420'), findsOneWidget);
+    expect(find.text('6,420'), findsOneWidget);
     expect(find.textContaining('Aviso médico:'), findsOneWidget);
   });
 
@@ -53,7 +53,7 @@ void main() {
         ),
       );
 
-      expect(find.text('1480'), findsNothing);
+      expect(find.text('1,480'), findsNothing);
       expect(
         find.textContaining('Aún no tienes sesiones registradas'),
         findsOneWidget,
@@ -84,7 +84,7 @@ void main() {
 
     await tester.tap(find.text('Entrenar'));
     await tester.tap(find.text('Comida'));
-    await tester.tap(find.text('Foto progreso'));
+    await tester.tap(find.text('Foto de progreso'));
 
     expect(workoutTapped, isTrue);
     expect(mealTapped, isTrue);
@@ -133,7 +133,7 @@ void main() {
 
     await tester.tap(find.text('Entrenar'));
     await tester.tap(find.text('Comida'));
-    await tester.tap(find.text('Foto progreso'));
+    await tester.tap(find.text('Foto de progreso'));
 
     expect(workoutTapped, isTrue);
     expect(mealTapped, isTrue);
@@ -155,7 +155,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Entrenar'), findsOneWidget);
     expect(find.text('Comida'), findsOneWidget);
-    expect(find.text('Foto progreso'), findsOneWidget);
+    expect(find.text('Foto de progreso'), findsOneWidget);
   });
 
   test('el aviso de pasos remite a los ajustes del teléfono', () {

@@ -131,6 +131,17 @@ class AppColors {
   static const Color navBarGlassMid = Color(0x08FFFFFF);
   static const Color navBarGlassBottom = Color(0x0EFFFFFF);
 
+  /// Parte baja del degradado del destino seleccionado (plata 6 %); la parte
+  /// alta es [glassFillSelected].
+  static const Color navItemSelectedBottom = Color(0x0FD4D4D8);
+
+  /// Halo bajo el destino seleccionado (blanco 12 %).
+  static const Color navItemGlow = Color(0x1FFFFFFF);
+
+  /// Extremos transparentes de la línea especular superior; el centro es
+  /// [glassSpecular].
+  static const Color glassSpecularFade = Color(0x00FFFFFF);
+
   // Gráficas
   /// Trazo principal de series (peso, pasos).
   static const Color chartLine = accentWhite;

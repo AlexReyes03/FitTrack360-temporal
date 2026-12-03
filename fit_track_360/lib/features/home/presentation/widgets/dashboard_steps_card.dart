@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/format/app_format.dart';
+import '../../../../design_system/components/secondary_button.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
+import '../../../../design_system/tokens/app_spacing.dart';
+import '../../../../design_system/tokens/app_typography.dart';
 import '../../domain/steps_sensor.dart';
 import 'dashboard_block_shell.dart';
 
@@ -83,6 +87,8 @@ class DashboardStepsCard extends StatelessWidget {
       title: 'Pasos de hoy',
       icon: Icons.directions_walk_rounded,
       status: status,
+      loadingMessage: 'Cargando pasos…',
+      emptyTitle: 'Sin pasos hoy',
       emptyMessage: 'Todavía no se registran pasos en el día de hoy.',
       errorMessage: 'No pudimos leer tus pasos diarios.',
       onRetry: onRetry,
@@ -103,38 +109,30 @@ class DashboardStepsCard extends StatelessWidget {
                   textBaseline: TextBaseline.alphabetic,
                   children: [
                     Text(
-                      '${data.stepsCount}',
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.6,
-                      ),
+                      AppFormat.number(data.stepsCount, maxDecimals: 0),
+                      style: AppTypography.metricValue,
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpacing.xxs),
                     Flexible(
                       child: Text(
-                        '/ ${data.goalSteps} pasos',
+                        '/ ${AppFormat.number(data.goalSteps, maxDecimals: 0)} pasos',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: AppTypography.label,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.xxs),
+                // `textSecondary`: `textMuted` no llega a 4.5:1 sobre la
+                // tarjeta cuando cae en el brillo del fondo (#226).
                 Text(
                   data.subtitle,
-                  style: const TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 12,
+                  style: AppTypography.meta.copyWith(
+                    fontWeight: FontWeight.w400,
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.sm),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(AppRadii.pill),
                   child: Container(
@@ -174,15 +172,16 @@ class _PermissionPrompt extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           DashboardStepsCard.permissionExplanation,
-          style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+          style: AppTypography.caption.copyWith(letterSpacing: 0),
         ),
-        const SizedBox(height: 12),
-        DashboardGlassPillButton(
+        const SizedBox(height: AppSpacing.sm),
+        SecondaryButton(
           label: 'Mostrar mis pasos',
           icon: Icons.directions_walk_rounded,
-          onTap: onEnable,
+          size: SecondaryButtonSize.compact,
+          onPressed: onEnable,
         ),
       ],
     );
@@ -203,10 +202,10 @@ class _UnavailableNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadii.option),
-        color: Colors.white.withValues(alpha: 0.035),
+        color: AppColors.glassTileFill,
         border: Border.all(color: AppColors.glassBorder),
       ),
       child: Column(
@@ -218,27 +217,19 @@ class _UnavailableNotice extends StatelessWidget {
               const Icon(
                 Icons.sensors_off_outlined,
                 size: 18,
-                color: AppColors.textMuted,
+                color: AppColors.textSecondary,
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'No disponible',
-                      style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
+                    const Text('No disponible', style: AppTypography.cardTitle),
+                    const SizedBox(height: AppSpacing.hairline),
                     Text(
                       message,
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 12,
+                      style: AppTypography.meta.copyWith(
+                        fontWeight: FontWeight.w400,
                       ),
                     ),
                   ],
@@ -247,18 +238,22 @@ class _UnavailableNotice extends StatelessWidget {
             ],
           ),
           if (onRetry != null || onOpenSettings != null) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.sm),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: AppSpacing.xs,
               children: [
                 if (onRetry != null)
-                  DashboardGlassPillButton(label: 'Reintentar', onTap: onRetry),
+                  SecondaryButton(
+                    label: 'Reintentar',
+                    size: SecondaryButtonSize.compact,
+                    onPressed: onRetry,
+                  ),
                 if (onOpenSettings != null)
-                  DashboardGlassPillButton(
+                  SecondaryButton(
                     label: 'Abrir ajustes',
                     icon: Icons.settings_outlined,
-                    onTap: onOpenSettings,
+                    size: SecondaryButtonSize.compact,
+                    onPressed: onOpenSettings,
                   ),
               ],
             ),

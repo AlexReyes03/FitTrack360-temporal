@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/widgets/remote_state_views.dart';
+import '../../../../design_system/components/status_banner.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
@@ -7,8 +9,11 @@ import '../../../../design_system/tokens/app_typography.dart';
 import '../profile_view_model.dart';
 
 // Controles glass de Perfil (UX-11). Son locales a la feature mientras el DS
-// no tenga fila, interruptor, selector segmentado ni diálogo propios:
-// migrar a `lib/design_system/` en #222.
+// no tenga fila, interruptor ni selector segmentado propios. Los avisos usan
+// `StatusBanner` y los botones secundarios `SecondaryButton` del DS (#222).
+
+/// Área táctil mínima accesible (#226).
+const double _minTapTarget = 48;
 
 final TextStyle _rowTitle = AppTypography.cardTitle.copyWith(
   fontWeight: FontWeight.w600,
@@ -40,36 +45,39 @@ class ProfileSwitchRow extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: enabled ? () => onChanged!(!value) : null,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: _rowTitle),
-                    const SizedBox(height: 4),
-                    Text(subtitle, style: _rowSubtitle),
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Material(
-                type: MaterialType.transparency,
-                child: Switch(
-                  value: value,
-                  onChanged: onChanged,
-                  activeThumbColor: AppColors.textOnAccent,
-                  activeTrackColor: AppColors.accentWhite,
-                  inactiveThumbColor: AppColors.accentSilver,
-                  inactiveTrackColor: AppColors.controlFillIdle,
-                  trackOutlineColor: WidgetStateProperty.all(
-                    AppColors.glassBorderStrong,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: _minTapTarget),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: _rowTitle),
+                      const SizedBox(height: AppSpacing.xxs),
+                      Text(subtitle, style: _rowSubtitle),
+                    ],
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(width: AppSpacing.sm),
+                Material(
+                  type: MaterialType.transparency,
+                  child: Switch(
+                    value: value,
+                    onChanged: onChanged,
+                    activeThumbColor: AppColors.textOnAccent,
+                    activeTrackColor: AppColors.accentWhite,
+                    inactiveThumbColor: AppColors.accentSilver,
+                    inactiveTrackColor: AppColors.controlFillIdle,
+                    trackOutlineColor: WidgetStateProperty.all(
+                      AppColors.glassBorderStrong,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -99,7 +107,7 @@ class ProfileSegmentedSelector<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -151,7 +159,12 @@ class _SegmentOption extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+          // QA-11/#226: cada opción mide al menos 48 dp de alto.
+          constraints: const BoxConstraints(minHeight: _minTapTarget),
+          padding: const EdgeInsets.symmetric(
+            vertical: AppSpacing.sm,
+            horizontal: AppSpacing.sm,
+          ),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadii.option),
             gradient: selected
@@ -180,7 +193,7 @@ class _SegmentOption extends StatelessWidget {
                   size: 16,
                   color: AppColors.accentWhite,
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.xxs),
               ],
               Flexible(
                 child: Text(
@@ -222,36 +235,35 @@ class ProfileActionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = destructive ? AppColors.dangerText : AppColors.textPrimary;
     return Semantics(
+      container: true,
       button: true,
       enabled: onTap != null && !busy,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: busy ? null : onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                color: destructive
-                    ? AppColors.dangerText
-                    : AppColors.textSecondary,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Text(label, style: _rowTitle.copyWith(color: color)),
-              ),
-              if (busy)
-                const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.accentWhite,
-                  ),
-                )
-              else
-                const Icon(Icons.chevron_right, color: AppColors.textMuted),
-            ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: _minTapTarget),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: Row(
+              children: [
+                Icon(
+                  icon,
+                  color: destructive
+                      ? AppColors.dangerText
+                      : AppColors.textSecondary,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(label, style: _rowTitle.copyWith(color: color)),
+                ),
+                if (busy)
+                  // La etiqueta ya dice «…ando»: el indicador no se anuncia.
+                  const RemoteLoadingIndicator(size: 18, semanticLabel: null)
+                else
+                  const Icon(Icons.chevron_right, color: AppColors.textMuted),
+              ],
+            ),
           ),
         ),
       ),
@@ -259,8 +271,8 @@ class ProfileActionRow extends StatelessWidget {
   }
 }
 
-/// Aviso junto a la acción: éxito en neutro con palomita, aviso en ámbar y
-/// error en rojo (variantes Neutral / Warning / Danger de StatusBanner).
+/// Aviso junto a la acción con el `StatusBanner` del DS: éxito en neutro con
+/// palomita, aviso en ámbar y error en rojo.
 class ProfileFeedbackBanner extends StatelessWidget {
   const ProfileFeedbackBanner({super.key, required this.feedback, this.action});
 
@@ -271,98 +283,17 @@ class ProfileFeedbackBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (fill, border, text, icon) = switch (feedback.kind) {
-      ProfileFeedbackKind.success => (
-        AppColors.glassDivider,
-        AppColors.neutralBorder,
-        AppColors.zinc100,
-        Icons.check_circle_outline_rounded,
-      ),
-      ProfileFeedbackKind.warning => (
-        AppColors.warningFill,
-        AppColors.warningBorder,
-        AppColors.warningText,
-        Icons.info_outline_rounded,
-      ),
-      ProfileFeedbackKind.error => (
-        AppColors.dangerFill,
-        AppColors.dangerBorder,
-        AppColors.dangerText,
-        Icons.error_outline_rounded,
-      ),
+    final variant = switch (feedback.kind) {
+      ProfileFeedbackKind.success => StatusBannerVariant.success,
+      ProfileFeedbackKind.warning => StatusBannerVariant.warning,
+      ProfileFeedbackKind.error => StatusBannerVariant.danger,
     };
-    return Semantics(
-      liveRegion: true,
-      container: true,
-      child: Container(
-        margin: const EdgeInsets.only(top: AppSpacing.sm),
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-        decoration: BoxDecoration(
-          color: fill,
-          borderRadius: BorderRadius.circular(AppRadii.banner),
-          border: Border.all(color: border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, color: text, size: 18),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    feedback.text,
-                    style: AppTypography.body.copyWith(
-                      color: text,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (action != null) ...[const SizedBox(height: 8), action!],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Botón secundario glass (texto claro sobre vidrio), para acciones que no
-/// son la principal: «Cancelar», «Cerrar», «Abrir ajustes».
-class ProfileGlassButton extends StatelessWidget {
-  const ProfileGlassButton({
-    super.key,
-    required this.label,
-    required this.onPressed,
-  });
-
-  final String label;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      enabled: onPressed != null,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onPressed,
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 24),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadii.pill),
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [AppColors.glassFillStrong, AppColors.glassFillSoft],
-            ),
-            border: Border.all(color: AppColors.glassBorderStrong),
-          ),
-          child: Center(child: Text(label, style: AppTypography.cardTitle)),
-        ),
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: StatusBanner(
+        variant: variant,
+        message: feedback.text,
+        action: action,
       ),
     );
   }

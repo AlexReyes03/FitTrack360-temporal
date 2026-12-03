@@ -1,6 +1,6 @@
 # Estado del proyecto — FitTrack360
 
-> **Última actualización:** 2026-12-03 · **Actualizó:** Daniela Carrate (O7 #348: contacto y mensaje; antes, QA-12 #336, QA-14 #338 y QA-13 #337)
+> **Última actualización:** 2026-12-03 · **Actualizó:** Daniela Carrate (O7 #348: contacto y mensaje; antes, NUBE-01 #347, QA-12 #336, QA-14 #338 y QA-13 #337)
 > Actualiza la fecha y tu nombre cada vez que edites. Describe solo lo que está en `main` o en un PR abierto; no adelantes avance.
 
 ## Qué hay
@@ -16,6 +16,8 @@ Integrado en `main`:
 - Borrador de `docs/permisos.md` y plantillas de `docs/ia/bitacora.md` y este archivo (W8-24 y W8-25).
 - En PR abierto, O7 (#348): «Enviar a un contacto» en Progreso abre `/app/progreso/enviar`: selector de contactos del sistema (`system_contact_picker`, sin `READ_CONTACTS`) o número escrito a mano (normalizado a +52), resumen del rango prellenado y botones WhatsApp (`https://wa.me/`), SMS (`sms:`) y Llamar (`tel:`, sin `CALL_PHONE`) con `url_launcher`; si no hay WhatsApp o SMS se ofrece «Compartir» (O10). El número no se guarda ni se sube. El manifiesto quita `READ_CONTACTS` y `CALL_PHONE` y declara `<queries>`; `Info.plist` lleva `LSApplicationQueriesSchemes`. Fila O7 y paquetes en `docs/permisos.md`; capturas del simulador iOS en `docs/evidencias/o7/`.
 - En PR abierto, QA-12 (#336): detalles de la QA7 en la app: «Registrar entrenamiento pasado» en una línea que se reduce; el badge de la campana se refresca al deslizar en Inicio, al cambiar de pestaña y al volver a primer plano; sin backend, Entrenamientos, Progreso y Notificaciones conservan lo cargado y avisan «No se pudo actualizar» con el texto del glosario (como Comidas); Perfil descarta el borrador sin guardar al salir de la pestaña y avisa al volver; «Editar alimento» a pantalla completa como «Agregar alimento»; el error de formato de «Recupera tu contraseña» sale una vez; el error general del registro se quita al corregir los campos; «Volver» del `PageHeader` alineado arriba con el título.
+
+En PR abierto (NUBE-01, #347): la API y Postgres están desplegados en AWS (EC2 `t3.micro` del Learner Lab, us-east-1) con Docker Compose de producción, IP elástica y HTTPS de Let's Encrypt vía Caddy en `https://184-196-120-221.sslip.io`. Solo 80/443 son públicos; SSH solo desde la IP de quien administra; Postgres sin puerto público. Las fotos van a un bucket S3 privado y cifrado (`STORAGE_DRIVER=s3`, `S3StorageDriver` con pruebas de contrato compartidas con el driver local); migraciones y seed corren en cada despliegue; respaldo diario `pg_dump` a S3 con restauración documentada. La app de release usa `fit_track_360/env/prod.json`. Scripts en `deploy/` y guía completa (arquitectura, costos, cómo volver a levantar el laboratorio y troubleshooting) en `docs/despliegue.md`. Pendiente: subir los secretos reales de Firebase y USDA (`deploy/push-secrets.sh`) y probar registro, login y foto desde la app de release.
 
 Integrado en `main` (QA-13, #337, PR #339): copy y formatos de la QA7 según `docs/copy/glosario.md`. Fechas del detalle de sesión como «3 dic 2026, 11:55», coma de miles en contadores y cotas, signo «−» y «0 lb» en Progreso, avisos `SYSTEM` como «Aviso general», «Iniciar entrenamiento», rutina vacía con el botón deshabilitado, diálogos destructivos como pregunta y la marca «FitTrack360» en iOS y Android. Excepciones documentadas en el glosario: la pestaña «Entrenos» (nombre accesible «Entrenamientos») y la tarjeta «Entrenar ahora» de Inicio.
 
@@ -215,7 +217,6 @@ El avance W9 demuestra el **mínimo de P1**: elegir o capturar una foto, reducir
 
 | Blocker | Impacto | Responsable | Desde |
 | --- | --- | --- | --- |
-| Destino en la nube sin decidir (ver sección Nube / hosting) | Bloquea uploads de P1 con acceso del dueño y el despliegue | Equipo / Alex (W8-15) | 27 oct 2026 |
 | Modelo `Exercise` y `prisma/seed.ts` no están en `main`: #42–#45 se fusionaron en ramas intermedias, no en `main`, y #3–#6 ya están cerradas. Lo más reciente está en `feat/w8-04-exercise-seed` | Falta el seed de ejercicios; `main` tampoco tiene los otros cambios de esos PRs | Jafet / Alex | 2 nov 2026 |
 | `docker-compose.yml` no tiene el servicio `api` (se espera en W8-07). El panel `pnpm dev` ya no lo usa: levanta el API con `docker run` | `docker compose up api` falla con `no such service: api`; desde el panel no aplica | Miguel (W8-07) | 2 nov 2026 |
 | El panel `pnpm dev` toma como su Postgres cualquier contenedor con 5432 interno (por ejemplo `5441->5432`) y Space le aplica `docker stop` | Puede apagar la base de otro proyecto del integrante e informa «Iniciado» sin que haya nada en el puerto 5432 | Alex | 4 nov 2026 |
@@ -230,11 +231,11 @@ El avance W9 demuestra el **mínimo de P1**: elegir o capturar una foto, reducir
 | Unificar credenciales de Postgres entre compose y `.env.example` | Por asignar | Sin issue |
 | Corregir la detección de Postgres del panel `pnpm dev` | Alex | Sin issue |
 | Tokens, componentes base, theme y `env/example.json` | M4ltin | #17–#21 |
-| Votar destino de nube con los criterios de la sección Nube / hosting | Equipo | #16 (doc lista; decisión pendiente) |
+| Votar destino de nube con los criterios de la sección Nube / hosting | Equipo | #16 (decidido en NUBE-01 #347: VPS en AWS EC2 + Compose + Caddy, con S3 para fotos) |
 
 ## Nube / hosting
 
-Estado: Pendiente de votacion del equipo.
+Estado: **decidido e implementado en NUBE-01 (#347)**: opción «VPS + Compose + Caddy» en AWS EC2 (Learner Lab), con las fotos en S3 privado en lugar del disco. Detalle, costos y operación en `docs/despliegue.md`. Lo de abajo queda como registro de la comparación.
 
 Fecha limite: 27 oct 2026.
 

@@ -25,8 +25,9 @@ RUN printf 'nodeLinker: hoisted\nallowBuilds:\n  "@parcel/watcher": true\n  unrs
 # (devDependencies), por eso no vive en la imagen runtime.
 FROM deps AS migrate
 COPY seed ./seed
+ENV PATH="/app/node_modules/.bin:$PATH"
 USER node
-CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && node_modules/.bin/prisma db seed"]
+CMD ["sh", "-c", "prisma migrate deploy && prisma db seed"]
 
 # La poda se hace sobre una copia en /prod: pnpm prune mueve carpetas y en
 # overlayfs no puede mover las que vienen de la capa anterior (EXDEV).

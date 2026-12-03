@@ -3,13 +3,14 @@ import 'package:flutter/services.dart';
 
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
+import '../../../../design_system/tokens/app_spacing.dart';
 import '../../../../design_system/tokens/app_typography.dart';
 import 'tracker_controls.dart';
 
 /// Filtros de captura numérica del feature de entrenamientos.
 ///
-/// `DsTextField` aún no acepta `inputFormatters`; por eso estos campos viven
-/// en el feature con el mismo estilo glass. Migrar a DS en #222.
+/// Los campos de abajo siguen en el feature porque `DsTextField` no tiene
+/// stepper −/+, texto de ayuda ni sufijo; usan solo tokens del DS.
 abstract final class WorkoutInputFormatters {
   /// Solo dígitos (repeticiones, descanso, duración).
   static final List<TextInputFormatter> integer = [
@@ -38,6 +39,8 @@ class WorkoutStepperField extends StatefulWidget {
     required this.incrementTooltip,
     required this.inputFormatters,
     this.keyboardType = TextInputType.number,
+    this.textInputAction = TextInputAction.done,
+    this.onSubmitted,
     this.hasError = false,
     this.errorText,
     this.fieldKey,
@@ -52,6 +55,10 @@ class WorkoutStepperField extends StatefulWidget {
   final String incrementTooltip;
   final List<TextInputFormatter> inputFormatters;
   final TextInputType keyboardType;
+
+  /// Acción del teclado: `next` avanza al siguiente campo y `done` lo cierra.
+  final TextInputAction textInputAction;
+  final ValueChanged<String>? onSubmitted;
   final bool hasError;
   final String? errorText;
 
@@ -109,14 +116,12 @@ class _WorkoutStepperFieldState extends State<WorkoutStepperField> {
         ExcludeSemantics(
           child: Text(
             widget.label,
-            style: AppTypography.body.copyWith(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+            style: AppTypography.meta.copyWith(
               color: showError ? AppColors.dangerText : AppColors.textSecondary,
             ),
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpacing.xxs),
         Row(
           children: [
             TrackerIconControl(
@@ -124,7 +129,7 @@ class _WorkoutStepperFieldState extends State<WorkoutStepperField> {
               tooltip: widget.decrementTooltip,
               onPressed: widget.onDecrement,
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: AppSpacing.xxs),
             Expanded(
               child: Semantics(
                 label: widget.label,
@@ -133,6 +138,8 @@ class _WorkoutStepperFieldState extends State<WorkoutStepperField> {
                   controller: widget.controller,
                   focusNode: _focusNode,
                   keyboardType: widget.keyboardType,
+                  textInputAction: widget.textInputAction,
+                  onSubmitted: widget.onSubmitted,
                   inputFormatters: widget.inputFormatters,
                   textAlign: TextAlign.center,
                   onChanged: widget.onChanged,
@@ -145,8 +152,8 @@ class _WorkoutStepperFieldState extends State<WorkoutStepperField> {
                     filled: true,
                     fillColor: AppColors.inputFill,
                     contentPadding: const EdgeInsets.symmetric(
-                      vertical: 9,
-                      horizontal: 8,
+                      vertical: AppSpacing.xs,
+                      horizontal: AppSpacing.xs,
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(AppRadii.badge + 2),
@@ -165,7 +172,7 @@ class _WorkoutStepperFieldState extends State<WorkoutStepperField> {
                 ),
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: AppSpacing.xxs),
             TrackerIconControl(
               icon: Icons.add_rounded,
               tooltip: widget.incrementTooltip,
@@ -174,11 +181,10 @@ class _WorkoutStepperFieldState extends State<WorkoutStepperField> {
           ],
         ),
         if (widget.errorText != null) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xxs),
           Text(
             widget.errorText!,
-            style: AppTypography.body.copyWith(
-              fontSize: 12,
+            style: AppTypography.meta.copyWith(
               height: 1.3,
               color: AppColors.dangerText,
             ),
@@ -189,8 +195,8 @@ class _WorkoutStepperFieldState extends State<WorkoutStepperField> {
   }
 }
 
-/// Campo numérico glass con etiqueta, ayuda y error propio (mismo estilo que
-/// `DsTextField`, más `inputFormatters`). Migrar a DS en #222.
+/// Campo numérico glass con etiqueta, ayuda, sufijo y error propio (mismo
+/// estilo que `DsTextField`).
 class WorkoutNumberField extends StatelessWidget {
   const WorkoutNumberField({
     super.key,
@@ -198,6 +204,9 @@ class WorkoutNumberField extends StatelessWidget {
     required this.controller,
     required this.inputFormatters,
     this.keyboardType = TextInputType.number,
+    this.textInputAction = TextInputAction.next,
+    this.onSubmitted,
+    this.focusNode,
     this.helperText,
     this.errorText,
     this.suffixText,
@@ -210,6 +219,12 @@ class WorkoutNumberField extends StatelessWidget {
   final TextEditingController controller;
   final List<TextInputFormatter> inputFormatters;
   final TextInputType keyboardType;
+
+  /// Acción del teclado; por defecto «Siguiente» (formularios de varios
+  /// campos).
+  final TextInputAction textInputAction;
+  final ValueChanged<String>? onSubmitted;
+  final FocusNode? focusNode;
   final String? helperText;
   final String? errorText;
   final String? suffixText;
@@ -224,41 +239,41 @@ class WorkoutNumberField extends StatelessWidget {
       children: [
         // La etiqueta visible se anuncia en el propio campo.
         ExcludeSemantics(child: Text(label, style: AppTypography.label)),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.xs),
         Semantics(
           label: label,
           child: TextField(
             key: fieldKey,
             controller: controller,
+            focusNode: focusNode,
             keyboardType: keyboardType,
+            textInputAction: textInputAction,
+            onSubmitted: onSubmitted,
             inputFormatters: inputFormatters,
             enabled: enabled,
             onChanged: onChanged,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
-              fontSize: 15.5,
-            ),
+            style: AppTypography.body,
             cursorColor: AppColors.accentWhite,
             decoration: InputDecoration(
               helperText: errorText == null ? helperText : null,
               helperMaxLines: 2,
-              helperStyle: const TextStyle(
+              helperStyle: AppTypography.caption.copyWith(
                 color: AppColors.textMuted,
-                fontSize: 12.5,
               ),
               errorText: errorText,
               errorMaxLines: 2,
-              errorStyle: const TextStyle(
+              errorStyle: AppTypography.caption.copyWith(
                 color: AppColors.dangerText,
-                fontSize: 12.5,
               ),
               suffixText: suffixText,
-              suffixStyle: const TextStyle(color: AppColors.textSecondary),
+              suffixStyle: AppTypography.body.copyWith(
+                color: AppColors.textSecondary,
+              ),
               filled: true,
               fillColor: AppColors.inputFill,
               contentPadding: const EdgeInsets.symmetric(
-                vertical: 12,
-                horizontal: 16,
+                vertical: AppSpacing.sm,
+                horizontal: AppSpacing.base,
               ),
               enabledBorder: _border(AppColors.inputBorder),
               focusedBorder: _border(AppColors.inputBorderFocused, width: 1.5),

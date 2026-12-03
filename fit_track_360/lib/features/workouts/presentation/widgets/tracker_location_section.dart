@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../design_system/components/glass_surface.dart';
+import '../../../../design_system/components/secondary_button.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
@@ -44,10 +45,11 @@ class TrackerLocationSection extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.xxs),
               Expanded(
-                child: Text(
-                  'Ubicación de entrenamiento',
-                  style: AppTypography.cta.copyWith(
-                    color: AppColors.textPrimary,
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    'Ubicación de entrenamiento',
+                    style: AppTypography.sectionTitle,
                   ),
                 ),
               ),
@@ -63,10 +65,11 @@ class TrackerLocationSection extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: TrackerGlassButton(
+                child: SecondaryButton(
                   label: 'GPS',
                   icon: Icons.my_location_rounded,
-                  compact: true,
+                  size: SecondaryButtonSize.compact,
+                  expand: true,
                   selected: mode == TrackerLocationMode.gps,
                   onPressed: onModeChanged == null
                       ? null
@@ -75,10 +78,11 @@ class TrackerLocationSection extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.xs),
               Expanded(
-                child: TrackerGlassButton(
+                child: SecondaryButton(
                   label: 'Zona manual',
                   icon: Icons.edit_location_alt_outlined,
-                  compact: true,
+                  size: SecondaryButtonSize.compact,
+                  expand: true,
                   selected: mode == TrackerLocationMode.manualZone,
                   onPressed: onModeChanged == null
                       ? null
@@ -102,10 +106,10 @@ class TrackerLocationSection extends StatelessWidget {
                 children: [
                   Text(gpsStatusLabel, style: AppTypography.caption),
                   const SizedBox(height: AppSpacing.xs),
-                  TrackerGlassButton(
+                  SecondaryButton(
                     label: 'Usar ubicación actual',
                     icon: Icons.gps_fixed_rounded,
-                    compact: true,
+                    size: SecondaryButtonSize.compact,
                     onPressed: onRequestGps,
                   ),
                 ],
@@ -117,12 +121,17 @@ class TrackerLocationSection extends StatelessWidget {
               onChanged: onManualZoneChanged,
               // Mismo limite que `location` en CreateWorkoutDto (MaxLength 120).
               maxLength: 120,
+              // Último campo del tracker: «Listo» cierra el teclado.
+              textInputAction: TextInputAction.done,
+              textCapitalization: TextCapitalization.sentences,
               style: AppTypography.body,
               cursorColor: AppColors.accentWhite,
               decoration: InputDecoration(
                 hintText: 'Ej. Gimnasio Norte, Parque Central, Casa',
                 counterText: '',
-                hintStyle: const TextStyle(color: AppColors.textMuted),
+                hintStyle: AppTypography.body.copyWith(
+                  color: AppColors.textMuted,
+                ),
                 filled: true,
                 fillColor: AppColors.inputFill,
                 contentPadding: const EdgeInsets.all(AppSpacing.sm),

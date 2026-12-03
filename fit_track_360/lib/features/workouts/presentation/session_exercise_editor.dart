@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../core/format/app_format.dart';
 import '../../../core/network/api_client.dart';
+import '../../../design_system/components/app_snack_bar.dart';
 import '../../../design_system/components/glass_surface.dart';
+import '../../../design_system/components/secondary_button.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_radii.dart';
 import '../../../design_system/tokens/app_spacing.dart';
@@ -52,18 +54,14 @@ class _SessionExerciseEditorState extends State<SessionExerciseEditor> {
 
   void _removeExercise(int index) {
     final removed = _vm.removeExercise(index);
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    messenger
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Quitaste ${exerciseDisplayName(removed.block.name)}'),
-          action: SnackBarAction(
-            label: 'Deshacer',
-            onPressed: () => _vm.restoreExercise(removed),
-          ),
-        ),
-      );
+    // «Deshacer» es opcional: el aviso expira solo (persist: false).
+    showAppSnackBar(
+      context,
+      message: 'Quitaste ${exerciseDisplayName(removed.block.name)}',
+      actionLabel: 'Deshacer',
+      onAction: () => _vm.restoreExercise(removed),
+      persist: false,
+    );
   }
 
   @override
@@ -94,9 +92,10 @@ class _SessionExerciseEditorState extends State<SessionExerciseEditor> {
               ),
               const SizedBox(height: AppSpacing.sm),
             ],
-            TrackerGlassButton(
+            SecondaryButton(
               label: 'Agregar ejercicio',
               icon: Icons.add_rounded,
+              expand: true,
               onPressed: _addExercise,
             ),
           ],
@@ -134,15 +133,14 @@ class _BlockCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      exerciseDisplayName(block.name),
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        exerciseDisplayName(block.name),
+                        style: AppTypography.sectionTitle,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.hairline),
                     Text(
                       '${AppFormat.sets(block.sets.length)} × $reps reps',
                       style: AppTypography.caption,
@@ -168,10 +166,11 @@ class _BlockCard extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.xs),
           ],
-          TrackerGlassButton(
+          SecondaryButton(
             label: 'Agregar serie',
             icon: Icons.add_rounded,
-            compact: true,
+            size: SecondaryButtonSize.compact,
+            expand: true,
             onPressed: () => viewModel.addSet(blockIndex),
           ),
         ],
@@ -242,7 +241,7 @@ class _SetRowState extends State<_SetRow> {
       padding: const EdgeInsets.all(AppSpacing.xs),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadii.option),
-        color: Colors.white.withValues(alpha: 0.03),
+        color: AppColors.glassTileFill,
         border: Border.all(color: AppColors.glassBorder),
       ),
       child: Column(
@@ -271,6 +270,7 @@ class _SetRowState extends State<_SetRow> {
                 fieldKey: Key('reps-$b-$s'),
                 controller: _reps,
                 inputFormatters: WorkoutInputFormatters.integer,
+                textInputAction: TextInputAction.next,
                 errorText: vm.repsError(b, s),
                 decrementTooltip: 'Disminuir repeticiones',
                 incrementTooltip: 'Aumentar repeticiones',
@@ -287,6 +287,7 @@ class _SetRowState extends State<_SetRow> {
                   decimal: true,
                 ),
                 inputFormatters: WorkoutInputFormatters.decimal,
+                textInputAction: TextInputAction.next,
                 errorText: vm.weightError(b, s),
                 decrementTooltip: 'Disminuir peso',
                 incrementTooltip: 'Aumentar peso',

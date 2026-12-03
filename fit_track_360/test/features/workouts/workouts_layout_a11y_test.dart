@@ -6,7 +6,7 @@ import 'package:fit_track_360/features/workouts/data/workout_session.dart';
 import 'package:fit_track_360/features/workouts/data/workouts_api.dart';
 import 'package:fit_track_360/features/workouts/domain/workout_session_draft.dart';
 import 'package:fit_track_360/features/workouts/presentation/tracker_page.dart';
-import 'package:fit_track_360/features/workouts/presentation/widgets/tracker_controls.dart';
+import 'package:fit_track_360/design_system/components/secondary_button.dart';
 import 'package:fit_track_360/features/workouts/presentation/widgets/workout_number_field.dart';
 import 'package:fit_track_360/features/workouts/presentation/workout_form_page.dart';
 import 'package:fit_track_360/features/workouts/presentation/workouts_page.dart';
@@ -110,7 +110,7 @@ void main() {
         await tester.pumpAndSettle();
 
         _expectSingleLine(tester, 'Entrenamientos');
-        expect(find.text('Rutinas'), findsOneWidget);
+        expect(find.text('Ver rutinas'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }
@@ -163,11 +163,11 @@ void main() {
           home: Scaffold(
             body: Column(
               children: [
-                TrackerGlassButton(label: 'Editar', onPressed: () {}),
-                TrackerGlassButton(label: 'Compartir', onPressed: () {}),
-                TrackerGlassButton(label: 'Ver rutinas', onPressed: () {}),
-                TrackerGlassButton(label: 'Pausar', onPressed: () {}),
-                const TrackerGlassButton(label: 'Deshabilitado'),
+                SecondaryButton(label: 'Editar', onPressed: () {}),
+                SecondaryButton(label: 'Compartir', onPressed: () {}),
+                SecondaryButton(label: 'Ver rutinas', onPressed: () {}),
+                SecondaryButton(label: 'Pausar', onPressed: () {}),
+                const SecondaryButton(label: 'Deshabilitado'),
               ],
             ),
           ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/units/measurement_units.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/components/primary_button.dart';
+import '../../../design_system/components/secondary_button.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_radii.dart';
@@ -14,6 +15,7 @@ import 'widgets/tracker_controls.dart';
 import 'widgets/tracker_location_section.dart';
 import 'widgets/tracker_sets_section.dart';
 import 'widgets/tracker_timer_section.dart';
+import 'widgets/workout_page_header.dart';
 import '../../exercises/presentation/exercise_display_name.dart';
 
 /// Datos visuales del ejercicio activo en el tracker.
@@ -76,7 +78,13 @@ class TrackerPreviewData {
   ];
 }
 
-/// Pantalla de sesión activa del tracker de ejercicio (solo capa visual UI).
+/// Texto del botón que cierra el entrenamiento en vivo (glosario, #225).
+const String trackerFinishLabel = 'Finalizar entrenamiento';
+
+/// Título de la pantalla de registro en vivo (glosario: no «Sesión activa»).
+const String trackerTitle = 'Entrenamiento en curso';
+
+/// Pantalla «Entrenamiento en curso» del tracker (solo capa visual UI).
 ///
 /// Expone callbacks y modelos inmutables para que la lógica de negocio
 /// (ViewModel, cronómetros, API y ubicación) se conecte sin rehacer la vista.
@@ -99,7 +107,9 @@ class TrackerPage extends StatefulWidget {
     this.gpsStatusLabel = 'Sin ubicación capturada todavía',
     this.manualZoneController,
     this.initialManualZone = '',
-    this.finishLabel = 'Finalizar sesión',
+    this.finishLabel = trackerFinishLabel,
+    this.isFinishing = false,
+    this.banner,
     this.onBack,
     this.onChangeExercise,
     this.onPreviousExercise,
@@ -147,6 +157,12 @@ class TrackerPage extends StatefulWidget {
   final TextEditingController? manualZoneController;
   final String initialManualZone;
   final String finishLabel;
+
+  /// Guardando la sesión: el botón final muestra «Guardando…» y se bloquea.
+  final bool isFinishing;
+
+  /// Aviso opcional arriba del contenido (p. ej. `OfflineBanner`).
+  final Widget? banner;
 
   final VoidCallback? onBack;
   final VoidCallback? onChangeExercise;
@@ -247,146 +263,93 @@ class _TrackerPageState extends State<TrackerPage> {
         : _previewLocationMode;
 
     return AppScaffoldTemplate(
+      // Cabecera con la anatomía de PageHeader (UX-02): «Volver» de 48 dp,
+      // título del glosario en una línea y el avance de la rutina.
+      header: WorkoutPageHeader(
+        title: trackerTitle,
+        subtitle: exercise.progressLabel,
+        onBack: widget.onBack ?? _noop,
+      ),
       body: SafeArea(
+        top: false,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(
               maxWidth: AppSpacing.contentMaxWidth,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.xs,
+                AppSpacing.md,
+                AppSpacing.lg,
+              ),
               children: [
-                _TrackerTopBar(
-                  progressLabel: exercise.progressLabel,
-                  onBack: widget.onBack ?? _noop,
+                if (widget.banner case final banner?) ...[
+                  banner,
+                  const SizedBox(height: AppSpacing.xs),
+                ],
+                _ExerciseHeaderCard(
+                  exercise: exercise,
+                  onOpenInstructions: widget.onOpenInstructions ?? _noop,
+                  onChangeExercise: widget.onChangeExercise,
+                  onPreviousExercise: widget.onPreviousExercise,
+                  onNextExercise: widget.onNextExercise,
                 ),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.xs,
-                      AppSpacing.md,
-                      AppSpacing.lg,
-                    ),
-                    children: [
-                      _ExerciseHeaderCard(
-                        exercise: exercise,
-                        onOpenInstructions: widget.onOpenInstructions ?? _noop,
-                        onChangeExercise: widget.onChangeExercise,
-                        onPreviousExercise: widget.onPreviousExercise,
-                        onNextExercise: widget.onNextExercise,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      TrackerTimerSection(
-                        elapsedLabel: widget.elapsedLabel,
-                        isTimerRunning: widget.isTimerRunning,
-                        restRemainingLabel: widget.restRemainingLabel,
-                        isRestRunning: widget.isRestRunning,
-                        selectedRestSeconds: widget.selectedRestSeconds,
-                        restPresetSeconds: widget.restPresetSeconds,
-                        onToggleTimer: widget.onToggleTimer ?? _noop,
-                        onResetTimer: widget.onResetTimer ?? _noop,
-                        onToggleRestTimer: widget.onToggleRestTimer ?? _noop,
-                        onResetRestTimer: widget.onResetRestTimer ?? _noop,
-                        onSelectRestPreset: widget.onSelectRestPreset ?? (_) {},
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      TrackerSetsSection(
-                        sets: sets,
-                        units: widget.units,
-                        onWeightChanged: widget.onSetWeightChanged,
-                        onRepsChanged: widget.onSetRepsChanged,
-                        onIncrementWeight: widget.onIncrementWeight ?? (_) {},
-                        onDecrementWeight: widget.onDecrementWeight ?? (_) {},
-                        onIncrementReps: widget.onIncrementReps ?? (_) {},
-                        onDecrementReps: widget.onDecrementReps ?? (_) {},
-                        onToggleCompleted:
-                            widget.onToggleSetCompleted ?? (_) {},
-                        onRemoveSet: widget.onRemoveSet ?? (_) {},
-                        onAddSet: widget.onAddSet ?? _noop,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      _NotesSection(
-                        controller: _notesController,
-                        errorText: widget.notesError,
-                        onChanged: widget.onNotesChanged,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      TrackerLocationSection(
-                        mode: activeLocationMode,
-                        manualZoneController: _manualZoneController,
-                        gpsStatusLabel: widget.gpsStatusLabel,
-                        onModeChanged: _handleLocationModeChanged,
-                        onRequestGps: widget.onRequestGps ?? _noop,
-                        onManualZoneChanged: widget.onManualZoneChanged,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      PrimaryButton(
-                        label: widget.finishLabel,
-                        onPressed: widget.onFinishSession ?? _noop,
-                      ),
-                    ],
-                  ),
+                const SizedBox(height: AppSpacing.md),
+                TrackerTimerSection(
+                  elapsedLabel: widget.elapsedLabel,
+                  isTimerRunning: widget.isTimerRunning,
+                  restRemainingLabel: widget.restRemainingLabel,
+                  isRestRunning: widget.isRestRunning,
+                  selectedRestSeconds: widget.selectedRestSeconds,
+                  restPresetSeconds: widget.restPresetSeconds,
+                  onToggleTimer: widget.onToggleTimer ?? _noop,
+                  onResetTimer: widget.onResetTimer ?? _noop,
+                  onToggleRestTimer: widget.onToggleRestTimer ?? _noop,
+                  onResetRestTimer: widget.onResetRestTimer ?? _noop,
+                  onSelectRestPreset: widget.onSelectRestPreset ?? (_) {},
+                ),
+                const SizedBox(height: AppSpacing.md),
+                TrackerSetsSection(
+                  sets: sets,
+                  units: widget.units,
+                  onWeightChanged: widget.onSetWeightChanged,
+                  onRepsChanged: widget.onSetRepsChanged,
+                  onIncrementWeight: widget.onIncrementWeight ?? (_) {},
+                  onDecrementWeight: widget.onDecrementWeight ?? (_) {},
+                  onIncrementReps: widget.onIncrementReps ?? (_) {},
+                  onDecrementReps: widget.onDecrementReps ?? (_) {},
+                  onToggleCompleted: widget.onToggleSetCompleted ?? (_) {},
+                  onRemoveSet: widget.onRemoveSet ?? (_) {},
+                  onAddSet: widget.onAddSet ?? _noop,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                _NotesSection(
+                  controller: _notesController,
+                  errorText: widget.notesError,
+                  onChanged: widget.onNotesChanged,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                TrackerLocationSection(
+                  mode: activeLocationMode,
+                  manualZoneController: _manualZoneController,
+                  gpsStatusLabel: widget.gpsStatusLabel,
+                  onModeChanged: _handleLocationModeChanged,
+                  onRequestGps: widget.onRequestGps ?? _noop,
+                  onManualZoneChanged: widget.onManualZoneChanged,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                PrimaryButton(
+                  label: widget.finishLabel,
+                  loadingLabel: 'Guardando…',
+                  isLoading: widget.isFinishing,
+                  onPressed: widget.onFinishSession ?? _noop,
                 ),
               ],
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _TrackerTopBar extends StatelessWidget {
-  const _TrackerTopBar({required this.onBack, this.progressLabel});
-
-  final VoidCallback onBack;
-  final String? progressLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.md,
-        AppSpacing.xs,
-      ),
-      child: Row(
-        children: [
-          TrackerIconControl(
-            icon: Icons.arrow_back_rounded,
-            tooltip: 'Volver',
-            onPressed: onBack,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Sesión activa',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 22,
-                    letterSpacing: -0.4,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                if (progressLabel != null)
-                  Text(
-                    progressLabel!,
-                    style: AppTypography.body.copyWith(
-                      fontSize: 12.5,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          // Glosario (#254): «Entrenamiento en curso», no «Tracker».
-          const TrackerTagChip(label: 'En curso', highlighted: true),
-        ],
       ),
     );
   }
@@ -424,7 +387,7 @@ class _ExerciseHeaderCard extends StatelessWidget {
                       gradient: const LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
-                        colors: [Color(0xFF141824), Color(0xFF0A0C12)],
+                        colors: [AppColors.bgMid, AppColors.bgDeep],
                       ),
                       border: Border.all(color: AppColors.glassBorder),
                       borderRadius: BorderRadius.circular(AppRadii.inner),
@@ -438,7 +401,7 @@ class _ExerciseHeaderCard extends StatelessWidget {
                             height: 52,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: Colors.white.withValues(alpha: 0.08),
+                              color: AppColors.skeletonFill,
                               border: Border.all(
                                 color: AppColors.glassBorderStrong,
                               ),
@@ -453,10 +416,7 @@ class _ExerciseHeaderCard extends StatelessWidget {
                           Text(
                             exercise.mediaCaption,
                             textAlign: TextAlign.center,
-                            style: AppTypography.body.copyWith(
-                              fontSize: 12.5,
-                              color: AppColors.textSecondary,
-                            ),
+                            style: AppTypography.meta,
                           ),
                         ],
                       ),
@@ -465,13 +425,11 @@ class _ExerciseHeaderCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
-          Text(
-            exerciseDisplayName(exercise.name),
-            style: const TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 22,
-              letterSpacing: -0.3,
-              color: AppColors.textPrimary,
+          Semantics(
+            header: true,
+            child: Text(
+              exerciseDisplayName(exercise.name),
+              style: AppTypography.headline,
             ),
           ),
           if (exercise.tags.isNotEmpty) ...[
@@ -489,17 +447,17 @@ class _ExerciseHeaderCard extends StatelessWidget {
             spacing: AppSpacing.xs,
             runSpacing: AppSpacing.xs,
             children: [
-              TrackerGlassButton(
+              SecondaryButton(
                 label: 'Ver instrucciones',
                 icon: Icons.menu_book_rounded,
-                compact: true,
+                size: SecondaryButtonSize.compact,
                 onPressed: onOpenInstructions,
               ),
               if (onChangeExercise != null)
-                TrackerGlassButton(
+                SecondaryButton(
                   label: 'Cambiar ejercicio',
                   icon: Icons.swap_horiz_rounded,
-                  compact: true,
+                  size: SecondaryButtonSize.compact,
                   onPressed: onChangeExercise,
                 ),
             ],
@@ -513,20 +471,20 @@ class _ExerciseHeaderCard extends StatelessWidget {
               spacing: AppSpacing.xs,
               runSpacing: AppSpacing.xs,
               children: [
-                TrackerGlassButton(
+                SecondaryButton(
                   label: 'Anterior',
                   semanticLabel: 'Ejercicio anterior',
                   icon: Icons.chevron_left_rounded,
-                  compact: true,
+                  size: SecondaryButtonSize.compact,
                   onPressed: onPreviousExercise,
                 ),
-                TrackerGlassButton(
+                SecondaryButton(
                   // Texto corto para que quepa en 393 pt; el lector de
                   // pantalla anuncia la acción completa.
                   label: 'Siguiente',
                   semanticLabel: 'Siguiente ejercicio',
                   icon: Icons.chevron_right_rounded,
-                  compact: true,
+                  size: SecondaryButtonSize.compact,
                   onPressed: onNextExercise,
                 ),
               ],
@@ -555,9 +513,12 @@ class _NotesSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Notas de la sesión',
-            style: AppTypography.cta.copyWith(color: AppColors.textPrimary),
+          Semantics(
+            header: true,
+            child: Text(
+              'Notas de la sesión',
+              style: AppTypography.sectionTitle,
+            ),
           ),
           const SizedBox(height: AppSpacing.xs),
           TextField(
@@ -567,23 +528,24 @@ class _NotesSection extends StatelessWidget {
             maxLines: 5,
             maxLength: WorkoutLimits.maxNotesLength,
             onChanged: onChanged,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
-              fontSize: 14.5,
-            ),
+            // Multilínea: «Intro» agrega un renglón en lugar de enviar.
+            keyboardType: TextInputType.multiline,
+            textInputAction: TextInputAction.newline,
+            textCapitalization: TextCapitalization.sentences,
+            style: AppTypography.body,
             cursorColor: AppColors.accentWhite,
             decoration: InputDecoration(
               hintText: 'Agrega sensaciones, técnica o ajustes para la próxima sesión…',
-              hintStyle: const TextStyle(color: AppColors.textMuted),
-              counterStyle: const TextStyle(
+              hintStyle: AppTypography.body.copyWith(
                 color: AppColors.textMuted,
-                fontSize: 12,
+              ),
+              counterStyle: AppTypography.meta.copyWith(
+                color: AppColors.textMuted,
               ),
               errorText: errorText,
               errorMaxLines: 2,
-              errorStyle: const TextStyle(
+              errorStyle: AppTypography.caption.copyWith(
                 color: AppColors.dangerText,
-                fontSize: 12.5,
               ),
               errorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadii.input),
@@ -597,18 +559,16 @@ class _NotesSection extends StatelessWidget {
                 ),
               ),
               filled: true,
-              fillColor: const Color(0xB807080C),
-              contentPadding: const EdgeInsets.all(14),
+              fillColor: AppColors.inputFill,
+              contentPadding: const EdgeInsets.all(AppSpacing.sm),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadii.input),
-                borderSide: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.18),
-                ),
+                borderSide: const BorderSide(color: AppColors.inputBorder),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadii.input),
-                borderSide: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.6),
+                borderSide: const BorderSide(
+                  color: AppColors.inputBorderFocused,
                   width: 1.5,
                 ),
               ),

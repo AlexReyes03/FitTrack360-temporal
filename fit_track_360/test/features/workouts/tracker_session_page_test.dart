@@ -160,7 +160,7 @@ void main() {
 
     expect(find.text('Elige un ejercicio para empezar'), findsOneWidget);
     expect(find.text('Elegir ejercicio'), findsOneWidget);
-    expect(find.text('Sesión activa'), findsNothing);
+    expect(find.text('Entrenamiento en curso'), findsNothing);
     expect(paths, isEmpty);
     await _unmount(tester);
   });
@@ -175,7 +175,7 @@ void main() {
     await tester.tap(find.text('Crunch'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sesión activa'), findsOneWidget);
+    expect(find.text('Entrenamiento en curso'), findsOneWidget);
     expect(find.text('Crunch'), findsOneWidget);
     expect(find.text('Cambiar ejercicio'), findsOneWidget);
     await _unmount(tester);
@@ -243,12 +243,12 @@ void main() {
     await _completeFirstSet(tester);
     await tester.pumpAndSettle();
 
-    await _scrollTo(tester, find.text('Finalizar sesión'));
-    await tester.tap(find.text('Finalizar sesión'));
+    await _scrollTo(tester, find.text('Finalizar entrenamiento'));
+    await tester.tap(find.text('Finalizar entrenamiento'));
     await tester.pumpAndSettle();
 
     // Sentadilla tenía 2 series y solo se completó una: se avisa.
-    expect(find.text('¿Finalizar la sesión?'), findsOneWidget);
+    expect(find.text('¿Finalizar el entrenamiento?'), findsOneWidget);
     expect(
       find.text(
         'Se descartará 1 serie no completada. Solo se guardan las series '
@@ -281,8 +281,8 @@ void main() {
     );
     await _completeFirstSet(tester);
 
-    await _scrollTo(tester, find.text('Finalizar sesión'));
-    await tester.tap(find.text('Finalizar sesión'));
+    await _scrollTo(tester, find.text('Finalizar entrenamiento'));
+    await tester.tap(find.text('Finalizar entrenamiento'));
     await tester.pumpAndSettle();
     expect(
       find.text(
@@ -295,7 +295,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repository.createdPayloads, isEmpty);
-    expect(find.text('Sesión activa'), findsOneWidget);
+    expect(find.text('Entrenamiento en curso'), findsOneWidget);
     await _unmount(tester);
   });
 
@@ -312,7 +312,7 @@ void main() {
 
       await tester.tap(find.text('Seguir entrenando'));
       await tester.pumpAndSettle();
-      expect(find.text('Sesión activa'), findsOneWidget);
+      expect(find.text('Entrenamiento en curso'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Volver'));
       await tester.pumpAndSettle();
@@ -334,7 +334,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('¿Descartar la sesión?'), findsOneWidget);
-      expect(find.text('Sesión activa'), findsOneWidget);
+      expect(find.text('Entrenamiento en curso'), findsOneWidget);
       await _unmount(tester);
     });
 
@@ -350,7 +350,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('¿Descartar la sesión?'), findsOneWidget);
-        expect(find.text('Sesión activa'), findsOneWidget);
+        expect(find.text('Entrenamiento en curso'), findsOneWidget);
         await _unmount(tester);
       },
       variant: const TargetPlatformVariant(<TargetPlatform>{

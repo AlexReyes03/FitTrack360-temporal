@@ -16,7 +16,7 @@ import 'package:fit_track_360/features/workouts/domain/workout_summary_sharer.da
 import 'package:fit_track_360/features/workouts/presentation/workout_detail_page.dart';
 import 'package:fit_track_360/features/workouts/presentation/workout_detail_view_model.dart';
 import 'package:fit_track_360/features/workouts/presentation/tracker_session_page.dart';
-import 'package:fit_track_360/features/workouts/presentation/widgets/tracker_controls.dart';
+import 'package:fit_track_360/design_system/components/secondary_button.dart';
 import 'package:fit_track_360/features/workouts/presentation/workout_form_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -471,16 +471,13 @@ void main() {
         findsOneWidget,
       );
       expect(find.widgetWithText(PrimaryButton, 'Compartir'), findsNothing);
-      expect(find.widgetWithText(TrackerGlassButton, 'Editar'), findsOneWidget);
-      expect(
-        find.widgetWithText(TrackerGlassButton, 'Compartir'),
-        findsOneWidget,
-      );
+      expect(find.widgetWithText(SecondaryButton, 'Editar'), findsOneWidget);
+      expect(find.widgetWithText(SecondaryButton, 'Compartir'), findsOneWidget);
       await _scrollTo(tester, find.text('Eliminar sesión'));
-      final delete = tester.widget<TrackerGlassButton>(
-        find.widgetWithText(TrackerGlassButton, 'Eliminar sesión'),
+      final delete = tester.widget<SecondaryButton>(
+        find.widgetWithText(SecondaryButton, 'Eliminar sesión'),
       );
-      expect(delete.destructive, isTrue);
+      expect(delete.variant, SecondaryButtonVariant.destructive);
     });
 
     testWidgets('sin series identificables muestra el aviso y no navega', (

@@ -1,12 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/async_state.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/connectivity_service.dart';
 import '../../../core/units/units_preference.dart';
+import '../../../core/widgets/offline_banner.dart';
+import '../../../core/widgets/remote_state_views.dart';
 import '../../../design_system/components/glass_dialog.dart';
 import '../../../design_system/components/glass_surface.dart';
+import '../../../design_system/components/page_header.dart';
 import '../../../design_system/components/primary_button.dart';
+import '../../../design_system/components/secondary_button.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_spacing.dart';
@@ -16,7 +23,6 @@ import '../data/workouts_api.dart';
 import '../data/workout_session.dart';
 import 'tracker_session_page.dart';
 import 'workout_form_page.dart';
-import 'widgets/tracker_controls.dart';
 import '../data/workouts_repository_impl.dart';
 import '../domain/workout_summary.dart';
 import '../domain/workout_summary_sharer.dart';
@@ -34,12 +40,16 @@ class WorkoutDetailPage extends StatefulWidget {
     this.repository,
     this.sharer,
     this.api,
+    this.connectivityService,
   });
 
   final String sessionId;
   final WorkoutsRepository? repository;
   final WorkoutSummarySharer? sharer;
   final WorkoutsApi? api;
+
+  /// Fuente del banner «Sin conexión»; por defecto [ConnectivityService].
+  final ConnectivityService? connectivityService;
 
   @override
   State<WorkoutDetailPage> createState() => _WorkoutDetailPageState();
@@ -56,6 +66,9 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
   bool _repeating = false;
   late final WorkoutsApi _api =
       widget.api ?? WorkoutsApi(_client ??= ApiClient());
+  late final ConnectivityService _connectivity =
+      widget.connectivityService ?? ConnectivityService();
+  StreamSubscription<bool>? _connectivitySubscription;
 
   Future<void> _editSession() async {
     final session = _viewModel.session;
@@ -97,7 +110,23 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
       sharer: widget.sharer,
     )..addListener(_onSessionExpired);
     _redraw = Listenable.merge([_viewModel, appUnitsPreference]);
+    _connectivitySubscription = _connectivity.onStatusChange.listen(
+      _onConnectivityChange,
+      onError: (_) {}, // Un fallo del plugin no debe tumbar la pantalla.
+    );
     _viewModel.load();
+  }
+
+  /// Al recuperar la red, recarga solo si la última carga falló.
+  void _onConnectivityChange(bool online) {
+    if (online && mounted && _viewModel.summary is AsyncError) {
+      _viewModel.load();
+    }
+  }
+
+  /// «Reintentar» del banner: recarga si no hay una sesión en pantalla.
+  void _retryAfterOffline() {
+    if (_viewModel.summary is! AsyncData) unawaited(_viewModel.load());
   }
 
   void _onSessionExpired() {
@@ -106,6 +135,7 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
 
   @override
   void dispose() {
+    _connectivitySubscription?.cancel();
     _viewModel
       ..removeListener(_onSessionExpired)
       ..dispose();
@@ -148,45 +178,33 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
   @override
   Widget build(BuildContext context) {
     return AppScaffoldTemplate(
+      // Cabecera común (UX-02, #284): sin historial vuelve al listado.
+      header: PageHeader(title: 'Sesión', onBack: _goBack),
       body: SafeArea(
+        top: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.xs,
-                AppSpacing.xs,
-                AppSpacing.md,
-                0,
-              ),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Volver',
-                    onPressed: _goBack,
-                    icon: const Icon(
-                      Icons.arrow_back,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const Text('Sesión', style: AppTypography.pageTitle),
-                ],
-              ),
-            ),
+            OfflineBanner(service: _connectivity, onRetry: _retryAfterOffline),
             Expanded(
               child: ListenableBuilder(
                 listenable: _redraw,
                 builder: (context, _) {
                   if (_viewModel.notFound) {
-                    return _UnavailableView(
-                      onGoToList: () => context.go('/app/entrenamientos'),
+                    return _StateScroll(
+                      child: RemoteEmptyView(
+                        title: workoutNotFoundMessage,
+                        message: 'Puede que se haya eliminado.',
+                        icon: Icons.search_off_rounded,
+                        actionLabel: 'Volver al listado',
+                        onAction: () => context.go('/app/entrenamientos'),
+                      ),
                     );
                   }
+                  // Estados remotos con las vistas comunes del DS (UX-03).
                   return _viewModel.summary.when(
-                    loading: () => const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.accentWhite,
-                      ),
+                    loading: () => const _StateScroll(
+                      child: RemoteLoadingView(message: 'Cargando sesión…'),
                     ),
                     data: (summary) => _DetailContent(
                       summary: summary,
@@ -202,15 +220,19 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
                       onShare: _shareSummary,
                       onRepeat: _repeatSession,
                     ),
-                    error: (error, _) => _ErrorView(
-                      message: error is AuthApiException
-                          ? error.message
-                          : 'No se pudo conectar',
-                      onRetry: _viewModel.load,
+                    error: (error, _) => _StateScroll(
+                      child: RemoteErrorView(
+                        message: error is AuthApiException
+                            ? error.message
+                            : 'No se pudo conectar',
+                        onRetry: _viewModel.load,
+                      ),
                     ),
-                    empty: () => _ErrorView(
-                      message: 'No hay datos de esta sesión',
-                      onRetry: _viewModel.load,
+                    empty: () => _StateScroll(
+                      child: RemoteErrorView(
+                        message: 'No hay datos de esta sesión',
+                        onRetry: _viewModel.load,
+                      ),
                     ),
                   );
                 },
@@ -219,6 +241,21 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Contenedor desplazable de los estados de carga, error y no disponible.
+class _StateScroll extends StatelessWidget {
+  const _StateScroll({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: child,
     );
   }
 }
@@ -273,29 +310,34 @@ class _DetailContent extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: TrackerGlassButton(
+                child: SecondaryButton(
                   label: 'Editar',
                   icon: Icons.edit_outlined,
+                  expand: true,
                   onPressed: deleting ? null : onEdit,
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
               Expanded(
-                child: TrackerGlassButton(
+                child: SecondaryButton(
                   key: shareKey,
                   label: sharing ? 'Compartiendo…' : 'Compartir',
                   icon: Icons.ios_share_rounded,
-                  onPressed: sharing ? null : onShare,
+                  expand: true,
+                  isLoading: sharing,
+                  onPressed: onShare,
                 ),
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
-          TrackerGlassButton(
+          SecondaryButton(
             label: deleting ? 'Eliminando…' : 'Eliminar sesión',
             icon: Icons.delete_outline_rounded,
-            destructive: true,
-            onPressed: deleting ? null : onDelete,
+            variant: SecondaryButtonVariant.destructive,
+            expand: true,
+            isLoading: deleting,
+            onPressed: onDelete,
           ),
           if (actionError != null) ...[
             const SizedBox(height: AppSpacing.xs),
@@ -423,11 +465,8 @@ class _Metric extends StatelessWidget {
             label,
             style: AppTypography.body.copyWith(color: AppColors.textSecondary),
           ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: AppTypography.cta.copyWith(color: AppColors.textPrimary),
-          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(value, style: AppTypography.sectionTitle),
         ],
       ),
     );
@@ -446,9 +485,9 @@ class _Section extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: AppTypography.cta.copyWith(color: AppColors.textPrimary),
+          Semantics(
+            header: true,
+            child: Text(title, style: AppTypography.sectionTitle),
           ),
           const SizedBox(height: AppSpacing.xs),
           ...children,
@@ -468,65 +507,6 @@ class _Muted extends StatelessWidget {
     return Text(
       text,
       style: AppTypography.body.copyWith(color: AppColors.textSecondary),
-    );
-  }
-}
-
-class _ErrorView extends StatelessWidget {
-  const _ErrorView({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            message,
-            style: AppTypography.body.copyWith(color: AppColors.dangerText),
-          ),
-          TextButton(
-            onPressed: onRetry,
-            child: const Text(
-              'Reintentar',
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _UnavailableView extends StatelessWidget {
-  const _UnavailableView({required this.onGoToList});
-
-  final VoidCallback onGoToList;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            workoutNotFoundMessage,
-            style: AppTypography.body.copyWith(color: AppColors.textPrimary),
-          ),
-          TextButton(
-            onPressed: onGoToList,
-            child: const Text(
-              'Volver al listado',
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

@@ -26,7 +26,7 @@ void main() {
     (tester) async {
       await tester.pumpWidget(const MaterialApp(home: TrackerPage()));
 
-      expect(find.text('Sesión activa'), findsOneWidget);
+      expect(find.text('Entrenamiento en curso'), findsOneWidget);
       expect(find.text('Press de banca con barra'), findsOneWidget);
       expect(find.text('Pecho'), findsOneWidget);
       expect(find.text('Ver instrucciones'), findsOneWidget);
@@ -50,8 +50,8 @@ void main() {
       await scrollTo(tester, find.text('Ubicación de entrenamiento'));
       expect(find.text('Ubicación de entrenamiento'), findsOneWidget);
 
-      await scrollTo(tester, find.text('Finalizar sesión'));
-      expect(find.text('Finalizar sesión'), findsOneWidget);
+      await scrollTo(tester, find.text('Finalizar entrenamiento'));
+      expect(find.text('Finalizar entrenamiento'), findsOneWidget);
     },
   );
 
@@ -80,6 +80,8 @@ void main() {
       ),
     );
 
+    // La cabecera fija (PageHeader) deja la tarjeta más abajo en 800 × 600.
+    await scrollTo(tester, find.text('Ver instrucciones'));
     await tester.tap(find.text('Ver instrucciones'));
     expect(instructionsTapped, isTrue);
 
@@ -103,8 +105,8 @@ void main() {
     await tester.tap(find.text('Zona manual'));
     expect(selectedLocationMode, TrackerLocationMode.manualZone);
 
-    await scrollTo(tester, find.text('Finalizar sesión'));
-    await tester.tap(find.text('Finalizar sesión'));
+    await scrollTo(tester, find.text('Finalizar entrenamiento'));
+    await tester.tap(find.text('Finalizar entrenamiento'));
     expect(finished, isTrue);
   });
 

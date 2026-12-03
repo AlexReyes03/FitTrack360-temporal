@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/units/measurement_units.dart';
 import '../../../../core/units/units_preference.dart';
 import '../../../../design_system/components/glass_surface.dart';
+import '../../../../design_system/components/secondary_button.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
@@ -82,11 +83,9 @@ class TrackerSetsSection extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  'Series',
-                  style: AppTypography.cta.copyWith(
-                    color: AppColors.textPrimary,
-                  ),
+                child: Semantics(
+                  header: true,
+                  child: Text('Series', style: AppTypography.sectionTitle),
                 ),
               ),
               TrackerTagChip(
@@ -141,13 +140,11 @@ class TrackerSetsSection extends StatelessWidget {
                 const SizedBox(height: AppSpacing.sm),
             ],
           const SizedBox(height: AppSpacing.sm),
-          SizedBox(
-            width: double.infinity,
-            child: TrackerGlassButton(
-              label: 'Agregar serie',
-              icon: Icons.add_rounded,
-              onPressed: onAddSet,
-            ),
+          SecondaryButton(
+            label: 'Agregar serie',
+            icon: Icons.add_rounded,
+            expand: true,
+            onPressed: onAddSet,
           ),
         ],
       ),
@@ -233,8 +230,8 @@ class _TrackerSetRowState extends State<_TrackerSetRow> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadii.inner),
         color: item.completed
-            ? Colors.white.withValues(alpha: 0.09)
-            : Colors.white.withValues(alpha: 0.03),
+            ? AppColors.glassFillStrong
+            : AppColors.glassTileFill,
         border: Border.all(
           color: hasAnyError
               ? AppColors.dangerBorder
@@ -263,7 +260,7 @@ class _TrackerSetRowState extends State<_TrackerSetRow> {
                 selected: item.completed,
                 onPressed: widget.onToggleCompleted,
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xxs),
               TrackerIconControl(
                 icon: Icons.delete_outline_rounded,
                 tooltip: 'Eliminar serie',
@@ -289,6 +286,8 @@ class _TrackerSetRowState extends State<_TrackerSetRow> {
               WorkoutStepperField(
                 label: 'Repeticiones',
                 controller: _repsController,
+                // «Siguiente» pasa al peso de la misma serie.
+                textInputAction: TextInputAction.next,
                 hasError: item.hasRepsError,
                 inputFormatters: WorkoutInputFormatters.integer,
                 decrementTooltip: 'Disminuir repeticiones',
@@ -306,6 +305,7 @@ class _TrackerSetRowState extends State<_TrackerSetRow> {
                   decimal: true,
                 ),
                 inputFormatters: WorkoutInputFormatters.decimal,
+                textInputAction: TextInputAction.done,
                 decrementTooltip: 'Disminuir peso',
                 incrementTooltip: 'Aumentar peso',
                 onChanged: widget.onWeightChanged,
@@ -318,10 +318,7 @@ class _TrackerSetRowState extends State<_TrackerSetRow> {
             const SizedBox(height: AppSpacing.xs),
             Text(
               item.errorText!,
-              style: AppTypography.body.copyWith(
-                fontSize: 12,
-                color: AppColors.dangerText,
-              ),
+              style: AppTypography.meta.copyWith(color: AppColors.dangerText),
             ),
           ],
         ],

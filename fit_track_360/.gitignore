@@ -67,6 +67,7 @@ key.properties
 **/*.jks
 env/*.json
 !env/example.json
+!env/release.example.json
 
 # Firebase / Google (descomenta si no quieres compartir la config del cliente)
 # google-services.json

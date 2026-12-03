@@ -46,7 +46,7 @@ export class UserPreferencesDto {
   utcOffsetMinutes!: number | null;
 }
 
-/** Perfil del usuario autenticado. Nunca incluye passwordHash. */
+/** Perfil del usuario autenticado. Nunca incluye firebaseUid. */
 export class UserResponseDto {
   @ApiProperty()
   id!: string;

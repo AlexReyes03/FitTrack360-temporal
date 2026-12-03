@@ -92,7 +92,7 @@ fit-track-360-monorepo/
 ### Convenciones en NestJS (TypeScript)
 - Nombres de archivos con sufijo identificador: `auth.controller.ts`, `auth.service.ts`, `register.dto.ts`.
 - Módulos autocontenidos en `src/<modulo>/`.
-- Respuestas tipadas con DTOs de salida para evitar fugas de campos internos (ej. `passwordHash`).
+- Respuestas tipadas con DTOs de salida para evitar fugas de campos internos (ej. `firebaseUid`).
 - Rutas REST en plural y minúsculas: `/api/v1/exercises`, `/api/v1/workouts`.
 
 #### Errores del API

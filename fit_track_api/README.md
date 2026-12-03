@@ -134,7 +134,7 @@ Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
 
 ## Docker
 
-Desde `fit_track_api/`, un solo compose levanta Postgres, el API y Mailpit. El compose no
+Desde `fit_track_api/`, un solo compose levanta Postgres y el API. El compose no
 trae contraseña por defecto: define `POSTGRES_PASSWORD` en el shell o en `fit_track_api/.env`
 (compose lee ese archivo para interpolar). Sin ella, `docker compose up` termina con
 `required variable POSTGRES_PASSWORD is missing a value: Define POSTGRES_PASSWORD`.
@@ -148,14 +148,12 @@ Con el compose, la `DATABASE_URL` del host (Prisma, `pnpm start:dev`) queda
 `postgresql://fittrack:<POSTGRES_PASSWORD>@localhost:5432/fittrack_db`.
 
 Todos los puertos se publican solo en `127.0.0.1`, así que nadie en la misma red WiFi puede
-conectarse a Postgres, al API ni a Mailpit:
+conectarse a Postgres ni al API:
 
-| Servicio     | Puerto en el host                               | Uso                   |
-| ------------ | ----------------------------------------------- | --------------------- |
-| API          | `127.0.0.1:3000` (`API_BIND_ADDRESS` lo cambia) | HTTP                  |
-| Postgres     | `127.0.0.1:5432`                                | Base de datos         |
-| Mailpit SMTP | `127.0.0.1:1025`                                | Correo local, sin TLS |
-| Mailpit UI   | `127.0.0.1:8025`                                | http://localhost:8025 |
+| Servicio | Puerto en el host                               | Uso           |
+| -------- | ----------------------------------------------- | ------------- |
+| API      | `127.0.0.1:3000` (`API_BIND_ADDRESS` lo cambia) | HTTP          |
+| Postgres | `127.0.0.1:5432`                                | Base de datos |
 
 El emulador de Android (`10.0.2.2`), el simulador de iOS (`localhost`) y un teléfono Android con
 `adb reverse tcp:3000 tcp:3000` llegan al host por loopback, así que siguen funcionando.
@@ -169,15 +167,15 @@ API_BIND_ADDRESS=0.0.0.0 docker compose up -d api
 flutter run -d <udid> --dart-define=API_BASE_URL=http://<IP LAN>:3000
 ```
 
-Postgres y Mailpit siguen en `127.0.0.1` aunque cambies `API_BIND_ADDRESS`. Cuando termines,
+Postgres sigue en `127.0.0.1` aunque cambies `API_BIND_ADDRESS`. Cuando termines,
 vuelve a levantar el API sin la variable.
 
 La imagen del API corre con `NODE_ENV=production`, así que dentro de Docker Swagger no se monta
 (`/api/docs` responde 404). Para consultarlo, corre el API con `pnpm start:dev`.
 
-El servicio `api` habla con Postgres por el hostname `postgres` y con Mailpit por `mailpit`. Esas direcciones solo existen dentro de la red del compose. Postgres usa `pg_isready` y el API sondea `GET /api/v1/health` como healthcheck.
+El servicio `api` habla con Postgres por el hostname `postgres`. Esa dirección solo existe dentro de la red del compose. Postgres usa `pg_isready` y el API sondea `GET /api/v1/health` como healthcheck.
 
-## Auth (Firebase), correo local y archivos
+## Auth (Firebase) y archivos
 
 Identidad con **Firebase Auth**; dominio en PostgreSQL. Prefijo `api/v1`:
 
@@ -188,7 +186,9 @@ Identidad con **Firebase Auth**; dominio en PostgreSQL. Prefijo `api/v1`:
 - Tests/CI: `FIREBASE_AUTH_MODE=mock` y tokens `mock:<uid>:<email>`. Con `NODE_ENV=production` la API no arranca si `FIREBASE_AUTH_MODE` o `FIREBASE_MESSAGING_MODE` valen `mock` (sin importar mayúsculas ni espacios; AUD-01).
 - Push FCM: `FIREBASE_MESSAGING_MODE` (`admin`, `mock` o `disabled`; vacío hereda `FIREBASE_AUTH_MODE`). `NotificationsModule` exporta `NotificationPushService` y `PUSH_MESSAGING_CLIENT`.
 
-Mailpit sigue disponible para SMTP local; el reset de contraseña lo envía Firebase.
+El API no envía correo. Firebase Auth guarda las contraseñas, emite y renueva los tokens y envía
+los correos de verificación y de recuperación de contraseña (la app llama a
+`sendEmailVerification` y `sendPasswordResetEmail`). Por eso ya no hay SMTP ni Mailpit (AUD-15, A-12).
 
 Los archivos se guardan en `UPLOAD_DIR` (por defecto `./uploads`, ignorado por git).
 Cada usuario solo puede leer o borrar sus propios archivos; un id ajeno responde 404.

@@ -6,8 +6,11 @@ import 'package:go_router/go_router.dart';
 import '../../../core/async_state.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/connectivity_service.dart';
+import '../../../core/widgets/app_refresh_indicator.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/remote_state_views.dart';
+import '../../../design_system/components/page_header.dart';
+import '../../../design_system/components/secondary_button.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_spacing.dart';
@@ -19,7 +22,6 @@ import '../data/exercise.dart';
 import '../data/exercises_api.dart';
 import 'widgets/exercise_card.dart';
 import 'widgets/exercise_filters.dart';
-import 'widgets/exercise_pill_button.dart';
 
 /// Catálogo de ejercicios: búsqueda, filtros y carga incremental.
 class ExercisesPage extends StatefulWidget {
@@ -48,6 +50,10 @@ class _ExercisesPageState extends State<ExercisesPage> {
   final ScrollController _scrollController = ScrollController();
   bool _loadingMore = false;
   bool _moreError = false;
+
+  /// Falló el pull-to-refresh con datos en pantalla: se conservan y se
+  /// muestra el error en línea (UX-03).
+  bool _refreshError = false;
 
   AsyncState<ExercisePage> _state = const AsyncLoading<ExercisePage>();
 
@@ -90,6 +96,7 @@ class _ExercisesPageState extends State<ExercisesPage> {
       _page = 1;
       _loadingMore = false;
       _moreError = false;
+      _refreshError = false;
       _state = const AsyncLoading<ExercisePage>();
     });
     try {
@@ -112,6 +119,41 @@ class _ExercisesPageState extends State<ExercisesPage> {
     } catch (error, stackTrace) {
       if (!mounted || requestId != _requestId) return;
       setState(() => _state = AsyncError<ExercisePage>(error, stackTrace));
+    }
+  }
+
+  /// Pull-to-refresh: vuelve a pedir la primera página sin vaciar la lista.
+  /// Sin datos en pantalla (carga, vacío o error) equivale a [_load].
+  Future<void> _refresh() async {
+    if (_state is! AsyncData<ExercisePage>) return _load();
+    _searchTimer?.cancel();
+    final requestId = ++_requestId;
+    setState(() {
+      _loadingMore = false;
+      _moreError = false;
+    });
+    try {
+      final result = await _api.fetchPage(
+        query: _searchController.text,
+        bodyPart: _bodyPart,
+        equipment: _equipment,
+        target: _target,
+        page: 1,
+        pageSize: _pageSize,
+      );
+      if (!mounted || requestId != _requestId) return;
+      setState(() {
+        _page = 1;
+        _refreshError = false;
+        _state = result.items.isEmpty
+            ? const AsyncEmpty<ExercisePage>()
+            : AsyncData<ExercisePage>(result);
+      });
+    } on SessionExpiredException {
+      if (mounted && requestId == _requestId) context.go('/login');
+    } catch (_) {
+      if (!mounted || requestId != _requestId) return;
+      setState(() => _refreshError = true);
     }
   }
 
@@ -171,6 +213,12 @@ class _ExercisesPageState extends State<ExercisesPage> {
   /// Al recuperar la red, recarga solo si la última carga falló.
   void _onConnectivityChange(bool online) {
     if (online && mounted && _state is AsyncError) _load();
+  }
+
+  /// La tecla «Buscar» del teclado busca sin esperar el debounce.
+  void _onSearchSubmitted(String _) {
+    setState(() => _page = 1);
+    _load();
   }
 
   void _onSearchChanged(String _) {
@@ -246,12 +294,25 @@ class _ExercisesPageState extends State<ExercisesPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                embedded ? AppSpacing.sm : AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.xs,
+              ),
+              child: PageHeader(
+                title: 'Ejercicios',
+                // Como pestaña raíz del shell no hay a dónde regresar.
+                showBack: !embedded || HomeNavigationShell.canGoBack(context),
+                onBack: _goBack,
+              ),
+            ),
             OfflineBanner(service: _connectivity, onRetry: _load),
-            _header(embedded: embedded),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.md,
-                0,
+                AppSpacing.xs,
                 AppSpacing.md,
                 AppSpacing.sm,
               ),
@@ -261,7 +322,9 @@ class _ExercisesPageState extends State<ExercisesPage> {
                 // El catálogo aún no trae `nameEs`: la búsqueda solo encuentra
                 // nombres en inglés hasta que el seed tenga traducciones.
                 hint: 'Nombre en inglés, p. ej. «squat»',
+                textInputAction: TextInputAction.search,
                 onChanged: _onSearchChanged,
+                onSubmitted: _onSearchSubmitted,
               ),
             ),
             Padding(
@@ -279,29 +342,51 @@ class _ExercisesPageState extends State<ExercisesPage> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.md,
-                  AppSpacing.sm,
+                  AppSpacing.xs,
                   AppSpacing.md,
                   0,
                 ),
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: ExercisePillButton(
+                  child: SecondaryButton(
                     key: const Key('exercises-clear-filters'),
                     icon: Icons.filter_alt_off_outlined,
                     label: 'Limpiar filtros',
+                    size: SecondaryButtonSize.compact,
                     onPressed: _clearFilters,
                   ),
                 ),
               ),
+            if (_refreshError && _state is AsyncData<ExercisePage>)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.xs,
+                  AppSpacing.md,
+                  0,
+                ),
+                child: RemoteErrorView(
+                  compact: true,
+                  icon: Icons.cloud_off_rounded,
+                  title: 'No se pudo actualizar',
+                  message: 'Mostramos la última lista cargada.',
+                  onRetry: () => unawaited(_refresh()),
+                ),
+              ),
             const SizedBox(height: AppSpacing.sm),
             Expanded(
-              child: AsyncStateView<ExercisePage>(
-                state: _state,
-                onRetry: _load,
-                loadingMessage: 'Cargando ejercicios…',
-                emptyBuilder: _empty,
-                errorBuilder: (error, _) => _error(error),
-                dataBuilder: _results,
+              child: AppRefreshIndicator(
+                onRefresh: _refresh,
+                child: AsyncStateView<ExercisePage>(
+                  state: _state,
+                  onRetry: _load,
+                  loadingBuilder: () => _refreshable(
+                    const RemoteLoadingView(message: 'Cargando ejercicios…'),
+                  ),
+                  emptyBuilder: _empty,
+                  errorBuilder: (error, _) => _error(error),
+                  dataBuilder: _results,
+                ),
               ),
             ),
           ],
@@ -314,38 +399,22 @@ class _ExercisesPageState extends State<ExercisesPage> {
     return AppScaffoldTemplate(body: SafeArea(child: content));
   }
 
-  Widget _header({required bool embedded}) {
-    final showBack = !embedded || HomeNavigationShell.canGoBack(context);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        showBack ? AppSpacing.xs : AppSpacing.md,
-        embedded ? AppSpacing.sm : AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.sm,
-      ),
-      child: Row(
-        children: [
-          if (showBack) ...[
-            IconButton(
-              onPressed: _goBack,
-              tooltip: 'Volver',
-              icon: const Icon(
-                Icons.arrow_back,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-          ],
-          Expanded(child: Text('Ejercicios', style: AppTypography.pageTitle)),
-        ],
-      ),
-    );
-  }
+  /// Los estados sin lista también aceptan pull-to-refresh.
+  static Widget _refreshable(Widget state) => PullToRefreshFill(
+    padding: const EdgeInsets.all(AppSpacing.md),
+    child: state,
+  );
 
   Widget _results(ExercisePage page) {
     return ListView.builder(
       controller: _scrollController,
-      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, 28),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.lg,
+      ),
       itemCount: page.items.length + 2,
       itemBuilder: (context, index) {
         if (index == 0) {
@@ -388,57 +457,30 @@ class _ExercisesPageState extends State<ExercisesPage> {
       total == 1 ? '1 resultado' : '$total resultados';
 
   Widget _empty() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              _hasFilters
-                  ? 'No encontramos ejercicios con esos filtros.'
-                  : 'El catálogo todavía no tiene ejercicios.',
-              textAlign: TextAlign.center,
-              style: AppTypography.body.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-            if (_hasFilters) ...[
-              const SizedBox(height: AppSpacing.sm),
-              ExercisePillButton(
-                icon: Icons.filter_alt_off_outlined,
-                label: 'Limpiar filtros',
-                onPressed: _clearFilters,
-              ),
-            ],
-          ],
-        ),
+    return _refreshable(
+      RemoteEmptyView(
+        icon: _hasFilters
+            ? Icons.search_off_rounded
+            : Icons.fitness_center_rounded,
+        title: _hasFilters ? 'Sin resultados' : 'Sin ejercicios',
+        message: _hasFilters
+            ? 'No encontramos ejercicios con esos filtros.'
+            : 'El catálogo todavía no tiene ejercicios.',
+        actionLabel: _hasFilters ? 'Limpiar filtros' : null,
+        onAction: _hasFilters ? _clearFilters : null,
       ),
     );
   }
 
   Widget _error(Object error) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              error is AuthApiException ? error.message : 'No se pudo conectar',
-              textAlign: TextAlign.center,
-              style: AppTypography.body.copyWith(color: AppColors.dangerText),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            TextButton(
-              onPressed: _load,
-              child: const Text(
-                'Reintentar',
-                style: TextStyle(color: AppColors.textSecondary),
-              ),
-            ),
-          ],
-        ),
+    return _refreshable(
+      RemoteErrorView(
+        icon: Icons.cloud_off_rounded,
+        title: 'No se pudo cargar el catálogo',
+        message: error is AuthApiException
+            ? error.message
+            : apiNetworkErrorMessage,
+        onRetry: _load,
       ),
     );
   }
@@ -457,13 +499,8 @@ class _LoadMoreProgress extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const SizedBox.square(
-              dimension: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.2,
-                color: AppColors.accentWhite,
-              ),
-            ),
+            // El texto ya se anuncia en la región viva.
+            const RemoteLoadingIndicator(size: 18, semanticLabel: null),
             const SizedBox(width: AppSpacing.sm),
             Text(
               'Cargando más ejercicios…',
@@ -491,14 +528,16 @@ class _LoadMoreError extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            'No pudimos cargar más ejercicios.',
+            'No se pudieron cargar más ejercicios.',
             textAlign: TextAlign.center,
             style: AppTypography.body.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: AppSpacing.xs),
-          ExercisePillButton(
+          SecondaryButton(
             icon: Icons.refresh_rounded,
-            label: 'Reintentar carga de ejercicios',
+            label: 'Reintentar',
+            semanticLabel: 'Reintentar carga de ejercicios',
+            size: SecondaryButtonSize.compact,
             onPressed: onRetry,
           ),
         ],

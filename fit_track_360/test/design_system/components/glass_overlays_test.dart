@@ -279,5 +279,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(retries, 1);
     });
+
+    testWidgets('con acción y persist: false expira solo', (tester) async {
+      await tester.pumpWidget(
+        dsLauncher(
+          (context) => showAppSnackBar(
+            context,
+            message: 'Notificación eliminada.',
+            actionLabel: 'Deshacer',
+            onAction: () {},
+            persist: false,
+          ),
+        ),
+      );
+      await tester.tap(find.text('ABRIR'));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<SnackBar>(find.byType(SnackBar)).persist, isFalse);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Notificación eliminada.'), findsNothing);
+    });
   });
 }

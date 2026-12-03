@@ -220,10 +220,15 @@ class FakeReminderService implements ReminderService {
   FakeReminderService({
     this.supported = true,
     this.permission = ReminderPermission.granted,
-  });
+    ReminderPermission? status,
+  }) : status = status ?? permission;
 
   bool supported;
   ReminderPermission permission;
+
+  /// Estado que devuelve [checkPermission] (sin preguntar).
+  ReminderPermission status;
+  int checks = 0;
   int requests = 0;
   int scheduled = 0;
   int cancelled = 0;
@@ -233,8 +238,15 @@ class FakeReminderService implements ReminderService {
   Future<bool> isSupported() async => supported;
 
   @override
+  Future<ReminderPermission> checkPermission() async {
+    checks++;
+    return status;
+  }
+
+  @override
   Future<ReminderPermission> requestPermission() async {
     requests++;
+    status = permission;
     return permission;
   }
 
@@ -251,20 +263,38 @@ class FakeReminderService implements ReminderService {
 }
 
 class FakeBiometricService implements BiometricService {
-  FakeBiometricService({this.available = true, this.succeeds = true});
+  FakeBiometricService({
+    bool available = true,
+    bool succeeds = true,
+    BiometricAvailability? availability,
+    BiometricResult? result,
+  }) : state =
+           availability ??
+           (available
+               ? BiometricAvailability.available
+               : BiometricAvailability.unsupported),
+       result =
+           result ??
+           (succeeds ? BiometricResult.success : BiometricResult.failed);
 
-  bool available;
-  bool succeeds;
+  BiometricAvailability state;
+  BiometricResult result;
   int attempts = 0;
+  int settingsOpened = 0;
+  final reasons = <String>[];
 
   @override
-  Future<bool> isAvailable() async => available;
+  Future<BiometricAvailability> availability() async => state;
 
   @override
-  Future<bool> authenticate({required String reason}) async {
+  Future<BiometricResult> authenticate({required String reason}) async {
     attempts++;
-    return succeeds;
+    reasons.add(reason);
+    return result;
   }
+
+  @override
+  Future<void> openSystemSettings() async => settingsOpened++;
 }
 
 class FakeSessionStorage implements SessionStorage {

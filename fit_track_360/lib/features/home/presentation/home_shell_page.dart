@@ -7,9 +7,14 @@ import 'package:go_router/go_router.dart';
 import '../../../core/async_state.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/connectivity_service.dart';
+import '../../../core/notifications/local_reminder_service.dart';
+import '../../../core/notifications/reminder_service.dart';
 import '../../../core/session_storage.dart';
 import '../../../core/widgets/offline_banner.dart';
+import '../../../design_system/components/secondary_button.dart';
+import '../../../design_system/components/status_banner.dart';
 import '../../../design_system/tokens/app_colors.dart';
+import '../../../design_system/tokens/app_spacing.dart';
 import '../../notifications/data/push_device_lifecycle_service.dart';
 import '../../notifications/presentation/notifications_scope.dart';
 import '../../notifications/presentation/push_device_scope.dart';
@@ -44,6 +49,8 @@ class HomeShellPage extends StatefulWidget {
     this.stepsSensor,
     this.pushDeviceService,
     this.utcOffsetSync,
+    this.reminderService,
+    this.clock,
   });
 
   /// Dependencias sustituibles en pruebas; por defecto usa las reales.
@@ -56,6 +63,12 @@ class HomeShellPage extends StatefulWidget {
 
   /// Envía el desfase UTC del dispositivo a la configuración (A-13).
   final UtcOffsetSync? utcOffsetSync;
+
+  /// Recordatorio diario (P3); inyectable en pruebas.
+  final ReminderService? reminderService;
+
+  /// Hora actual; inyectable en pruebas del recordatorio dentro de la app.
+  final DateTime Function()? clock;
 
   @override
   State<HomeShellPage> createState() => _HomeShellPageState();
@@ -80,8 +93,22 @@ class _HomeShellPageState extends State<HomeShellPage>
   ValueListenable<int>? _shellTab;
   int? _lastShellTab;
 
+  late final ReminderService _reminders =
+      widget.reminderService ?? LocalReminderService();
+
   String? _displayName;
   bool _loadingProfile = false;
+
+  /// Recordatorio activo en Perfil (`notificationsEnabled`).
+  bool _reminderEnabled = false;
+
+  /// Permiso de notificaciones cuando el recordatorio está activo y el
+  /// sistema no deja mostrarlo; `null` si no hay que avisar (P3).
+  ReminderPermission? _inAppReminder;
+  bool _inAppReminderDismissed = false;
+
+  /// El aviso diario ya se reprogramó en esta apertura de la app.
+  bool _reminderScheduled = false;
 
   /// Evita navegar dos veces a login cuando perfil y dashboard expiran juntos.
   bool _redirectingToLogin = false;
@@ -165,6 +192,8 @@ class _HomeShellPageState extends State<HomeShellPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(_utcOffsetSync.sync());
+      // Pudo volver de los ajustes del sistema con otro permiso.
+      unawaited(_checkReminder());
     }
   }
 
@@ -195,6 +224,8 @@ class _HomeShellPageState extends State<HomeShellPage>
       final profile = await _api.me();
       if (!mounted) return;
       setState(() => _displayName = profile.displayName);
+      _reminderEnabled = profile.notificationsEnabled;
+      unawaited(_checkReminder());
       // A-13: los recordatorios usan el mismo día local que este dashboard.
       unawaited(_utcOffsetSync.syncFromProfile(profile.utcOffsetMinutes));
       if (syncPush) {
@@ -207,6 +238,78 @@ class _HomeShellPageState extends State<HomeShellPage>
     } finally {
       _loadingProfile = false;
     }
+  }
+
+  /// P3 sin permiso: el recordatorio se muestra aquí al abrir la app
+  /// (degradación) y se informa que las notificaciones están apagadas en el
+  /// sistema (regla 5). Con permiso, se asegura que el aviso diario esté
+  /// programado (por ejemplo, tras activarlo en los ajustes).
+  Future<void> _checkReminder() async {
+    ReminderPermission? inApp;
+    if (_reminderEnabled) {
+      try {
+        if (await _reminders.isSupported()) {
+          final permission = await _reminders.checkPermission();
+          if (permission == ReminderPermission.granted) {
+            if (!_reminderScheduled) {
+              _reminderScheduled = true;
+              await _reminders.scheduleDaily(
+                hour: reminderHour,
+                minute: reminderMinute,
+              );
+            }
+          } else {
+            _reminderScheduled = false;
+            // Igual que la notificación: solo a la hora del recordatorio o
+            // después, el mismo día.
+            final now = (widget.clock ?? DateTime.now)();
+            final due =
+                now.hour > reminderHour ||
+                (now.hour == reminderHour && now.minute >= reminderMinute);
+            if (due) inApp = permission;
+          }
+        }
+      } catch (_) {
+        // Sin plugin no hay aviso que mostrar.
+      }
+    }
+    if (!mounted || inApp == _inAppReminder) return;
+    setState(() => _inAppReminder = inApp);
+  }
+
+  Widget _inAppReminderBanner(ReminderPermission permission) {
+    final permanent = permission == ReminderPermission.permanentlyDenied;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.base),
+      child: StatusBanner(
+        key: const Key('home-in-app-reminder'),
+        variant: StatusBannerVariant.warning,
+        icon: Icons.notifications_off_outlined,
+        title: 'Recordatorio diario',
+        message:
+            'Registra tu entrenamiento o tu comida de hoy para mantener tu '
+            'constancia. Las notificaciones de FitTrack360 están apagadas en '
+            'el sistema, por eso te lo recordamos aquí.',
+        action: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (permanent)
+              SecondaryButton(
+                label: 'Abrir ajustes',
+                expand: true,
+                onPressed: () => unawaited(_reminders.openSystemSettings()),
+              ),
+            if (permanent) const SizedBox(height: AppSpacing.xs),
+            SecondaryButton(
+              label: 'Entendido',
+              expand: true,
+              onPressed: () => setState(() => _inAppReminderDismissed = true),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _syncPushSilently(bool notificationsEnabled) async {
@@ -266,6 +369,9 @@ class _HomeShellPageState extends State<HomeShellPage>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (_inAppReminder case final permission?
+                            when !_inAppReminderDismissed)
+                          _inAppReminderBanner(permission),
                         HomeDashboardContent(
                           displayName: _displayName,
                           nutritionStatus: _blockStatus(_dashboard.nutrition),

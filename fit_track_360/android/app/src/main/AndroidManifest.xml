@@ -15,6 +15,13 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <!-- O5: pasos del día (ACTIVITY_RECOGNITION / pedometer). -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION"/>
+    <!-- PERM-01 (#344): mínimo privilegio sobre el manifiesto fusionado de release.
+         flutter_local_notifications agrega VIBRATE para patrones de vibración propios;
+         el recordatorio usa la vibración por defecto del canal, que no lo necesita.
+         El resto de lo que agregan los plugins está justificado en docs/permisos.md. -->
+    <uses-permission
+        android:name="android.permission.VIBRATE"
+        tools:node="remove"/>
     <!-- O7: el selector de contactos del sistema y url_launcher no necesitan
          permisos. Se quitan por si algún plugin los agrega al manifiesto fusionado. -->
     <uses-permission

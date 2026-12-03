@@ -60,7 +60,8 @@ class DashboardStepsCard extends StatelessWidget {
 
   static const permissionExplanation =
       'Para mostrar tus pasos de hoy, FitTrack360 lee el sensor de actividad '
-      'física del teléfono. El conteo se queda en tu dispositivo.';
+      'física del teléfono. El conteo se queda en tu dispositivo. Si no lo '
+      'permites, el resto de Inicio funciona igual.';
 
   static String unavailableMessageFor(StepsUnavailableReason? reason) {
     return switch (reason) {

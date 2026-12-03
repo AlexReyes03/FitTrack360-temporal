@@ -115,6 +115,7 @@ void main() {
             pickCheckInPhoto: (_) async =>
                 XFile('/tmp/image_picker_3F2A9C1E-0B7D.jpg'),
             requestCameraPermission: () async => PermissionStatus.granted,
+            cameraPermissionStatus: () async => PermissionStatus.granted,
           ),
         ),
       );
@@ -636,6 +637,7 @@ void main() {
           home: ProgressShellPage(
             viewModel: vm,
             requestCameraPermission: () async => PermissionStatus.granted,
+            cameraPermissionStatus: () async => PermissionStatus.granted,
             pickCheckInPhoto: (source) async {
               sources.add(source);
               return XFile('/tmp/selfie.jpg');
@@ -667,6 +669,46 @@ void main() {
           home: ProgressShellPage(
             viewModel: vm,
             requestCameraPermission: () async => PermissionStatus.denied,
+            cameraPermissionStatus: () async => PermissionStatus.denied,
+            pickCheckInPhoto: (_) async {
+              picks++;
+              return null;
+            },
+          ),
+        ),
+      );
+      await openPhotoSheet(tester);
+      await tester.tap(find.text('Cámara'));
+      await tester.pumpAndSettle();
+      // Pantalla previa (regla 2) antes del diálogo del sistema.
+      expect(find.text('¿Usar la cámara?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('permission-rationale-continue')));
+      await tester.pumpAndSettle();
+
+      expect(picks, 0);
+      expect(find.textContaining('Permiso de cámara denegado'), findsOneWidget);
+    });
+
+    testWidgets('denegado para siempre: avisa y ofrece «Abrir ajustes»', (
+      tester,
+    ) async {
+      final vm = ProgressViewModel(photos: FakeProgressPhotosRepository());
+      addTearDown(vm.dispose);
+      var picks = 0;
+      var settings = 0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ProgressShellPage(
+            viewModel: vm,
+            requestCameraPermission: () async =>
+                PermissionStatus.permanentlyDenied,
+            cameraPermissionStatus: () async =>
+                PermissionStatus.permanentlyDenied,
+            openSettings: () async {
+              settings++;
+              return true;
+            },
             pickCheckInPhoto: (_) async {
               picks++;
               return null;
@@ -678,8 +720,15 @@ void main() {
       await tester.tap(find.text('Cámara'));
       await tester.pumpAndSettle();
 
+      expect(find.text('¿Usar la cámara?'), findsNothing);
       expect(picks, 0);
-      expect(find.textContaining('Permiso de cámara denegado'), findsOneWidget);
+      expect(
+        find.textContaining('La cámara está desactivada para FitTrack360'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Abrir ajustes'));
+      await tester.pumpAndSettle();
+      expect(settings, 1);
     });
 
     testWidgets('«Eliminar» descarta la foto elegida', (tester) async {

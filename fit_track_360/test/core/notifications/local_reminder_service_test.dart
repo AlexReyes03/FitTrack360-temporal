@@ -36,6 +36,11 @@ class FakeNotificationsPlugin implements NotificationsPlugin {
   @override
   Future<bool> requestIosAuthorization() async => iosGranted;
 
+  PermissionStatus currentStatus = PermissionStatus.denied;
+
+  @override
+  Future<PermissionStatus> permissionStatus() async => currentStatus;
+
   @override
   Future<void> scheduleDaily({
     required int id,
@@ -199,6 +204,31 @@ void main() {
         nextDailyInstance(now, 12, 0),
         tz.TZDateTime.utc(2026, 11, 11, 12, 0),
       );
+    });
+  });
+
+  group('P3-7 checkPermission no pregunta y conserva los tres estados', () {
+    final casos = {
+      PermissionStatus.granted: ReminderPermission.granted,
+      PermissionStatus.provisional: ReminderPermission.granted,
+      PermissionStatus.denied: ReminderPermission.denied,
+      PermissionStatus.permanentlyDenied: ReminderPermission.permanentlyDenied,
+      PermissionStatus.restricted: ReminderPermission.permanentlyDenied,
+    };
+    for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+      casos.forEach((estado, esperado) {
+        test('${platform.name}: $estado -> $esperado', () async {
+          plugin.currentStatus = estado;
+          final reminders = service(plugin, platform: platform);
+          expect(await reminders.checkPermission(), esperado);
+        });
+      });
+    }
+
+    test('en web responde denegado sin tocar el plugin', () async {
+      final reminders = service(plugin, isWeb: true);
+      expect(await reminders.checkPermission(), ReminderPermission.denied);
+      expect(plugin.initializeCalls, 0);
     });
   });
 }

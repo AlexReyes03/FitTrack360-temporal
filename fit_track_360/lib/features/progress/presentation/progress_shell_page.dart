@@ -11,6 +11,8 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../../core/network/api_client.dart';
 import '../../auth/data/auth_api.dart';
 import '../../../core/network/connectivity_service.dart';
+import '../../../core/permissions/permission_flow.dart';
+import '../../../core/permissions/permission_rationale.dart';
 import '../../../design_system/components/app_snack_bar.dart';
 import '../../../design_system/components/status_banner.dart';
 import '../data/progress_metrics_api.dart';
@@ -36,6 +38,8 @@ class ProgressShellPage extends StatefulWidget {
     this.apiClient,
     this.pickCheckInPhoto,
     this.requestCameraPermission,
+    this.cameraPermissionStatus,
+    this.openSettings,
     this.photoSession,
     this.photoLoader,
     this.connectivityService,
@@ -45,6 +49,12 @@ class ProgressShellPage extends StatefulWidget {
   final ApiClient? apiClient;
   final PickCheckInPhoto? pickCheckInPhoto;
   final RequestCameraPermission? requestCameraPermission;
+
+  /// Estado del permiso de cámara sin preguntar (decide la pantalla previa).
+  final RequestCameraPermission? cameraPermissionStatus;
+
+  /// Abre los ajustes de la app en el sistema; inyectable en pruebas.
+  final Future<bool> Function()? openSettings;
 
   /// Fotos de la sesión compartidas con `/app/foto`. Por defecto el registro
   /// global de la app; solo se usa si el shell crea su propio ViewModel.
@@ -142,14 +152,35 @@ class _ProgressShellPageState extends State<ProgressShellPage> {
     if (source == null || !mounted) return;
 
     if (source == ImageSource.camera) {
-      final status =
-          await (widget.requestCameraPermission ?? Permission.camera.request)();
+      final outcome = await requestPermissionInContext(
+        context: context,
+        rationale: PermissionRationales.camera,
+        status: widget.cameraPermissionStatus ?? () => Permission.camera.status,
+        request: widget.requestCameraPermission ?? Permission.camera.request,
+      );
       if (!mounted) return;
-      if (!status.isGranted && !status.isLimited) {
-        _showSnack(
-          'Permiso de cámara denegado. Puedes elegir una foto de la galería.',
-        );
-        return;
+      switch (outcome) {
+        case PermissionOutcome.granted:
+          break;
+        case PermissionOutcome.dismissed:
+          return;
+        case PermissionOutcome.denied:
+          _showSnack(
+            'Permiso de cámara denegado. Puedes elegir una foto de la galería.',
+          );
+          return;
+        case PermissionOutcome.permanentlyDenied:
+          showAppSnackBar(
+            context,
+            message:
+                'La cámara está desactivada para FitTrack360. Actívala en '
+                'los ajustes del sistema o elige una foto de la galería.',
+            variant: StatusBannerVariant.warning,
+            actionLabel: 'Abrir ajustes',
+            onAction: () => (widget.openSettings ?? openAppSettings)(),
+            duration: const Duration(seconds: 8),
+          );
+          return;
       }
     }
 

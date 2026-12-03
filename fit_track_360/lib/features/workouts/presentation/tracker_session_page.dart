@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/connectivity_service.dart';
+import '../../../core/permissions/permission_rationale.dart';
+import '../../../core/widgets/permission_denied_notice.dart';
 import '../../../core/widgets/guarded_pop_scope.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../design_system/components/app_snack_bar.dart';
@@ -28,6 +30,7 @@ import 'tracker_page.dart';
 import 'tracker_view_model.dart';
 import 'widgets/exercise_instructions_sheet.dart';
 import 'widgets/exercise_picker_sheet.dart';
+import 'widgets/tracker_location_section.dart';
 import 'widgets/workout_dialogs.dart';
 
 /// Ruta del tracker («Iniciar entrenamiento»). Igual a `appTrackerPath` del router.
@@ -226,6 +229,74 @@ class _TrackerSessionPageState extends State<TrackerSessionPage> {
   Widget _offlineBanner() =>
       OfflineBanner(service: _connectivity, onRetry: _retryAfterOffline);
 
+  /// P2: pantalla previa solo si el sistema va a preguntar. Con el permiso ya
+  /// negado para siempre o el GPS apagado se pide la ubicación directo para
+  /// que el aviso explique cómo activarla.
+  Future<void> _requestGps() async {
+    final vm = _viewModel;
+    if (vm == null || vm.locatingGps) return;
+    final access = await vm.checkLocationAccess();
+    if (!mounted || _viewModel != vm) return;
+    if (access == TrackerLocationAccess.needsPrompt) {
+      final accepted = await showPermissionRationaleDialog(
+        context,
+        PermissionRationales.location,
+      );
+      if (!accepted || !mounted || _viewModel != vm) return;
+    }
+    await vm.requestGpsLocation();
+  }
+
+  /// Aviso de P2 según el motivo: qué pasó, alternativa manual y la acción
+  /// que lo resuelve (ajustes de la app, ajustes de ubicación o reintentar).
+  Widget? _locationNotice(TrackerViewModel vm) {
+    final issue = vm.locationIssue;
+    if (issue == null || vm.locationMode != TrackerLocationMode.gps) {
+      return null;
+    }
+    final (title, message, secondaryLabel, onSecondary) = switch (issue) {
+      TrackerLocationIssue.serviceDisabled => (
+        'Ubicación apagada',
+        'Activa la ubicación del dispositivo para usar el GPS, o escribe la '
+            'zona a mano.',
+        'Activar ubicación',
+        vm.openSystemLocationSettings,
+      ),
+      TrackerLocationIssue.denied => (
+        'Permiso de ubicación denegado',
+        'Puedes escribir la zona a mano, guardar sin ubicación o volver a '
+            'intentarlo y permitir el acceso.',
+        'Reintentar',
+        _requestGps,
+      ),
+      TrackerLocationIssue.permanentlyDenied => (
+        'Permiso de ubicación denegado',
+        'El sistema ya no pregunta por la ubicación. Para usar el GPS, toca '
+            '«Abrir ajustes» y permite la ubicación para FitTrack360. '
+            'Mientras, escribe la zona a mano.',
+        'Abrir ajustes',
+        vm.openLocationAppSettings,
+      ),
+      TrackerLocationIssue.unavailable => (
+        'Sin ubicación',
+        'No se pudo obtener tu ubicación a tiempo. Escribe la zona a mano o '
+            'vuelve a intentarlo.',
+        'Reintentar',
+        _requestGps,
+      ),
+    };
+    return PermissionDeniedNotice(
+      key: const Key('tracker-location-notice'),
+      title: title,
+      message: message,
+      icon: Icons.location_off_outlined,
+      actionLabel: 'Escribir la zona',
+      onAction: vm.useManualZone,
+      secondaryActionLabel: secondaryLabel,
+      onSecondaryAction: () => onSecondary(),
+    );
+  }
+
   void _openInstructions() {
     showExerciseInstructionsSheet(
       context,
@@ -344,6 +415,11 @@ class _TrackerSessionPageState extends State<TrackerSessionPage> {
       notesError: vm.notesError,
       locationMode: vm.locationMode,
       gpsStatusLabel: vm.gpsStatusLabel,
+      locationNotice: _locationNotice(vm),
+      hasGpsLocation:
+          vm.locationMode == TrackerLocationMode.gps &&
+          vm.capturedLocation != null,
+      onClearGps: vm.clearGpsLocation,
       manualZoneController: _manualZoneController,
       isFinishing: finishing,
       banner: _offlineBanner(),
@@ -370,7 +446,7 @@ class _TrackerSessionPageState extends State<TrackerSessionPage> {
       onAddSet: vm.addSet,
       onNotesChanged: vm.updateNotes,
       onLocationModeChanged: vm.setLocationMode,
-      onRequestGps: vm.requestGpsLocation,
+      onRequestGps: vm.locatingGps ? null : _requestGps,
       onManualZoneChanged: vm.updateManualZone,
       onFinishSession: _finish,
     );

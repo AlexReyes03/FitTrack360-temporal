@@ -1,0 +1,104 @@
+# Compose de producción (NUBE-01). Vive en el servidor como
+# /opt/fittrack/docker-compose.yml; lo copia deploy/deploy.sh.
+#
+# - Solo Caddy publica puertos (80 y 443). Postgres y la API no tienen puertos
+#   en el host: hablan por la red interna de Docker.
+# - Las imágenes se construyen en la Mac (linux/amd64) y se cargan con
+#   docker load; aquí no se compila nada (t3.micro tiene 1 GB de RAM).
+# - Límites de memoria pensados para 1 GB de RAM + 2 GB de swap.
+# - Secretos: /opt/fittrack/.env (chmod 600), nunca en el repositorio.
+
+name: fittrack
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  postgres:
+    <<: *hardening
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fittrack}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en /opt/fittrack/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-fittrack_db}
+    command: ['postgres', '-c', 'shared_buffers=64MB', '-c', 'max_connections=30']
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    mem_limit: 256m
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-fittrack} -d ${POSTGRES_DB:-fittrack_db}']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Corre una vez en cada despliegue: prisma migrate deploy + seed idempotente.
+  migrate:
+    image: fittrack-api-migrate:current
+    env_file: .env
+    environment:
+      NODE_ENV: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 512m
+    restart: 'no'
+    security_opt:
+      - no-new-privileges:true
+
+  api:
+    <<: *hardening
+    image: fittrack-api:current
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      # Detrás de Caddy (un salto): req.ip sale de X-Forwarded-For (A-08).
+      TRUST_PROXY: '1'
+      NODE_OPTIONS: --max-old-space-size=256
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    mem_limit: 384m
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/v1/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  caddy:
+    <<: *hardening
+    image: caddy:2.10-alpine
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      DOMAIN: ${DOMAIN:?Define DOMAIN en /opt/fittrack/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    mem_limit: 128m
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

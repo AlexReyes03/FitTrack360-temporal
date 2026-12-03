@@ -8,7 +8,16 @@ En el simulador de iOS usa `http://127.0.0.1:3000` en una copia local, no en el 
 flutter run --dart-define-from-file=env/example.json
 ```
 
-Para otra URL, copia el example a `env/local.json` (no se versiona) y pásalo con `--dart-define-from-file=env/local.json`. Sin API keys; HTTPS queda para cuando el API esté en la nube.
+Para otra URL, copia el example a `env/local.json` (no se versiona) y pásalo con `--dart-define-from-file=env/local.json`. Sin API keys.
+
+Para la API desplegada en AWS (HTTPS) usa `env/prod.json`, que sí se versiona porque solo trae la URL pública:
+
+```bash
+flutter run --release --dart-define-from-file=env/prod.json
+flutter build apk --release --dart-define-from-file=env/prod.json
+```
+
+Detalles del servidor en [docs/despliegue.md](../docs/despliegue.md).
 
 ## Build de release de Android
 

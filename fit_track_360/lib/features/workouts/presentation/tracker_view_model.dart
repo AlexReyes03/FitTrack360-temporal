@@ -30,11 +30,16 @@ class TrackerEditableSet {
     this.previousReference,
     this.hasWeightError = false,
     this.hasRepsError = false,
+    this.presetWeightKg,
   });
 
   final String id;
   int order;
   String weightText;
+
+  /// Kg precargados (rutina o sesión repetida). [weightText] los muestra
+  /// redondeados; si no se cambia el texto se guardan con su precisión.
+  final double? presetWeightKg;
   String repsText;
   bool completed;
   PreviousSetReference? previousReference;
@@ -374,6 +379,7 @@ class TrackerViewModel extends ChangeNotifier {
             final kg? => units.weightInput(kg),
             null => '',
           },
+          presetWeightKg: planned.isEmpty ? null : planned[i].weightKg,
           repsText: planned.isEmpty ? '' : planned[i].repsText,
           previousReference: _referenceFor(plan.exerciseId, i + 1),
         ),
@@ -685,7 +691,12 @@ class TrackerViewModel extends ChangeNotifier {
           TrackerFinishSet(
             exerciseId: slot.plan.exerciseId,
             order: payloadSets.length + 1,
-            weightKg: units.parseWeightToKg(set.weightText) ?? 0,
+            weightKg:
+                units.weightInputToKg(
+                  set.weightText,
+                  originalKg: set.presetWeightKg,
+                ) ??
+                0,
             reps: int.parse(set.repsText.trim()),
           ),
         );

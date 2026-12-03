@@ -26,8 +26,10 @@ abstract final class WorkoutInputFormatters {
 /// Campo numérico con stepper −/+ del tracker y del editor de series.
 ///
 /// Muestra [errorText] bajo el campo y pinta el borde en rojo; así cada campo
-/// indica su propio error en lugar de un mensaje global.
-class WorkoutStepperField extends StatelessWidget {
+/// indica su propio error en lugar de un mensaje global. Al enfocarlo se
+/// selecciona todo el texto: escribir reemplaza el valor precargado (p. ej.
+/// el «0» del peso) en vez de añadirse a él («0100»).
+class WorkoutStepperField extends StatefulWidget {
   const WorkoutStepperField({
     super.key,
     required this.label,
@@ -60,8 +62,43 @@ class WorkoutStepperField extends StatelessWidget {
   final VoidCallback? onIncrement;
 
   @override
+  State<WorkoutStepperField> createState() => _WorkoutStepperFieldState();
+}
+
+class _WorkoutStepperFieldState extends State<WorkoutStepperField> {
+  final _focusNode = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_selectAllOnFocus);
+  }
+
+  @override
+  void dispose() {
+    _focusNode
+      ..removeListener(_selectAllOnFocus)
+      ..dispose();
+    super.dispose();
+  }
+
+  /// Tras el toque que enfoca el campo (que coloca el cursor), selecciona
+  /// todo el texto en el siguiente cuadro.
+  void _selectAllOnFocus() {
+    if (!_focusNode.hasFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_focusNode.hasFocus) return;
+      final controller = widget.controller;
+      controller.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: controller.text.length,
+      );
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final showError = hasError || errorText != null;
+    final showError = widget.hasError || widget.errorText != null;
     final borderColor = showError
         ? AppColors.dangerBorder
         : AppColors.inputBorder;
@@ -71,7 +108,7 @@ class WorkoutStepperField extends StatelessWidget {
       children: [
         ExcludeSemantics(
           child: Text(
-            label,
+            widget.label,
             style: AppTypography.body.copyWith(
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -84,20 +121,21 @@ class WorkoutStepperField extends StatelessWidget {
           children: [
             TrackerIconControl(
               icon: Icons.remove_rounded,
-              tooltip: decrementTooltip,
-              onPressed: onDecrement,
+              tooltip: widget.decrementTooltip,
+              onPressed: widget.onDecrement,
             ),
             const SizedBox(width: 6),
             Expanded(
               child: Semantics(
-                label: label,
+                label: widget.label,
                 child: TextField(
-                  key: fieldKey,
-                  controller: controller,
-                  keyboardType: keyboardType,
-                  inputFormatters: inputFormatters,
+                  key: widget.fieldKey,
+                  controller: widget.controller,
+                  focusNode: _focusNode,
+                  keyboardType: widget.keyboardType,
+                  inputFormatters: widget.inputFormatters,
                   textAlign: TextAlign.center,
-                  onChanged: onChanged,
+                  onChanged: widget.onChanged,
                   style: AppTypography.cardTitle.copyWith(
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -130,15 +168,15 @@ class WorkoutStepperField extends StatelessWidget {
             const SizedBox(width: 6),
             TrackerIconControl(
               icon: Icons.add_rounded,
-              tooltip: incrementTooltip,
-              onPressed: onIncrement,
+              tooltip: widget.incrementTooltip,
+              onPressed: widget.onIncrement,
             ),
           ],
         ),
-        if (errorText != null) ...[
+        if (widget.errorText != null) ...[
           const SizedBox(height: 4),
           Text(
-            errorText!,
+            widget.errorText!,
             style: AppTypography.body.copyWith(
               fontSize: 12,
               height: 1.3,

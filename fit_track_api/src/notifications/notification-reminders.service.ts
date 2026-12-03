@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { NotificationType, Prisma } from '@prisma/client';
+import { NotificationType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
-  NotificationEventsService,
+  reminderDay,
+  reminderDedupeKey,
   type ReminderCategory,
-} from './notification-events.service';
+} from './domain/reminder-day';
+import { NotificationEventsService } from './notification-events.service';
 
 export const REMINDER_CATEGORIES: readonly ReminderCategory[] = [
   'workout',
@@ -13,60 +15,11 @@ export const REMINDER_CATEGORIES: readonly ReminderCategory[] = [
 ] as const;
 
 export interface DailyReminderRunSummary {
-  utcDate: string;
+  /** Instante de referencia de la corrida (ISO). Cada usuario usa su día local. */
+  referenceDate: string;
   evaluatedUsers: number;
   createdCount: number;
   createdByCategory: Record<ReminderCategory, number>;
-}
-
-interface UtcDayWindow {
-  start: Date;
-  end: Date;
-  dateKey: string;
-}
-
-function utcDayWindow(referenceDate: Date): UtcDayWindow {
-  const start = new Date(
-    Date.UTC(
-      referenceDate.getUTCFullYear(),
-      referenceDate.getUTCMonth(),
-      referenceDate.getUTCDate(),
-      0,
-      0,
-      0,
-      0,
-    ),
-  );
-  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
-  const dateKey = start.toISOString().slice(0, 10);
-  return { start, end, dateKey };
-}
-
-function extractReminderCategory(
-  metadata: Prisma.JsonValue | null | undefined,
-  dateKey: string,
-): ReminderCategory | null {
-  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
-    return null;
-  }
-  const record = metadata as Record<string, unknown>;
-  const category = record['category'];
-  if (
-    category === 'workout' ||
-    category === 'meals' ||
-    category === 'biometrics'
-  ) {
-    return category;
-  }
-  const dedupeKey = record['dedupeKey'];
-  if (typeof dedupeKey === 'string') {
-    for (const candidate of REMINDER_CATEGORIES) {
-      if (dedupeKey === `${candidate}:${dateKey}`) {
-        return candidate;
-      }
-    }
-  }
-  return null;
 }
 
 /**
@@ -78,7 +31,13 @@ function extractReminderCategory(
  *
  * Reglas:
  * - Gate P3 estricto: solo dispara si `UserSettings.notificationsEnabled === true`.
- * - Deduplicación diaria UTC: máximo 1 recordatorio por categoría y usuario en el mismo día UTC.
+ * - Día local (A-13, AUD-10): "hoy" es el día calendario del usuario según
+ *   `UserSettings.utcOffsetMinutes`, calculado con la misma función que el
+ *   dashboard. Sin desfase guardado se usa UTC.
+ * - Deduplicación: máximo 1 recordatorio por categoría, usuario y día local.
+ *   La garantiza el índice único `(userId, type, dedupeKey)`; si dos
+ *   ejecuciones corren a la vez, la segunda recibe P2002 y lo cuenta como ya
+ *   enviado.
  */
 @Injectable()
 export class NotificationRemindersService {
@@ -90,10 +49,9 @@ export class NotificationRemindersService {
   async runDailyReminders(
     referenceDate: Date = new Date(),
   ): Promise<DailyReminderRunSummary> {
-    const { dateKey } = utcDayWindow(referenceDate);
     const optedInUsers = await this.prisma.userSettings.findMany({
       where: { notificationsEnabled: true },
-      select: { userId: true },
+      select: { userId: true, utcOffsetMinutes: true },
     });
 
     const createdByCategory: Record<ReminderCategory, number> = {
@@ -103,9 +61,10 @@ export class NotificationRemindersService {
     };
     let createdCount = 0;
 
-    for (const { userId } of optedInUsers) {
-      const triggered = await this.runDailyRemindersForUser(
+    for (const { userId, utcOffsetMinutes } of optedInUsers) {
+      const triggered = await this.remindUser(
         userId,
+        utcOffsetMinutes,
         referenceDate,
       );
       for (const category of triggered) {
@@ -115,7 +74,7 @@ export class NotificationRemindersService {
     }
 
     return {
-      utcDate: dateKey,
+      referenceDate: referenceDate.toISOString(),
       evaluatedUsers: optedInUsers.length,
       createdCount,
       createdByCategory,
@@ -128,65 +87,69 @@ export class NotificationRemindersService {
   ): Promise<ReminderCategory[]> {
     const settings = await this.prisma.userSettings.findUnique({
       where: { userId },
-      select: { notificationsEnabled: true },
+      select: { notificationsEnabled: true, utcOffsetMinutes: true },
     });
     if (settings?.notificationsEnabled !== true) {
       return [];
     }
+    return this.remindUser(userId, settings.utcOffsetMinutes, referenceDate);
+  }
 
-    const { start, end, dateKey } = utcDayWindow(referenceDate);
+  private async remindUser(
+    userId: string,
+    utcOffsetMinutes: number | null,
+    referenceDate: Date,
+  ): Promise<ReminderCategory[]> {
+    const { date, start, end } = reminderDay(referenceDate, utcOffsetMinutes);
+
     const existingReminders = await this.prisma.notification.findMany({
       where: {
         userId,
         type: NotificationType.REMINDER,
-        createdAt: { gte: start, lt: end },
+        dedupeKey: {
+          in: REMINDER_CATEGORIES.map((category) =>
+            reminderDedupeKey(category, date),
+          ),
+        },
       },
-      select: { metadata: true },
+      select: { dedupeKey: true },
     });
-
-    const alreadySent = new Set<ReminderCategory>();
-    for (const row of existingReminders) {
-      const category = extractReminderCategory(row.metadata, dateKey);
-      if (category) {
-        alreadySent.add(category);
-      }
+    const alreadySent = new Set(existingReminders.map((row) => row.dedupeKey));
+    const candidates = REMINDER_CATEGORIES.filter(
+      (category) => !alreadySent.has(reminderDedupeKey(category, date)),
+    );
+    if (candidates.length === 0) {
+      return [];
     }
 
+    const range = { gte: start, lt: end };
     const [workoutCount, mealCount, metricCount] = await Promise.all([
-      alreadySent.has('workout')
-        ? Promise.resolve(1)
-        : this.prisma.workoutSession.count({
-            where: { userId, startedAt: { gte: start, lt: end } },
-          }),
-      alreadySent.has('meals')
-        ? Promise.resolve(1)
-        : this.prisma.mealLog.count({
-            where: { userId, eatenAt: { gte: start, lt: end } },
-          }),
-      alreadySent.has('biometrics')
-        ? Promise.resolve(1)
-        : this.prisma.bodyMetric.count({
-            where: { userId, measuredAt: { gte: start, lt: end } },
-          }),
+      candidates.includes('workout')
+        ? this.prisma.workoutSession.count({
+            where: { userId, startedAt: range },
+          })
+        : Promise.resolve(1),
+      candidates.includes('meals')
+        ? this.prisma.mealLog.count({ where: { userId, eatenAt: range } })
+        : Promise.resolve(1),
+      candidates.includes('biometrics')
+        ? this.prisma.bodyMetric.count({
+            where: { userId, measuredAt: range },
+          })
+        : Promise.resolve(1),
     ]);
 
     const pending: ReminderCategory[] = [];
-    if (!alreadySent.has('workout') && workoutCount === 0) {
-      pending.push('workout');
-    }
-    if (!alreadySent.has('meals') && mealCount === 0) {
-      pending.push('meals');
-    }
-    if (!alreadySent.has('biometrics') && metricCount === 0) {
-      pending.push('biometrics');
-    }
+    if (workoutCount === 0) pending.push('workout');
+    if (mealCount === 0) pending.push('meals');
+    if (metricCount === 0) pending.push('biometrics');
 
     const triggered: ReminderCategory[] = [];
     for (const category of pending) {
       const created = await this.notificationEvents.recordDailyReminder(
         userId,
         category,
-        dateKey,
+        date,
       );
       if (created) {
         triggered.push(category);

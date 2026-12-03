@@ -153,6 +153,15 @@ No utilices `--no-verify` en `git commit` ni en `git push`; si un hook falla, co
 | `commit-msg` | Al hacer `git commit` | Valida el formato `<type>(<scope>): <mensaje>` con al menos 3 caracteres descriptivos. |
 | `pre-push` | Al hacer `git push` | Bloquea pushes directos a `main`/`master`. |
 
+### Pruebas
+
+El reporte de pruebas del H5 (estrategia, resultados, cobertura, builds diagnosticadas y trazabilidad) está en [`docs/pruebas.md`](docs/pruebas.md).
+
+```bash
+pnpm test                                   # Flutter (unitarias y de widget) + API (Jest)
+pnpm test:integration -- --device <id>      # integración de Flutter en simulador/emulador contra un API y PostgreSQL temporales
+```
+
 ### Comandos de verificación y formato
 
 Desde la raíz del monorepo puedes ejecutar manualmente las mismas validaciones de los hooks:

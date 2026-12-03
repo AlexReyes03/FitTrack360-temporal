@@ -1,0 +1,41 @@
+# Caddy termina HTTPS con un certificado de Let's Encrypt para DOMAIN
+# (p. ej. 184-196-120-221.sslip.io) y lo renueva solo. El puerto 80 solo
+# sirve el reto ACME y redirige a HTTPS.
+{
+	servers {
+		# Sin HTTP/3 (UDP 443 no está abierto en el security group).
+		protocols h1 h2
+	}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+		-X-Powered-By
+	}
+
+	# Swagger no se publica en producción (AUD-14); se corta también aquí.
+	@docs path /api/docs /api/docs/*
+	respond @docs 404
+
+	reverse_proxy api:3000 {
+		# Límite de subida alineado con la API (10 MB por archivo).
+		transport http {
+			read_timeout 60s
+		}
+	}
+
+	request_body {
+		max_size 12MB
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

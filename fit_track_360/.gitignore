@@ -67,6 +67,8 @@ key.properties
 **/*.jks
 env/*.json
 !env/example.json
+# URL pública del API en AWS (NUBE-01): no es secreta y la usa el release.
+!env/prod.json
 
 # Firebase / Google (descomenta si no quieres compartir la config del cliente)
 # google-services.json

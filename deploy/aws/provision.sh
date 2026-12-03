@@ -61,7 +61,7 @@ aws s3api put-bucket-lifecycle-configuration --bucket "$BUCKET" --lifecycle-conf
   "Rules": [
     {"ID":"respaldos-14-dias","Status":"Enabled","Filter":{"Prefix":"backups/"},"Expiration":{"Days":14}},
     {"ID":"multiparte-abandonada","Status":"Enabled","Filter":{"Prefix":""},"AbortIncompleteMultipartUpload":{"DaysAfterInitiation":1}}
-  ]}'
+  ]}' >/dev/null
 # Solo TLS: cualquier petición sin HTTPS se rechaza.
 aws s3api put-bucket-policy --bucket "$BUCKET" --policy "{
   \"Version\":\"2012-10-17\",

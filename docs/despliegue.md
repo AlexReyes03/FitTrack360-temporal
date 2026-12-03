@@ -194,7 +194,27 @@ Desde la Mac (`SSH="ssh -i ~/keys/ft360-deploy.pem ubuntu@184.196.120.221"`):
 
 Los logs de la API no incluyen tokens ni datos personales (S5).
 
-## 10. Problemas comunes
+## 10. Verificación del despliegue (2026-12-03)
+
+| Prueba | Resultado |
+| --- | --- |
+| `curl https://184-196-120-221.sslip.io/api/v1/health` | `{"status":"ok","db":"up"}` |
+| Certificado | Emisor Let's Encrypt (`YE2`), `CN=184-196-120-221.sslip.io`, vence el 3 mar 2027 (Caddy lo renueva solo). |
+| `http://…/api/v1/health` | `308` a `https://…` |
+| Cabeceras | HSTS, `nosniff`, `Referrer-Policy: no-referrer`, CSP de Helmet; sin `Server` ni `X-Powered-By`. |
+| `/api/docs` | `404` |
+| `/api/v1/storage/files/<id>` y `/api/v1/exercises` sin token | `401 UNAUTHORIZED` |
+| Puertos 3000 y 5432 desde internet | Cerrados |
+| Bucket por URL pública (`https://ft360-files-a61a41b3.s3.amazonaws.com/`) | `403` |
+| Driver S3 dentro del contenedor de la API con el rol del laboratorio | Guarda, lee, otro usuario recibe 404, borra. |
+| `backup.sh` y `restore.sh latest` | Respaldo en S3 y restauración completa; la API vuelve con `db: up`. |
+| `stop.sh` y `start.sh` | La API vuelve a responder por HTTPS en ~30 s tras encender, con la misma URL. |
+| Memoria en reposo | API 71 MB, Postgres 31 MB, Caddy 13 MB; 64 MB de swap en uso. |
+| Contenedor de la API | Corre como `uid=1000(node)`. |
+
+Pendiente: registro, inicio de sesión y subida de una foto desde la app de release, que necesitan los secretos reales de Firebase (`deploy/push-secrets.sh`).
+
+## 11. Problemas comunes
 
 | Síntoma | Causa probable | Solución |
 | --- | --- | --- |

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/format/app_format.dart';
+import '../../../../design_system/components/secondary_button.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
+import '../../../../design_system/tokens/app_typography.dart';
 import 'dashboard_block_shell.dart';
 
 /// Modelo visual para el bloque de nutrición diaria en el dashboard.
@@ -61,13 +64,18 @@ class DashboardNutritionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final remaining = (data.targetKcal - data.consumedKcal).clamp(0, 99999);
+    // Glosario: nunca «Restan 0» ni negativos; sin meta no hay nada que restar.
+    final remaining = data.targetKcal > 0
+        ? AppFormat.remaining(data.consumedKcal, data.targetKcal, unit: 'kcal')
+        : null;
     final kcalRatio = _ratio(data.consumedKcal, data.targetKcal);
 
     return DashboardBlockShell(
       title: 'Nutrición de hoy',
       icon: Icons.restaurant_outlined,
       status: status,
+      loadingMessage: 'Cargando nutrición…',
+      emptyTitle: 'Sin comidas hoy',
       emptyMessage: 'Aún no registras comidas hoy. Agrega tu primera comida para ver tus macros.',
       errorMessage: 'No pudimos cargar tu resumen de nutrición.',
       onRetry: onRetry,
@@ -75,7 +83,11 @@ class DashboardNutritionCard extends StatelessWidget {
       onEmptyAction: onOpenMeals,
       trailing: onOpenMeals == null
           ? null
-          : DashboardGlassPillButton(label: 'Ver diario', onTap: onOpenMeals),
+          : SecondaryButton(
+              label: 'Ver diario',
+              size: SecondaryButtonSize.compact,
+              onPressed: onOpenMeals,
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -84,52 +96,43 @@ class DashboardNutritionCard extends StatelessWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Text(
-                '${data.consumedKcal}',
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.6,
-                ),
+                AppFormat.number(data.consumedKcal, maxDecimals: 0),
+                style: AppTypography.metricValue,
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xxs),
               Flexible(
                 child: Text(
-                  '/ ${data.targetKcal} kcal',
+                  '/ ${AppFormat.kcal(data.targetKcal)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: AppTypography.label,
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xxs),
               Expanded(
                 child: Text(
-                  'Restan $remaining kcal',
+                  remaining ?? '',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.end,
-                  style: const TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: AppTypography.meta,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.xs),
           _GlassProgressBar(progress: kcalRatio, height: 8),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.base),
           Row(
             children: [
               Expanded(
                 child: _MacroMetricTile(
                   label: 'Proteína',
-                  value: '${data.proteinGrams} / ${data.proteinTargetGrams} g',
+                  value: AppFormat.progress(
+                    data.proteinGrams,
+                    data.proteinTargetGrams,
+                    unit: 'g',
+                  ),
                   progress: _ratio(data.proteinGrams, data.proteinTargetGrams),
                 ),
               ),
@@ -137,7 +140,11 @@ class DashboardNutritionCard extends StatelessWidget {
               Expanded(
                 child: _MacroMetricTile(
                   label: 'Carbohidratos',
-                  value: '${data.carbsGrams} / ${data.carbsTargetGrams} g',
+                  value: AppFormat.progress(
+                    data.carbsGrams,
+                    data.carbsTargetGrams,
+                    unit: 'g',
+                  ),
                   progress: _ratio(data.carbsGrams, data.carbsTargetGrams),
                 ),
               ),
@@ -145,7 +152,11 @@ class DashboardNutritionCard extends StatelessWidget {
               Expanded(
                 child: _MacroMetricTile(
                   label: 'Grasa',
-                  value: '${data.fatGrams} / ${data.fatTargetGrams} g',
+                  value: AppFormat.progress(
+                    data.fatGrams,
+                    data.fatTargetGrams,
+                    unit: 'g',
+                  ),
                   progress: _ratio(data.fatGrams, data.fatTargetGrams),
                 ),
               ),
@@ -171,10 +182,10 @@ class _MacroMetricTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(AppSpacing.xs),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadii.option),
-        color: Colors.white.withValues(alpha: 0.035),
+        color: AppColors.glassTileFill,
         border: Border.all(color: AppColors.glassBorder),
       ),
       child: Column(
@@ -186,28 +197,28 @@ class _MacroMetricTile extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
+            // `textSecondary` y no `textMuted`: dentro del tile `textMuted`
+            // queda por debajo de 4.5:1 (#226).
             child: Text(
               label,
               maxLines: 1,
-              style: const TextStyle(
-                color: AppColors.textMuted,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
+              style: AppTypography.micro.copyWith(
+                color: AppColors.textSecondary,
+                letterSpacing: 0,
               ),
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xxs),
           Text(
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: AppTypography.meta.copyWith(
               color: AppColors.textPrimary,
-              fontSize: 12,
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.xs),
           _GlassProgressBar(progress: progress, height: 5),
         ],
       ),

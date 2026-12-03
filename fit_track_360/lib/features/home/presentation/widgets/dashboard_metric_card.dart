@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
+import '../../../../design_system/tokens/app_spacing.dart';
+import '../../../../design_system/tokens/app_typography.dart';
 import 'dashboard_block_shell.dart';
 
 /// Modelo visual para la última métrica corporal en el dashboard.
@@ -49,6 +51,8 @@ class DashboardMetricCard extends StatelessWidget {
       title: 'Última métrica',
       icon: Icons.monitor_weight_outlined,
       status: status,
+      loadingMessage: 'Cargando tu última métrica…',
+      emptyTitle: 'Sin mediciones',
       emptyMessage: 'Sin mediciones registradas todavía. Registra tu peso para seguir tu avance.',
       errorMessage: 'No pudimos cargar tu última métrica.',
       onRetry: onRetry,
@@ -66,59 +70,45 @@ class DashboardMetricCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
                   children: [
-                    Text(
-                      data.weightValue,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 30,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.7,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
+                    Text(data.weightValue, style: AppTypography.metricValue),
+                    const SizedBox(width: AppSpacing.xxs),
                     Flexible(
                       child: Text(
                         data.unit,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: AppTypography.cardTitle.copyWith(
                           color: AppColors.textSecondary,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.xxs),
                 Text(
                   data.deltaLabel,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 13,
-                  ),
+                  style: AppTypography.caption.copyWith(letterSpacing: 0),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.sm),
           Flexible(
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xs,
+              ),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(AppRadii.option),
-                color: Colors.white.withValues(alpha: 0.04),
+                color: AppColors.glassTileFill,
                 border: Border.all(color: AppColors.glassBorder),
               ),
               child: Text(
                 data.recordedAtLabel,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppColors.zinc200,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: AppTypography.meta.copyWith(color: AppColors.zinc200),
               ),
             ),
           ),

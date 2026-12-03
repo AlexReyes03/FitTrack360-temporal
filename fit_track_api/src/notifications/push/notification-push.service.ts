@@ -169,6 +169,11 @@ export class NotificationPushService {
     return data;
   }
 
+  /**
+   * Borra los tokens que FCM marcó como inválidos. Filtra por `userId` porque
+   * el token pudo pasar a otro usuario entre el envío y la limpieza (I-14):
+   * en ese caso la fila ya no es de este usuario y se conserva.
+   */
   private async removeInvalidTokens(
     userId: string,
     results: PushSendResult[],

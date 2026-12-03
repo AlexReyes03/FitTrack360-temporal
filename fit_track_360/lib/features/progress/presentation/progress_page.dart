@@ -7,6 +7,7 @@ import '../../../core/widgets/app_refresh_indicator.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/remote_state_views.dart';
 import '../../../design_system/components/page_header.dart';
+import '../../../design_system/components/secondary_button.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_spacing.dart';
 import '../../../design_system/tokens/app_typography.dart';
@@ -50,6 +51,7 @@ class ProgressPage extends StatefulWidget {
     this.onCheckInEdited,
     this.onComparePhotos,
     this.onAddPhoto,
+    this.onSendToContact,
     this.onRetryChart,
     this.onRetryHistory,
     this.onRetryComparison,
@@ -91,6 +93,9 @@ class ProgressPage extends StatefulWidget {
   final VoidCallback? onCheckInEdited;
   final VoidCallback? onComparePhotos;
   final VoidCallback? onAddPhoto;
+
+  /// «Enviar a un contacto» (O7). Sin él no se muestra el botón.
+  final VoidCallback? onSendToContact;
   final VoidCallback? onRetryChart;
   final VoidCallback? onRetryHistory;
   final VoidCallback? onRetryComparison;
@@ -300,6 +305,16 @@ class _ProgressPageState extends State<ProgressPage> {
               data: chartData,
               onRetry: widget.onRetryChart,
             ),
+            if (widget.onSendToContact case final onSend?) ...[
+              const SizedBox(height: AppSpacing.sm),
+              SecondaryButton(
+                key: const Key('progress-send-to-contact'),
+                label: 'Enviar a un contacto',
+                icon: Icons.send_outlined,
+                expand: true,
+                onPressed: onSend,
+              ),
+            ],
             const SizedBox(height: AppSpacing.sectionGap),
             ProgressCheckInCard(
               units: chartData.units,

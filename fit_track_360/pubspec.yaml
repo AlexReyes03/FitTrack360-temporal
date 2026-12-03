@@ -35,7 +35,10 @@ dependencies:
   pedometer: ^4.2.0
   permission_handler: ^13.0.2
   share_plus: ^12.0.2
+  # O7: selector de contactos del sistema sin READ_CONTACTS (docs/permisos.md).
+  system_contact_picker: ^0.0.4
   timezone: ^0.11.2
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

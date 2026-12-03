@@ -2,6 +2,8 @@
 
 Documento de arquitectura y roadmap para el proyecto integrador (Flutter + NestJS). No implementa código: define dominio, capas, fases, epics y trazabilidad al enunciado para derivar tasks de GitHub Projects.
 
+> **Nota (2026-12-01, AUD-15):** este plan es de octubre de 2026 y describe una autenticación nativa (Argon2, JWT access + refresh, recuperación con código de 6 dígitos por SMTP/Mailpit, tablas `RefreshToken` y `PasswordResetCode`). Ese diseño se sustituyó por Firebase Auth en AUTH-01 (I-05) y sus restos se eliminaron en AUD-15 (A-12). Para el estado vigente consulta `docs/specs/03-integraciones.md`, `docs/specs/04-arquitectura.md`, `docs/specs/05-datos.md` y la sección «Autenticación actual» de `docs/estado.md`. Las secciones de auth de este plan se conservan como historial.
+
 | Campo | Valor |
 | --- | --- |
 | Producto | FitTrack360 |
@@ -102,6 +104,8 @@ Según trámite 11 (LFPDPPP) y estrategias FA2 / DA2 del FODA:
 ---
 
 ## 2. Modelo de datos
+
+> **Histórico:** la autenticación nativa de esta sección se sustituyó por Firebase Auth (AUTH-01, I-05; ver la nota al inicio).
 
 ```mermaid
 erDiagram
@@ -212,6 +216,8 @@ fit_track_api/
 
 ### 4.2 Patrones y seguridad
 
+> **Histórico:** la autenticación nativa de esta sección se sustituyó por Firebase Auth (AUTH-01, I-05; ver la nota al inicio).
+
 | Tema | Decisión |
 | --- | --- |
 | ORM | **Prisma** (`prisma/schema.prisma`, migraciones, seed en `prisma/seed.ts`). Al instalar: agregar `prisma`, `@prisma/client`, `@prisma/engines` a `allowBuilds` en `pnpm-workspace.yaml` |
@@ -232,6 +238,8 @@ fit_track_api/
 - Variables documentadas en `.env.example` (nunca `.env` real en git).
 
 ### 4.4 Endpoints (`/api/v1`)
+
+> **Histórico:** la autenticación nativa de esta sección se sustituyó por Firebase Auth (AUTH-01, I-05; ver la nota al inicio).
 
 | Área | Endpoints mínimos |
 | --- | --- |

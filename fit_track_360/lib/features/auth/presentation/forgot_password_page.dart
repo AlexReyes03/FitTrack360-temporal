@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../design_system/components/glass_surface.dart';
+import '../../../design_system/components/page_header.dart';
 import '../../../design_system/templates/form_page_template.dart';
 import '../../../design_system/tokens/app_spacing.dart';
 import '../../../design_system/widgets/ds_text_field.dart';
@@ -9,7 +10,6 @@ import '../domain/auth_messages.dart';
 import '../domain/auth_validators.dart';
 import 'auth_navigation.dart';
 import 'auth_view_models.dart';
-import 'widgets/auth_header.dart';
 import 'widgets/auth_link_row.dart';
 import 'widgets/auth_status_banner.dart';
 import 'widgets/auth_submit_button.dart';
@@ -81,6 +81,8 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   }
 
   Future<void> _submit() async {
+    // «Enviar» del teclado no repite la solicitud en curso.
+    if (_viewModel.isSubmitting) return;
     setState(() => _emailTouched = true);
     await _viewModel.submit(_emailController.text);
   }
@@ -90,9 +92,11 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     final error = _viewModel.errorMessage;
     final submitting = _viewModel.isSubmitting;
     return FormPageTemplate(
-      header: const AuthHeader(
+      // «Volver» accesible (botón de 48 dp) además del enlace al pie.
+      header: PageHeader(
         title: AuthMessages.recoveryTitle,
         subtitle: AuthMessages.recoveryInstructions,
+        onBack: () => backToLogin(context),
       ),
       fields: GlassSurface(
         child: Column(
@@ -104,6 +108,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
               label: AuthMessages.emailLabel,
               hint: AuthMessages.emailHint,
               keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) => _submit(),
               errorText: _emailError,
               enabled: !submitting,
             ),

@@ -41,12 +41,12 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Conectando con Google...'), findsOneWidget);
+      expect(find.text('Conectando con Google…'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Conectando con Google...'));
+      await tester.ensureVisible(find.text('Conectando con Google…'));
       await tester.pump();
-      await tester.tap(find.text('Conectando con Google...'));
+      await tester.tap(find.text('Conectando con Google…'));
       await tester.pump();
 
       expect(tapped, 0);

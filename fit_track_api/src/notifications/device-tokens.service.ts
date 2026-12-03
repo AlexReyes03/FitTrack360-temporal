@@ -19,6 +19,23 @@ function toDeviceTokenResponse(record: DeviceToken): DeviceTokenResponseDto {
 export class DeviceTokensService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * Registra o actualiza el token FCM del dispositivo (regla I-14, AUD-09).
+   *
+   * Un token FCM identifica una instalación de la app en un dispositivo, no a
+   * una persona. Si el token ya pertenecía a otro usuario, pasa al usuario que
+   * llama: es el caso de un teléfono compartido en el que alguien cierra
+   * sesión y otra persona la inicia. El cambio de dueño es intencional:
+   * - Solo el dueño actual recibe sus pushes, incluidas las alertas de
+   *   seguridad (`NEW_LOGIN`, `PASSWORD_CHANGED`), porque el envío lee los
+   *   tokens por `userId`.
+   * - Al reasignarse se borra la etiqueta del dueño anterior para no filtrarla.
+   * - La app da de baja el token (`POST /notifications/devices/revoke`) al
+   *   cerrar sesión, antes de invalidar la sesión de Firebase. La
+   *   reasignación cubre el caso en que esa baja no llegó (sin red).
+   * Conocer el valor del token sin tener el dispositivo es poco probable; aun
+   * así, quien lo registra solo puede recibir pushes, no leer datos de otro.
+   */
   async register(
     userId: string,
     dto: RegisterDeviceTokenDto,
@@ -103,6 +120,11 @@ export class DeviceTokensService {
     }
   }
 
+  /**
+   * Baja idempotente por valor del token. Solo borra la fila si el token es
+   * del usuario que llama (S4): una baja tardía del dueño anterior no quita
+   * el token al usuario que lo tomó después (I-14).
+   */
   async revokeByToken(userId: string, token: string): Promise<void> {
     await this.prisma.deviceToken.deleteMany({
       where: { token, userId },

@@ -692,7 +692,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ProfileActionRow(
                 key: const Key('delete-account-row'),
                 label: _vm.deleting
-                    ? 'Eliminando cuenta...'
+                    ? 'Eliminando cuenta…'
                     : 'Eliminar mi cuenta',
                 icon: Icons.delete_outline_rounded,
                 destructive: true,

@@ -93,6 +93,23 @@ describe('NotificationPushService (NOTIF-BE-04)', () => {
     expect(mock.sent[0].tokens).not.toContain('fcm-beto-1');
   });
 
+  it('I-14: tras reasignar un token a Beto, las alertas de seguridad de Ana ya no llegan a ese dispositivo', async () => {
+    await new DeviceTokensService(store as unknown as PrismaService).register(
+      'user-beto',
+      {
+        token: 'fcm-ana-1',
+        platform: DevicePlatform.android,
+      },
+    );
+
+    const result = await service.dispatch(event());
+
+    expect(result.status).toBe('sent');
+    expect(mock.sent).toHaveLength(1);
+    expect(mock.sent[0].tokens).toEqual(['fcm-ana-2']);
+    expect(tokensOf('user-beto')).toContain('fcm-ana-1');
+  });
+
   it('PASSWORD_CHANGED sin fila UserSettings tambien envia', async () => {
     const result = await service.dispatch(
       event({ type: NotificationType.PASSWORD_CHANGED }),

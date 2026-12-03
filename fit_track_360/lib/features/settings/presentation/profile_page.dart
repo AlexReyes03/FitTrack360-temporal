@@ -16,6 +16,7 @@ import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/remote_state_views.dart';
 import '../../../design_system/components/glass_dialog.dart';
 import '../../../design_system/components/glass_surface.dart';
+import '../../../design_system/components/page_header.dart';
 import '../../../design_system/components/primary_button.dart';
 import '../../../design_system/components/secondary_button.dart';
 import '../../../design_system/tokens/app_colors.dart';
@@ -43,15 +44,15 @@ import 'widgets/profile_controls.dart';
 
 /// Títulos y valores sobre el fondo oscuro: siempre `textPrimary`.
 /// `AppTypography.cta` es solo para texto sobre botones claros.
-final TextStyle _sectionTitle = AppTypography.body.copyWith(
-  color: AppColors.textPrimary,
-  fontSize: 18,
-  fontWeight: FontWeight.w800,
-);
-const TextStyle _secondary = TextStyle(
+const TextStyle _sectionTitle = AppTypography.sectionTitle;
+
+/// Texto de apoyo en `textSecondary` (≥ 4.5:1 sobre las tarjetas glass).
+final TextStyle _secondary = AppTypography.body.copyWith(
   color: AppColors.textSecondary,
-  fontSize: 14,
 );
+
+/// Tarjeta de contenido de Perfil con el padding común (#221).
+const EdgeInsets _cardPadding = EdgeInsets.all(AppSpacing.cardPadding);
 
 /// Perfil (W12-12, UX-11): datos, metas, preferencias, P3, O1, exportación,
 /// aviso de privacidad, eliminación de cuenta y cierre de sesión.
@@ -101,6 +102,14 @@ class _ProfilePageState extends State<ProfilePage> {
   final _carbs = TextEditingController();
   final _fat = TextEditingController();
   final _rest = TextEditingController();
+
+  /// Orden del teclado: «Siguiente» avanza y «Listo» guarda (#226).
+  final _nameFocus = FocusNode();
+  final _caloriesFocus = FocusNode();
+  final _proteinFocus = FocusNode();
+  final _carbsFocus = FocusNode();
+  final _fatFocus = FocusNode();
+  final _restFocus = FocusNode();
   UserProfile? _filledFrom;
   bool _loggingOut = false;
   bool _redirectingToLogin = false;
@@ -213,6 +222,16 @@ class _ProfilePageState extends State<ProfilePage> {
     for (final c in [_name, _calories, _protein, _carbs, _fat, _rest]) {
       c.dispose();
     }
+    for (final f in [
+      _nameFocus,
+      _caloriesFocus,
+      _proteinFocus,
+      _carbsFocus,
+      _fatFocus,
+      _restFocus,
+    ]) {
+      f.dispose();
+    }
     super.dispose();
   }
 
@@ -240,6 +259,12 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _save() async {
     FocusScope.of(context).unfocus();
     await _vm.save(_currentForm());
+  }
+
+  /// «Listo» en el último campo guarda, salvo que ya haya un guardado en curso.
+  void _submitFromKeyboard(String _) {
+    if (_vm.savingForm || _vm.updatingPreferences) return;
+    unawaited(_save());
   }
 
   /// «Volver»: con cambios sin guardar pregunta antes de salir.
@@ -390,47 +415,40 @@ class _ProfilePageState extends State<ProfilePage> {
     _canGoBack = showBack;
     final content = Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
+        constraints: const BoxConstraints(maxWidth: AppSpacing.contentMaxWidth),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            OfflineBanner(service: _connectivity, onRetry: _vm.load),
+            // #284: mismo encabezado que el resto de las pantallas; como
+            // pestaña raíz del shell no hay «Volver».
             Padding(
               padding: EdgeInsets.fromLTRB(
-                showBack ? 8 : 24,
-                embedded ? 12 : 8,
-                24,
+                AppSpacing.md,
+                embedded ? AppSpacing.sm : AppSpacing.xs,
+                AppSpacing.md,
                 0,
               ),
-              child: Row(
-                children: [
-                  if (showBack)
-                    IconButton(
-                      tooltip: 'Volver',
-                      onPressed: _onBackPressed,
-                      icon: const Icon(
-                        Icons.arrow_back,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  const Text('Perfil', style: AppTypography.pageTitle),
-                ],
+              child: PageHeader(
+                title: 'Perfil',
+                showBack: showBack,
+                onBack: _onBackPressed,
               ),
             ),
+            OfflineBanner(service: _connectivity, onRetry: _vm.load),
             Expanded(
               // Con datos, el contenido trae su propio scroll; carga, error y
               // vacío usan las vistas remotas del DS dentro de una lista.
               child: _vm.profile != null
                   ? _content(_vm.profile!, embedded: embedded)
                   : ListView(
-                      padding: const EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(AppSpacing.md),
                       children: [
                         AsyncStateView<UserProfile>(
                           state: _vm.state,
                           loadingMessage: 'Cargando tu perfil…',
                           errorTitle: 'No pudimos cargar tu perfil.',
                           errorMessage:
-                              'Revisa tu conexión e intenta de nuevo.',
+                              'Revisa tu conexión e inténtalo de nuevo.',
                           onRetry: _vm.load,
                           emptyTitle: 'Aún no hay datos de perfil.',
                           emptyMessage: 'Intenta cargarlo de nuevo.',
@@ -442,7 +460,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         // QA-11: sin perfil (p. ej. sin red) también se
                         // puede cerrar sesión.
                         if (!_vm.state.isLoading) ...[
-                          const SizedBox(height: 24),
+                          const SizedBox(height: AppSpacing.md),
                           PrimaryButton(
                             key: const Key('profile-error-logout-button'),
                             label: _loggingOut ? 'Cerrando…' : 'Cerrar sesión',
@@ -482,132 +500,58 @@ class _ProfilePageState extends State<ProfilePage> {
     final dataFeedback = _vm.dataFeedback;
     final prefsBusy = _vm.updatingPreferences || _vm.savingForm;
     return ListView(
-      padding: EdgeInsets.fromLTRB(24, embedded ? 12 : 24, 24, 32),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        embedded ? AppSpacing.sm : AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.lg,
+      ),
       children: [
         GlassSurface(
+          padding: _cardPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 profile.displayName,
                 key: const Key('profile-name'),
-                style: _sectionTitle.copyWith(fontSize: 22),
+                style: AppTypography.headline,
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.xxs),
               Text(
                 '@${profile.username} · ${profile.email}',
                 style: _secondary,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.sm),
               if (_vm.workoutCount != null)
                 Text(
                   'Sesiones de entrenamiento registradas: ${_vm.workoutCount}',
                   key: const Key('profile-workout-count'),
-                  style: const TextStyle(color: AppColors.textPrimary),
+                  style: AppTypography.body,
                 )
               else
-                const Text(
+                Text(
                   'El resumen histórico no está disponible por ahora.',
                   style: _secondary,
                 ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.sectionGap),
+        _editCard(profile, errors, formFeedback),
+        const SizedBox(height: AppSpacing.sectionGap),
         GlassSurface(
+          padding: _cardPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const _SectionTitle('Preferencias'),
+              const SizedBox(height: AppSpacing.xxs),
               Text(
-                'Metas diarias',
-                key: const Key('goals-title'),
-                style: _sectionTitle,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${profile.goals.dailyCalorieGoal} kcal',
-                key: const Key('goals-calories-value'),
-                style: _sectionTitle.copyWith(fontSize: 16),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Edita tus datos y pulsa «Guardar cambios».',
-                style: _secondary,
-              ),
-              const SizedBox(height: 12),
-              DsTextField(
-                controller: _name,
-                label: 'Nombre',
-                errorText: errors['displayName'],
-                onChanged: _onFormEdited,
-              ),
-              const SizedBox(height: 12),
-              DsTextField(
-                controller: _calories,
-                label: 'Calorías (kcal)',
-                keyboardType: TextInputType.number,
-                errorText: errors['dailyCalorieGoal'],
-                onChanged: _onFormEdited,
-              ),
-              const SizedBox(height: 12),
-              DsTextField(
-                controller: _protein,
-                label: 'Proteína (g)',
-                keyboardType: TextInputType.number,
-                errorText: errors['proteinGoalG'],
-                onChanged: _onFormEdited,
-              ),
-              const SizedBox(height: 12),
-              DsTextField(
-                controller: _carbs,
-                label: 'Carbohidratos (g)',
-                keyboardType: TextInputType.number,
-                errorText: errors['carbsGoalG'],
-                onChanged: _onFormEdited,
-              ),
-              const SizedBox(height: 12),
-              DsTextField(
-                controller: _fat,
-                label: 'Grasa (g)',
-                keyboardType: TextInputType.number,
-                errorText: errors['fatGoalG'],
-                onChanged: _onFormEdited,
-              ),
-              const SizedBox(height: 12),
-              DsTextField(
-                controller: _rest,
-                label: 'Descanso entre series (s)',
-                keyboardType: TextInputType.number,
-                errorText: errors['restSeconds'],
-                onChanged: _onFormEdited,
-              ),
-              const SizedBox(height: 16),
-              PrimaryButton(
-                label: _vm.savingForm ? 'Guardando…' : 'Guardar cambios',
-                onPressed: _vm.savingForm || _vm.updatingPreferences
-                    ? null
-                    : _save,
-              ),
-              if (formFeedback != null)
-                ProfileFeedbackBanner(
-                  key: const Key('profile-form-feedback'),
-                  feedback: formFeedback,
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        GlassSurface(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Preferencias', style: _sectionTitle),
-              const SizedBox(height: 4),
-              const Text(
                 'Estos ajustes se guardan en cuanto los cambias.',
                 style: _secondary,
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.xs),
               ProfileSegmentedSelector<WeightUnit>(
                 key: const Key('weight-unit-selector'),
                 label: 'Unidad de peso',
@@ -624,7 +568,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 labelOf: (unit) => unit.label,
                 onSelected: prefsBusy ? null : _vm.setDistanceUnit,
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.xxs),
               ProfileSwitchRow(
                 key: const Key('reminder-switch'),
                 title: 'Recordatorio diario',
@@ -652,8 +596,9 @@ class _ProfilePageState extends State<ProfilePage> {
                   key: const Key('profile-preferences-feedback'),
                   feedback: preferencesFeedback,
                   action: _vm.showOpenSettings
-                      ? ProfileGlassButton(
+                      ? SecondaryButton(
                           label: 'Abrir ajustes',
+                          expand: true,
                           onPressed: _vm.openSystemSettings,
                         )
                       : null,
@@ -661,12 +606,13 @@ class _ProfilePageState extends State<ProfilePage> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.sectionGap),
         GlassSurface(
+          padding: _cardPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Tus datos', style: _sectionTitle),
+              const _SectionTitle('Tus datos'),
               KeyedSubtree(
                 key: _exportKey,
                 child: ProfileActionRow(
@@ -707,7 +653,7 @@ class _ProfilePageState extends State<ProfilePage> {
             ],
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: AppSpacing.md),
         PrimaryButton(
           key: const Key('profile-logout-button'),
           label: _loggingOut ? 'Cerrando…' : 'Cerrar sesión',
@@ -715,6 +661,140 @@ class _ProfilePageState extends State<ProfilePage> {
           onPressed: _loggingOut ? null : _logout,
         ),
       ],
+    );
+  }
+
+  /// Datos y metas: se editan juntos y se guardan con «Guardar cambios».
+  Widget _editCard(
+    UserProfile profile,
+    Map<String, String> errors,
+    ProfileFeedback? formFeedback,
+  ) {
+    Widget numberField({
+      required TextEditingController controller,
+      required FocusNode focusNode,
+      required String label,
+      required String errorKey,
+      FocusNode? next,
+    }) {
+      return DsTextField(
+        controller: controller,
+        focusNode: focusNode,
+        label: label,
+        keyboardType: TextInputType.number,
+        errorText: errors[errorKey],
+        onChanged: _onFormEdited,
+        textInputAction: next == null
+            ? TextInputAction.done
+            : TextInputAction.next,
+        onSubmitted: next == null
+            ? _submitFromKeyboard
+            : (_) => next.requestFocus(),
+      );
+    }
+
+    return GlassSurface(
+      padding: _cardPadding,
+      child: AutofillGroup(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const _SectionTitle('Metas diarias', textKey: Key('goals-title')),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              '${profile.goals.dailyCalorieGoal} kcal',
+              key: const Key('goals-calories-value'),
+              style: AppTypography.cardTitle,
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              'Edita tus datos y pulsa «Guardar cambios».',
+              style: _secondary,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            DsTextField(
+              controller: _name,
+              focusNode: _nameFocus,
+              label: 'Nombre',
+              errorText: errors['displayName'],
+              onChanged: _onFormEdited,
+              autofillHints: const [AutofillHints.name],
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => _caloriesFocus.requestFocus(),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            numberField(
+              controller: _calories,
+              focusNode: _caloriesFocus,
+              label: 'Calorías (kcal)',
+              errorKey: 'dailyCalorieGoal',
+              next: _proteinFocus,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            numberField(
+              controller: _protein,
+              focusNode: _proteinFocus,
+              label: 'Proteína (g)',
+              errorKey: 'proteinGoalG',
+              next: _carbsFocus,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            numberField(
+              controller: _carbs,
+              focusNode: _carbsFocus,
+              label: 'Carbohidratos (g)',
+              errorKey: 'carbsGoalG',
+              next: _fatFocus,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            numberField(
+              controller: _fat,
+              focusNode: _fatFocus,
+              label: 'Grasa (g)',
+              errorKey: 'fatGoalG',
+              next: _restFocus,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            numberField(
+              controller: _rest,
+              focusNode: _restFocus,
+              label: 'Descanso entre series (s)',
+              errorKey: 'restSeconds',
+            ),
+            const SizedBox(height: AppSpacing.base),
+            PrimaryButton(
+              label: _vm.savingForm ? 'Guardando…' : 'Guardar cambios',
+              onPressed: _vm.savingForm || _vm.updatingPreferences
+                  ? null
+                  : _save,
+            ),
+            if (formFeedback != null)
+              ProfileFeedbackBanner(
+                key: const Key('profile-form-feedback'),
+                feedback: formFeedback,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Título de tarjeta de Perfil, anunciado como encabezado.
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text, {this.textKey});
+
+  final String text;
+
+  /// Llave del `Text` (las pruebas leen su estilo).
+  final Key? textKey;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      header: true,
+      child: Text(text, key: textKey, style: _sectionTitle),
     );
   }
 }

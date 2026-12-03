@@ -39,6 +39,9 @@ class PreviousSetReferenceView extends StatelessWidget {
       ),
       child: Text(
         reference == null ? emptyLabel : 'Anterior: ${_format(reference)}',
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
         style: AppTypography.meta.copyWith(
           color: reference == null
               ? AppColors.textMuted

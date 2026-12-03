@@ -12,11 +12,16 @@ class EditableSessionSet {
     required this.id,
     this.repsText = '',
     this.weightText = '0',
+    this.originalWeightKg,
   });
 
   final String id;
   String repsText;
   String weightText;
+
+  /// Kg guardados que precargan [weightText] (redondeado para mostrarse). Si
+  /// el texto no cambia, se guardan estos kg con su precisión.
+  final double? originalWeightKg;
   bool repsTouched = false;
   bool weightTouched = false;
 }
@@ -155,6 +160,7 @@ class SessionEditorViewModel extends ChangeNotifier {
         id: _newId(),
         repsText: last?.repsText ?? '10',
         weightText: last?.weightText ?? '0',
+        originalWeightKg: last?.originalWeightKg,
       ),
     );
     _changed();
@@ -229,7 +235,12 @@ class SessionEditorViewModel extends ChangeNotifier {
           PlannedSet(
             exerciseId: block.exerciseId,
             order: ++order,
-            weightKg: units.parseWeightToKg(set.weightText) ?? 0,
+            weightKg:
+                units.weightInputToKg(
+                  set.weightText,
+                  originalKg: set.originalWeightKg,
+                ) ??
+                0,
             reps: int.tryParse(set.repsText) ?? 0,
           ),
     ];
@@ -249,6 +260,7 @@ class SessionEditorViewModel extends ChangeNotifier {
                   id: _newId(),
                   repsText: '${set.reps}',
                   weightText: units.weightInput(set.weightKg),
+                  originalWeightKg: set.weightKg,
                 ),
             ]
           : [

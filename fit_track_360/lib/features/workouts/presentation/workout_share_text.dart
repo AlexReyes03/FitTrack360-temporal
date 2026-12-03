@@ -6,7 +6,7 @@ String buildWorkoutShareText(WorkoutSummary summary) {
     ..writeln('Sesión de entrenamiento')
     ..writeln('Fecha: ${formatDateTime(summary.startedAt)}')
     ..writeln('Duración: ${formatDuration(summary.duration)}')
-    ..writeln('Volumen: ${formatKg(summary.volumeKg)}')
+    ..writeln('Volumen: ${formatVolume(summary)}')
     ..writeln('Series: ${summary.setCount}');
   if (summary.exercises.isNotEmpty) {
     buffer.writeln('Ejercicios:');

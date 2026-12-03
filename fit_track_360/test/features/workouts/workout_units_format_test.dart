@@ -2,6 +2,7 @@ import 'package:fit_track_360/core/units/measurement_units.dart';
 import 'package:fit_track_360/core/units/units_preference.dart';
 import 'package:fit_track_360/features/workouts/presentation/workout_detail_format.dart';
 import 'package:fit_track_360/features/workouts/presentation/workout_share_text.dart';
+import 'package:fit_track_360/features/workouts/domain/workout_set.dart';
 import 'package:fit_track_360/features/workouts/domain/workout_summary.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -38,12 +39,13 @@ void main() {
         startedAt: DateTime(2026, 11, 20, 18),
         duration: const Duration(minutes: 30),
         volumeKg: 1000,
-        setCount: 3,
+        setCount: 1,
+        sets: const [WorkoutSet(exerciseName: 'Remo', weightKg: 100, reps: 10)],
         exercises: const [],
         setsPerExercise: const {},
         notes: null,
       ),
     );
-    expect(text, contains('Volumen: 2,204.6 lb'));
+    expect(text, contains('Volumen: 2,205 lb'));
   });
 }

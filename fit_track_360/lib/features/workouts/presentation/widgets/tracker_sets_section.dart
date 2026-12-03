@@ -252,17 +252,7 @@ class _TrackerSetRowState extends State<_TrackerSetRow> {
                 label: 'Serie ${item.order}',
                 highlighted: item.completed,
               ),
-              const SizedBox(width: AppSpacing.xs),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: PreviousSetReferenceView(
-                    reference: item.previousReference,
-                    units: widget.units,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
+              const Spacer(),
               TrackerIconControl(
                 icon: item.completed
                     ? Icons.check_rounded
@@ -281,6 +271,13 @@ class _TrackerSetRowState extends State<_TrackerSetRow> {
                 onPressed: widget.onRemove,
               ),
             ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          // En su propia línea: junto a «Serie N» y los dos controles de 48 pt
+          // no cabía y «Anterior: 100 lb × 10» se partía en dos renglones.
+          PreviousSetReferenceView(
+            reference: item.previousReference,
+            units: widget.units,
           ),
           const SizedBox(height: AppSpacing.sm),
           // Uno debajo del otro: con botones −/+ de 48 pt el campo sigue

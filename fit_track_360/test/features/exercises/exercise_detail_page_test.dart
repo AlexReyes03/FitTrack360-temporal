@@ -124,6 +124,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'H-19e de QA7: la imagen se anuncia con el nombre del ejercicio',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpDetail(
+        tester,
+        client: MockClient(
+          (request) async =>
+              jsonResponse(exerciseJson(nameEs: 'Sentadilla 3/4')),
+        ),
+      );
+      await flush(tester);
+
+      final media = tester
+          .getSemantics(
+            find.bySemanticsLabel('Demostración del ejercicio Sentadilla 3/4'),
+          )
+          .getSemanticsData();
+      expect(media.flagsCollection.isImage, isTrue);
+      handle.dispose();
+    },
+  );
+
   testWidgets('no duplica el texto entre «Instrucciones» y «Pasos»', (
     tester,
   ) async {

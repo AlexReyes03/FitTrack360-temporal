@@ -1,6 +1,6 @@
 # Estado del proyecto — FitTrack360
 
-> **Última actualización:** 2026-12-01 · **Actualizó:** Daniela Carrate (AUD-15: autenticación alineada con Firebase Auth; antes, 2026-11-09: W8-08, W8-09, W8-10 y W9-01)
+> **Última actualización:** 2026-12-03 · **Actualizó:** Daniela Carrate (QA-14 #338: accesibilidad de la QA7 y orden del catálogo; antes, 2026-12-01: AUD-15)
 > Actualiza la fecha y tu nombre cada vez que edites. Describe solo lo que está en `main` o en un PR abierto; no adelantes avance.
 
 ## Qué hay
@@ -14,6 +14,11 @@ Integrado en `main`:
 - `AsyncState<T>` sealed con sus pruebas (W8-22). Todavía no lo usa ninguna pantalla.
 - Banner offline con Reintentar (W8-23). Conectado al shell autenticado en el PR #76 (W9-09).
 - Borrador de `docs/permisos.md` y plantillas de `docs/ia/bitacora.md` y este archivo (W8-24 y W8-25).
+
+En PR abierto (QA-14, #338):
+
+- Catálogo de ejercicios: `GET /api/v1/exercises` ordena por defecto por nombre y desempata por id en todas las páginas (`sort=name`); antes el orden por defecto era el id y el listado de la app no salía alfabético (H-13 de QA7).
+- Accesibilidad (H-19 de QA7): tarjetas del historial como un solo botón con resumen, selectores con estado «seleccionado» (rasgo de iOS; el volcado `orca emulator ax` no muestra rasgos), «Continuar con Google» una sola vez, fondos de diálogos y hojas anunciados «Cerrar» desde `FitTrackMaterialLocalizations`, imagen del ejercicio con su nombre y aviso de privacidad en lenguaje claro (misma versión 2, `docs/copy/aviso-privacidad.md`).
 
 En PR abierto: ver la lista de PRs del repositorio (incluye esta actualización de Nube / hosting cuando se abra).
 

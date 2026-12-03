@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../design_system/components/primary_button.dart';
 import '../../../design_system/tokens/app_colors.dart';
+import '../../../design_system/tokens/app_spacing.dart';
 import '../../../design_system/tokens/app_typography.dart';
 import '../../workouts/domain/workout_session_draft.dart';
 import '../../workouts/presentation/tracker_session_page.dart';
@@ -73,7 +74,7 @@ class _StartSessionButtonState extends State<StartSessionButton> {
         children: [
           PrimaryButton(label: 'Entrenar ahora', onPressed: _start),
           if (_viewModel.errorMessage != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.xs),
             Text(
               _viewModel.errorMessage!,
               style: AppTypography.body.copyWith(color: AppColors.dangerText),

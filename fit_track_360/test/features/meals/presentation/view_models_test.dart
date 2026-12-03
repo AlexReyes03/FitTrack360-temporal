@@ -67,6 +67,17 @@ const _editedRice = MealItem(
 
 void main() {
   group('MealsViewModel', () {
+    test(
+      'AUD-07: pide al repositorio solo las comidas del día local',
+      () async {
+        final repo = FakeMealsRepository();
+        final vm = MealsViewModel(repo, now: () => _today);
+        await vm.load();
+        expect(repo.listRequests, [LocalDay.of(_today)]);
+        expect(repo.totalsRequests, [LocalDay.of(_today)]);
+      },
+    );
+
     test('sin registros queda en Empty', () async {
       final vm = MealsViewModel(FakeMealsRepository(), now: () => _today);
       await vm.load();

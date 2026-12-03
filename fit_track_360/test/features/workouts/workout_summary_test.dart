@@ -106,6 +106,17 @@ void main() {
       );
     });
 
+    test('con el mismo startedAt elige el id menor, el anterior del API', () {
+      final current = session(id: 's3', startedAt: start);
+      final laterTie = session(id: 's4', startedAt: start);
+      final previousTie = session(id: 's2', startedAt: start);
+
+      expect(
+        findPreviousSession([laterTie, current, previousTie], current)?.id,
+        's2',
+      );
+    });
+
     test('devuelve null si no hay sesión anterior', () {
       final current = session(id: 'c', startedAt: start);
       expect(findPreviousSession([current], current), isNull);

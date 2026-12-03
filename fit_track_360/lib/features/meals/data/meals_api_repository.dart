@@ -27,8 +27,10 @@ typedef DeleteRequest = Future<http.Response> Function(String path);
 /// - `POST /api/v1/meals` con CreateMealDto `{eatenAt, mealType, items}`;
 ///   cada item es CreateMealItemDto `{name, fdcId?, servingG, kcal,
 ///   proteinG, carbsG, fatG}` (fdcId es texto). No envía notes ni photoId.
-/// - `GET /api/v1/meals` devuelve MealResponseDto[] con `items` tipados.
-///   El API no filtra por día; el dominio filtra al día local.
+/// - `GET /api/v1/meals?from&to&page&pageSize` devuelve una página
+///   `{ items, total, page, pageSize }` (AUD-07). Se piden solo los límites
+///   del día local y, si hay más de [pageSize] comidas ese día, las páginas
+///   siguientes. Un array plano (API anterior) se acepta como una página.
 /// - `GET /api/v1/meals/summary` con DailySummaryQueryDto. El API toma
 ///   `date` como día UTC, así que además se envían `from`/`to` con los
 ///   límites del día local; `date` queda como la fecha local explícita.
@@ -58,11 +60,43 @@ class MealsApiRepository implements MealsRepository {
 
   static const _path = '/api/v1/meals';
 
+  /// Máximo `pageSize` que acepta el API.
+  static const pageSize = 100;
+
+  /// Tope de páginas por día: un día con más de 1,000 comidas es un error de
+  /// datos, no un caso a descargar completo.
+  static const _maxPagesPerDay = 10;
+
   @override
-  Future<List<MealEntry>> list() async {
-    final body = _decode(await _get(_path), 200);
-    if (body is! List) throw const AuthApiException(apiNetworkErrorMessage);
-    return body.map((item) => _fromJson(item as Map<String, dynamic>)).toList();
+  Future<List<MealEntry>> listForDay(LocalDay day) async {
+    final entries = <MealEntry>[];
+    for (var page = 1; page <= _maxPagesPerDay; page++) {
+      final query = Uri(
+        queryParameters: {
+          'from': day.start.toUtc().toIso8601String(),
+          'to': day.end.toUtc().toIso8601String(),
+          'page': '$page',
+          'pageSize': '$pageSize',
+        },
+      ).query;
+      final body = _decode(await _get('$_path?$query'), 200);
+      if (body is List) {
+        return [
+          ...entries,
+          ...body.map((item) => _fromJson(item as Map<String, dynamic>)),
+        ];
+      }
+      final items = body is Map<String, dynamic> ? body['items'] : null;
+      if (items is! List) {
+        throw const AuthApiException(apiNetworkErrorMessage);
+      }
+      entries.addAll(
+        items.map((item) => _fromJson(item as Map<String, dynamic>)),
+      );
+      final total = (body as Map<String, dynamic>)['total'];
+      if (items.isEmpty || total is! num || entries.length >= total) break;
+    }
+    return entries;
   }
 
   @override

@@ -7,11 +7,13 @@ import '../../../core/async_state.dart';
 import '../../../core/format/app_format.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/connectivity_service.dart';
+import '../../../core/widgets/app_refresh_indicator.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/remote_state_views.dart';
 import '../../../design_system/components/app_snack_bar.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/components/primary_button.dart';
+import '../../../design_system/components/secondary_button.dart';
 import '../../../design_system/components/status_banner.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
@@ -23,10 +25,12 @@ import '../../exercises/data/exercises_api.dart';
 import '../../home/presentation/widgets/home_navigation_shell.dart';
 import '../data/workout_session.dart';
 import '../data/workouts_api.dart';
+import '../data/workouts_repository_impl.dart';
 import '../domain/workout_session_draft.dart';
 import 'tracker_session_page.dart';
 import 'workout_detail_format.dart';
 import 'workout_form_page.dart';
+import 'workout_history_view_model.dart';
 import 'widgets/tracker_controls.dart';
 
 /// Ruta del listado de rutinas (plantillas para «Entrenar ahora»).
@@ -75,7 +79,9 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
   late final ConnectivityService _connectivity =
       widget.connectivityService ?? ConnectivityService();
   StreamSubscription<bool>? _connectivitySubscription;
-  AsyncState<List<WorkoutSession>> _state = const AsyncLoading();
+  late final WorkoutHistoryViewModel _history = WorkoutHistoryViewModel(
+    ApiWorkoutsRepository(_api),
+  )..addListener(_onHistoryChanged);
   GoRouter? _router;
   String? _lastPath;
 
@@ -109,6 +115,9 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
   void dispose() {
     _router?.routerDelegate.removeListener(_onRouteChanged);
     _connectivitySubscription?.cancel();
+    _history
+      ..removeListener(_onHistoryChanged)
+      ..dispose();
     _ownClient?.dispose();
     super.dispose();
   }
@@ -131,24 +140,33 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
     }
   }
 
-  Future<void> _load() async {
-    setState(() => _state = const AsyncLoading());
-    try {
-      final sessions = await _api.list();
-      if (!mounted) return;
-      setState(() => _state = AsyncState.fromData(sessions));
-    } on SessionExpiredException {
-      if (mounted) context.go('/login');
-    } catch (error, stackTrace) {
-      if (!mounted) return;
-      setState(() => _state = AsyncError(error, stackTrace));
+  Future<void> _load() => _history.load();
+
+  void _onHistoryChanged() {
+    if (!mounted) return;
+    if (_history.sessionExpired) {
+      context.go('/login');
+      return;
     }
+    setState(() {});
   }
 
   /// Al recuperar la red, recarga solo si la última carga falló.
   void _onConnectivityChange(bool online) {
-    if (online && mounted && _state is AsyncError) _load();
+    if (online && mounted && _history.state is AsyncError) _load();
   }
+
+  /// Carga incremental: cerca del final de la lista pide la página siguiente.
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.metrics.axis == Axis.vertical &&
+        notification.metrics.extentAfter < _loadMoreThreshold &&
+        _history.loadMoreError == null) {
+      _history.loadMore();
+    }
+    return false;
+  }
+
+  static const double _loadMoreThreshold = 320;
 
   /// Al volver, [_onRouteChanged] recarga el historial.
   void _startTracker([TrackerSessionArgs? args]) {
@@ -183,6 +201,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
     final embedded = HomeNavigationShell.isEmbedded(context);
     final list = ListView(
       key: const Key('workouts-scroll'),
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(24, embedded ? 12 : 24, 24, 28),
       children: [
         OfflineBanner(service: _connectivity, onRetry: _load),
@@ -256,41 +275,94 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
           style: AppTypography.caption,
         ),
         const SizedBox(height: AppSpacing.sm),
-        AsyncStateView<List<WorkoutSession>>(
-          state: _state,
-          onRetry: _load,
-          loadingMessage: 'Cargando sesiones…',
-          emptyTitle: 'Aún no tienes sesiones',
-          emptyMessage:
-              'Entrena ahora o registra un entrenamiento pasado para empezar '
-              'tu historial.',
-          errorBuilder: (error, _) => RemoteErrorView(
-            title: 'No se pudo cargar',
-            message: error is AuthApiException
-                ? error.message
-                : 'No se pudo conectar',
+        if (_history.refreshError != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: RemoteErrorView(
+              compact: true,
+              icon: Icons.cloud_off_rounded,
+              title: 'No se pudo actualizar',
+              message: 'Mostramos el último historial cargado.',
+              onRetry: _history.refresh,
+            ),
+          ),
+        if (_history.state case AsyncData(:final data)) ...[
+          for (final session in data)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: WorkoutHistoryCard(
+                session: session,
+                onTap: () => _openSession(session),
+              ),
+            ),
+          _HistoryFooter(viewModel: _history),
+        ] else
+          AsyncStateView<List<WorkoutSession>>(
+            state: _history.state,
             onRetry: _load,
+            loadingMessage: 'Cargando sesiones…',
+            emptyTitle: 'Aún no tienes sesiones',
+            emptyMessage:
+                'Entrena ahora o registra un entrenamiento pasado para empezar '
+                'tu historial.',
+            errorBuilder: (error, _) => RemoteErrorView(
+              title: 'No se pudo cargar',
+              message: error is AuthApiException
+                  ? error.message
+                  : 'No se pudo conectar',
+              onRetry: _load,
+            ),
+            dataBuilder: (_) => const SizedBox.shrink(),
           ),
-          dataBuilder: (sessions) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final session in sessions)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  child: WorkoutHistoryCard(
-                    session: session,
-                    onTap: () => _openSession(session),
-                  ),
-                ),
-            ],
-          ),
-        ),
       ],
     );
+    final content = AppRefreshIndicator(
+      onRefresh: _history.refresh,
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: list,
+      ),
+    );
     if (embedded) {
-      return Scaffold(backgroundColor: Colors.transparent, body: list);
+      return Scaffold(backgroundColor: Colors.transparent, body: content);
     }
-    return AppScaffoldTemplate(body: SafeArea(child: list));
+    return AppScaffoldTemplate(body: SafeArea(child: content));
+  }
+}
+
+/// Pie del historial: «Cargar más», su estado de carga o el error de la
+/// página siguiente (la lista ya cargada se conserva).
+class _HistoryFooter extends StatelessWidget {
+  const _HistoryFooter({required this.viewModel});
+
+  final WorkoutHistoryViewModel viewModel;
+
+  @override
+  Widget build(BuildContext context) {
+    final error = viewModel.loadMoreError;
+    if (error != null) {
+      return RemoteErrorView(
+        key: const Key('workouts-load-more-error'),
+        compact: true,
+        title: 'No se pudieron cargar más sesiones',
+        message: error,
+        onRetry: viewModel.loadMore,
+      );
+    }
+    if (!viewModel.hasMore) return const SizedBox(height: AppSpacing.xs);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      child: SecondaryButton(
+        key: const Key('workouts-load-more'),
+        label: 'Cargar más',
+        expand: true,
+        isLoading: viewModel.loadingMore,
+        semanticLabel: viewModel.loadingMore
+            ? 'Cargando más sesiones'
+            : 'Cargar más sesiones',
+        onPressed: viewModel.loadMore,
+      ),
+    );
   }
 }
 

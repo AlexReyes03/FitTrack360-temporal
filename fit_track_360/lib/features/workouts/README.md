@@ -2,6 +2,8 @@
 
 Sesiones de entrenamiento, tracker en vivo e historial (data/domain/presentation).
 
+Historial paginado (AUD-07, #267): `WorkoutsApi.fetchPage` pide `GET /api/v1/workouts?page&pageSize` (sobre `WorkoutPage`). `WorkoutHistoryViewModel` lleva la página actual, `hasMore`, `loadMore` (al llegar al final o con «Cargar más») y `refresh` (pull-to-refresh, vuelve a la página 1 sin vaciar la lista). El detalle pide solo la sesión anterior (`WorkoutsRepository.findPrevious`) y el tracker, las 100 más recientes (`list`).
+
 ## Flujo único (#228)
 
 - **Entrenar ahora → tracker** (`/app/tracker`, `TrackerSessionPage`). Se llega

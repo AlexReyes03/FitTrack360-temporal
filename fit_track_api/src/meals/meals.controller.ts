@@ -34,6 +34,8 @@ import {
   DailyNutritionSummaryDto,
   DailySummaryQueryDto,
 } from './dto/daily-nutrition-summary.dto';
+import { MealPageResponseDto } from './dto/meal-page-response.dto';
+import { MealQueryDto } from './dto/meal-query.dto';
 import { UpdateMealDto } from './dto/update-meal.dto';
 import { MealResponseDto } from './dto/meal-response.dto';
 import { MealsService } from './meals.service';
@@ -72,18 +74,27 @@ export class MealsController {
 
   @Get()
   @ApiOperation({
-    summary: 'Obtiene todos los registros de comida del usuario autenticado',
+    summary:
+      'Comidas paginadas del usuario autenticado (eatenAt desc, id desc), con rango opcional',
   })
   @ApiOkResponse({
-    description: 'Lista de comidas pertenecientes al usuario autenticado',
-    type: [MealResponseDto],
+    description:
+      'Página de comidas. total cuenta todas las comidas del filtro, no solo esta página',
+    type: MealPageResponseDto,
+  })
+  @ApiBadRequestResponse({
+    description:
+      'page < 1, pageSize fuera de 1..100, fechas inválidas o from posterior a to (400)',
   })
   @ApiUnauthorizedResponse({
     description: 'Token no proporcionado o inválido (401)',
   })
-  findAll(@Req() req: AuthenticatedRequest): Promise<MealResponseDto[]> {
+  findAll(
+    @Req() req: AuthenticatedRequest,
+    @Query() query: MealQueryDto,
+  ): Promise<MealPageResponseDto> {
     const userId = this.getUserId(req);
-    return this.mealsService.findAll(userId);
+    return this.mealsService.findAll(userId, query);
   }
 
   @Get('summary')
@@ -96,7 +107,8 @@ export class MealsController {
     type: DailyNutritionSummaryDto,
   })
   @ApiBadRequestResponse({
-    description: 'Parámetros de fecha inválidos (400)',
+    description:
+      'Parámetros de fecha inválidos, from posterior a to o rango mayor a 366 días (400)',
   })
   @ApiUnauthorizedResponse({
     description: 'Token no proporcionado o inválido (401)',

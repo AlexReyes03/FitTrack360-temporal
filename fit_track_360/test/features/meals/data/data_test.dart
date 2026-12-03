@@ -166,63 +166,110 @@ void main() {
   });
 
   group('MealsApiRepository', () {
+    test('lista GET /api/v1/meals (array de un API anterior) leyendo macros tipados desde items', () async {
+      late http.Request request;
+      final repo = _repo(
+        MockClient((r) async {
+          request = r;
+          return _json([
+            _meal(
+              id: 'm1',
+              eatenAt: '2026-11-10T15:00:00.000Z',
+              mealType: 'LUNCH',
+              // Notas libres: ya no se interpretan si hay items.
+              notes: 'Otra cosa · 1 g · 1 kcal · P 1 g · C 1 g · G 1 g',
+              items: [
+                _item(
+                  name: 'Arroz',
+                  fdcId: '168878',
+                  servingG: 150,
+                  kcal: 195,
+                  proteinG: 4,
+                  carbsG: 42,
+                  fatG: 0.5,
+                ),
+                _item(
+                  name: 'Frijoles',
+                  servingG: 100,
+                  kcal: 127,
+                  proteinG: 8.7,
+                  carbsG: 22.8,
+                  fatG: 0.5,
+                ),
+              ],
+            ),
+          ], 200);
+        }),
+      );
+
+      final entries = await repo.listForDay(
+        LocalDay.of(DateTime(2026, 11, 10)),
+      );
+
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/v1/meals');
+      final entry = entries.single;
+      expect(entry.mealType, MealType.lunch);
+      expect(entry.eatenAt, DateTime.utc(2026, 11, 10, 15));
+      expect(entry.isLegacy, isFalse);
+      expect(entry.items.map((item) => item.name), ['Arroz', 'Frijoles']);
+      expect(entry.items.first.id, 'i-Arroz');
+      expect(entry.items.first.fdcId, '168878');
+      expect(entry.items.first.servingG, 150);
+      expect(
+        entry.items.first.macros,
+        const Macros(kcal: 195, proteinG: 4, carbsG: 42, fatG: 0.5),
+      );
+      expect(entry.macros.kcal, 322);
+    });
+
     test(
-      'lista GET /api/v1/meals leyendo macros tipados desde items',
+      'AUD-07: pide solo el día local, página a página, hasta el total',
       () async {
-        late http.Request request;
+        final requests = <Uri>[];
+        final day = LocalDay.of(DateTime(2026, 11, 10));
+        Map<String, dynamic> meal(String id) => _meal(
+          id: id,
+          eatenAt: '2026-11-10T15:00:00.000Z',
+          mealType: 'LUNCH',
+        );
         final repo = _repo(
           MockClient((r) async {
-            request = r;
-            return _json([
-              _meal(
-                id: 'm1',
-                eatenAt: '2026-11-10T15:00:00.000Z',
-                mealType: 'LUNCH',
-                // Notas libres: ya no se interpretan si hay items.
-                notes: 'Otra cosa · 1 g · 1 kcal · P 1 g · C 1 g · G 1 g',
-                items: [
-                  _item(
-                    name: 'Arroz',
-                    fdcId: '168878',
-                    servingG: 150,
-                    kcal: 195,
-                    proteinG: 4,
-                    carbsG: 42,
-                    fatG: 0.5,
-                  ),
-                  _item(
-                    name: 'Frijoles',
-                    servingG: 100,
-                    kcal: 127,
-                    proteinG: 8.7,
-                    carbsG: 22.8,
-                    fatG: 0.5,
-                  ),
-                ],
-              ),
-            ], 200);
+            requests.add(r.url);
+            final page = int.parse(r.url.queryParameters['page']!);
+            return _json({
+              'items': page == 1
+                  ? [for (var i = 0; i < 100; i++) meal('a$i')]
+                  : [meal('b0'), meal('b1')],
+              'total': 102,
+              'page': page,
+              'pageSize': 100,
+            }, 200);
           }),
         );
 
-        final entries = await repo.list();
+        final entries = await repo.listForDay(day);
 
-        expect(request.method, 'GET');
-        expect(request.url.path, '/api/v1/meals');
-        final entry = entries.single;
-        expect(entry.mealType, MealType.lunch);
-        expect(entry.eatenAt, DateTime.utc(2026, 11, 10, 15));
-        expect(entry.isLegacy, isFalse);
-        expect(entry.items.map((item) => item.name), ['Arroz', 'Frijoles']);
-        expect(entry.items.first.id, 'i-Arroz');
-        expect(entry.items.first.fdcId, '168878');
-        expect(entry.items.first.servingG, 150);
-        expect(
-          entry.items.first.macros,
-          const Macros(kcal: 195, proteinG: 4, carbsG: 42, fatG: 0.5),
-        );
-        expect(entry.macros.kcal, 322);
+        expect(entries, hasLength(102));
+        expect(requests, hasLength(2));
+        expect(requests.first.path, '/api/v1/meals');
+        expect(requests.first.queryParameters, {
+          'from': day.start.toUtc().toIso8601String(),
+          'to': day.end.toUtc().toIso8601String(),
+          'page': '1',
+          'pageSize': '100',
+        });
+        expect(requests.last.queryParameters['page'], '2');
       },
     );
+
+    test('AUD-07: una página sin sobre válido es un error de red', () async {
+      final repo = _repo(MockClient((_) async => _json({'foo': 1}, 200)));
+      await expectLater(
+        repo.listForDay(LocalDay.of(DateTime(2026, 11, 10))),
+        throwsA(isA<AuthApiException>()),
+      );
+    });
 
     test('lee registros legacy (items vacío y macros en notes)', () async {
       final repo = _repo(
@@ -243,7 +290,9 @@ void main() {
         ),
       );
 
-      final entries = await repo.list();
+      final entries = await repo.listForDay(
+        LocalDay.of(DateTime(2026, 11, 10)),
+      );
 
       final legacy = entries.first;
       expect(legacy.isLegacy, isTrue);
@@ -399,7 +448,10 @@ void main() {
 
     test('la sesión expirada se propaga desde add y list', () async {
       final repo = _repo(MockClient((_) async => http.Response('', 401)));
-      await expectLater(repo.list(), throwsA(isA<SessionExpiredException>()));
+      await expectLater(
+        repo.listForDay(LocalDay.of(DateTime(2026, 11, 10))),
+        throwsA(isA<SessionExpiredException>()),
+      );
       await expectLater(
         repo.add(
           NewMealEntry(

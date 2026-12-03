@@ -9,7 +9,9 @@ class MealNotFoundException implements Exception {
 }
 
 abstract interface class MealsRepository {
-  Future<List<MealEntry>> list();
+  /// Comidas registradas en [day] (día local). Pide solo ese rango al API
+  /// (AUD-07), nunca el historial completo.
+  Future<List<MealEntry>> listForDay(LocalDay day);
 
   Future<MealEntry> add(NewMealEntry entry);
 

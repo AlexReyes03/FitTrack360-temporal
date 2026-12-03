@@ -11,7 +11,14 @@ import {
   MealsService,
   type FrozenMealItemSnapshot,
 } from '../../src/meals/meals.service';
+import { MealQueryDto } from '../../src/meals/dto/meal-query.dto';
 import { PrismaService } from '../../src/prisma/prisma.service';
+import {
+  countInMemory,
+  findManyInMemory,
+  type InMemoryFindManyArgs,
+  type InMemoryWhere,
+} from '../support/in-memory-query';
 
 interface StoredMeal extends MealLog {
   items: MealItemEntity[];
@@ -84,26 +91,11 @@ function createInMemoryMealsPrisma() {
         return Promise.resolve(record);
       },
 
-      findMany: ({
-        where,
-      }: {
-        where?: {
-          userId?: string;
-          eatenAt?: { gte?: Date; lte?: Date };
-        };
-      }): Promise<StoredMeal[]> => {
-        const filtered = meals.filter((m) => {
-          if (where?.userId && m.userId !== where.userId) return false;
-          if (where?.eatenAt?.gte && m.eatenAt < where.eatenAt.gte) {
-            return false;
-          }
-          if (where?.eatenAt?.lte && m.eatenAt > where.eatenAt.lte) {
-            return false;
-          }
-          return true;
-        });
-        return Promise.resolve(filtered);
-      },
+      findMany: (args: InMemoryFindManyArgs): Promise<StoredMeal[]> =>
+        Promise.resolve(findManyInMemory(meals, args)),
+
+      count: (args: { where?: InMemoryWhere }): Promise<number> =>
+        Promise.resolve(countInMemory(meals, args)),
 
       findFirst: ({
         where,
@@ -486,7 +478,8 @@ describe('MealsModule · Macros, Resumen Diario y Aislamiento (Task W11-04)', ()
       ).rejects.toThrow(NotFoundException);
 
       const intruderMeals = await service.findAll('user-intruder');
-      expect(intruderMeals).toHaveLength(0);
+      expect(intruderMeals.items).toHaveLength(0);
+      expect(intruderMeals.total).toBe(0);
     });
   });
 
@@ -607,5 +600,116 @@ describe('MealsModule · Macros, Resumen Diario y Aislamiento (Task W11-04)', ()
         service.create('user-1', { ...baseMeal, photoId: 'photo-user-1' }),
       ).rejects.toThrow(new NotFoundException('Foto no encontrada'));
     });
+  });
+});
+
+describe('MealsService · listado paginado y resumen acotado (AUD-07)', () => {
+  let service: MealsService;
+  let store: ReturnType<typeof createInMemoryMealsPrisma>;
+
+  const item = {
+    name: 'Avena',
+    servingG: 40,
+    kcal: 150,
+    proteinG: 5,
+    carbsG: 27,
+    fatG: 3,
+  };
+
+  async function seed(count: number) {
+    for (let index = 0; index < count; index++) {
+      await service.create('user-1', {
+        eatenAt: new Date(
+          Date.UTC(2026, 10, 1, 8) + index * 60 * 60 * 1000,
+        ).toISOString(),
+        mealType: MealType.SNACK,
+        items: [item],
+      });
+    }
+  }
+
+  beforeEach(() => {
+    store = createInMemoryMealsPrisma();
+    service = new MealsService(store as unknown as PrismaService);
+  });
+
+  it('usa página 1 y 20 por defecto, con total y orden eatenAt desc, id desc', async () => {
+    await seed(22);
+    const findMany = jest.spyOn(store.mealLog, 'findMany');
+    const count = jest.spyOn(store.mealLog, 'count');
+
+    const page = await service.findAll('user-1');
+
+    expect(page).toMatchObject({ total: 22, page: 1, pageSize: 20 });
+    expect(page.items).toHaveLength(20);
+    expect(page.items[0]?.eatenAt.toISOString()).toBe(
+      '2026-11-02T05:00:00.000Z',
+    );
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: 'user-1' },
+        orderBy: [{ eatenAt: 'desc' }, { id: 'desc' }],
+        skip: 0,
+        take: 20,
+      }),
+    );
+    expect(count).toHaveBeenCalledWith({ where: { userId: 'user-1' } });
+  });
+
+  it('la página 2 trae el resto sin repetir', async () => {
+    await seed(5);
+    const first = await service.findAll('user-1', { page: 1, pageSize: 3 });
+    const second = await service.findAll('user-1', { page: 2, pageSize: 3 });
+    const ids = [...first.items, ...second.items].map((meal) => meal.id);
+    expect(second.items).toHaveLength(2);
+    expect(new Set(ids).size).toBe(5);
+  });
+
+  it('filtra por from/to sobre eatenAt y rechaza from > to', async () => {
+    await seed(4);
+    const page = await service.findAll('user-1', {
+      from: '2026-11-01T09:00:00.000Z',
+      to: '2026-11-01T10:00:00.000Z',
+    });
+    expect(page.total).toBe(2);
+    await expect(
+      service.findAll('user-1', {
+        from: '2026-11-02T00:00:00.000Z',
+        to: '2026-11-01T00:00:00.000Z',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('el resumen rechaza un rango mayor a 366 días', async () => {
+    await expect(
+      service.getDailySummary('user-1', {
+        from: '0001-01-01',
+        to: '9999-12-31',
+      }),
+    ).rejects.toThrow('El rango del resumen no puede superar 366 días');
+    await expect(
+      service.getDailySummary('user-1', {
+        from: '2025-01-01T00:00:00.000Z',
+        to: '2026-01-02T00:00:00.001Z',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('el resumen acepta exactamente 366 días', async () => {
+    const summary = await service.getDailySummary('user-1', {
+      from: '2024-01-01',
+      to: '2024-12-31',
+    });
+    expect(summary.from).toBe('2024-01-01T00:00:00.000Z');
+    expect(summary.to).toBe('2024-12-31T23:59:59.999Z');
+  });
+
+  it('MealQueryDto rechaza pageSize > 100 igual que exercises', async () => {
+    const errors = await validate(
+      plainToInstance(MealQueryDto, { pageSize: '101', page: '1' }),
+    );
+    expect(errors.flatMap((e) => Object.values(e.constraints ?? {}))).toEqual([
+      'pageSize no puede exceder 100',
+    ]);
   });
 });

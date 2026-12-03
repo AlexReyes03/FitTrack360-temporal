@@ -85,7 +85,8 @@ class WorkoutDetailViewModel extends ChangeNotifier {
       _notify();
 
       try {
-        final previous = findPreviousSession(await _repository.list(), session);
+        // AUD-07: solo la sesión anterior, sin descargar el historial.
+        final previous = await _repository.findPrevious(session);
         _comparison = previous == null
             ? const AsyncEmpty()
             : AsyncData(

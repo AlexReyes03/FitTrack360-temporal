@@ -108,7 +108,7 @@ function isEarlierSameUser(
   if (startedDelta > 0) {
     return false;
   }
-  return candidate.createdAt.getTime() < current.createdAt.getTime();
+  return candidate.id < current.id;
 }
 
 function isMoreRecent(
@@ -120,7 +120,7 @@ function isMoreRecent(
   if (startedDelta !== 0) {
     return startedDelta > 0;
   }
-  return candidate.createdAt.getTime() > currentBest.createdAt.getTime();
+  return candidate.id > currentBest.id;
 }
 
 /** Sesión anterior del mismo usuario. Ignora sesiones ajenas y posteriores. */

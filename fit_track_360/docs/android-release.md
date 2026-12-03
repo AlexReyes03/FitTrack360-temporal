@@ -56,6 +56,17 @@ keytool -printcert -jarfile build/app/outputs/bundle/release/app-release.aab
 
 El certificado debe ser el tuyo (`CN=...` que pusiste), no `CN=Android Debug`.
 
+## 4. Build de entrega con hashes (script)
+
+Para una entrega usa el script de la raíz, que además verifica la firma, calcula SHA-256 y actualiza `docs/distribucion/artefactos.md`:
+
+```bash
+cp fit_track_360/env/release.example.json fit_track_360/env/release.json   # URL HTTPS real del API
+node scripts/release-android.mjs
+```
+
+Detalle en [`docs/distribucion/README.md`](../../docs/distribucion/README.md#cómo-se-generan-los-artefactos).
+
 ## Release sin keystore (solo pruebas)
 
 Sin `key.properties`, `flutter build apk|appbundle --release` y `flutter run --release` fallan en `:app:checkReleaseSigning`. Para probar el modo release en local o en CI, pídelo explícitamente:

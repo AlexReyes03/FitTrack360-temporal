@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/templates/form_page_template.dart';
 import '../../../design_system/tokens/app_spacing.dart';
+import '../../../design_system/components/primary_button.dart';
+import '../../../design_system/components/text_link.dart';
 import '../../../design_system/widgets/ds_text_field.dart';
 import '../../notifications/presentation/notifications_scope.dart';
 import '../../notifications/presentation/push_notifications_scope.dart';
@@ -18,7 +20,6 @@ import 'auth_view_models.dart';
 import 'widgets/auth_header.dart';
 import 'widgets/auth_link_row.dart';
 import 'widgets/auth_status_banner.dart';
-import 'widgets/auth_submit_button.dart';
 import 'widgets/google_sign_in_section.dart';
 
 class LoginPage extends StatefulWidget {
@@ -184,13 +185,13 @@ class _LoginPageState extends State<LoginPage> {
               ),
               Align(
                 alignment: Alignment.centerRight,
-                child: AuthTextLink(
+                child: TextLink(
                   label: AuthMessages.forgotPasswordLink,
                   onPressed: _busy ? null : _openForgotPassword,
                 ),
               ),
               const SizedBox(height: AppSpacing.xs),
-              AuthSubmitButton(
+              PrimaryButton(
                 label: AuthMessages.loginSubmit,
                 loadingLabel: AuthMessages.loginSubmitting,
                 isLoading: _viewModel.isSubmitting,
@@ -202,7 +203,7 @@ class _LoginPageState extends State<LoginPage> {
               ],
               if (error != null && _viewModel.profileMissing)
                 Align(
-                  child: AuthTextLink(
+                  child: TextLink(
                     key: const Key('recreate-profile-link'),
                     label: AuthMessages.recreateProfileLink,
                     // QA-11: el registro llega con el correo ya escrito.

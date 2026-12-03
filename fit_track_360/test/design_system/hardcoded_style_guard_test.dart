@@ -34,10 +34,11 @@ import 'package:flutter_test/flutter_test.dart';
 /// componentes del DS de #243, ajustada al valor real de `main` y tras llevar
 /// Comidas y Rutinas al DS (UX fase B, P2), integrar #245/#246/#310, llevar
 /// Progreso (P4) y Entrenamientos (P6) al DS y completar los tokens del
-/// núcleo del DS (DsTextField, GlassSurface, AppBackground; UX P8). Solo
-/// puede bajar.
+/// núcleo del DS (DsTextField, GlassSurface, AppBackground; UX P8). Con el
+/// cierre de las issues madre de UX todos los conteos quedaron en 0: desde
+/// aquí el sensor es una prohibición total.
 const Map<String, int> _baseline = {
-  'fontSize': 1,
+  'fontSize': 0,
   'hexColor': 0,
   'whiteAlpha': 0,
   'radiusLiteral': 0,

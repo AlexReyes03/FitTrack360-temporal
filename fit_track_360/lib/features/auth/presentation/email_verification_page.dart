@@ -9,15 +9,15 @@ import '../../../design_system/components/status_banner.dart';
 import '../../../design_system/templates/form_page_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_spacing.dart';
+import '../../../design_system/components/primary_button.dart';
+import '../../../design_system/components/text_link.dart';
 import '../../../design_system/tokens/app_typography.dart';
 import '../../notifications/presentation/notifications_scope.dart';
 import '../../notifications/presentation/push_notifications_scope.dart';
 import '../domain/auth_messages.dart';
 import '../domain/email_verification.dart';
 import 'email_verification_view_model.dart';
-import 'widgets/auth_link_row.dart';
 import 'widgets/auth_status_banner.dart';
-import 'widgets/auth_submit_button.dart';
 
 /// «Verifica tu correo» (AUD-02). Se llega desde el registro con correo y
 /// contraseña o desde un inicio de sesión con el correo sin verificar.
@@ -135,7 +135,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            AuthSubmitButton(
+            PrimaryButton(
               label: AuthMessages.verifyEmailConfirm,
               loadingLabel: AuthMessages.verifyEmailConfirming,
               isLoading: vm.isChecking,
@@ -158,7 +158,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
             ),
             const SizedBox(height: AppSpacing.xs),
             Align(
-              child: AuthTextLink(
+              child: TextLink(
                 label: AuthMessages.verifyEmailUseAnother,
                 onPressed: vm.isBusy ? null : _useAnotherAccount,
               ),

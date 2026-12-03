@@ -41,6 +41,13 @@ class AppTypography {
     color: AppColors.textSecondary,
   );
 
+  /// Conteo dentro de la insignia de no leídas (campana de la cabecera).
+  /// El color lo pone el `Badge` (`textOnAccent` sobre `accentWhite`).
+  static const TextStyle badgeCount = TextStyle(
+    fontWeight: FontWeight.w800,
+    fontSize: 10,
+  );
+
   /// Glifo dentro de insignias circulares (monogramas de proveedor).
   static const TextStyle badgeGlyph = TextStyle(
     fontWeight: FontWeight.w800,
@@ -133,11 +140,14 @@ class AppTypography {
   );
 
   /// Micro texto: overlines en mayúsculas, contadores, leyendas de gráfica.
+  ///
+  /// En `textSecondary`: a 11 dp, `textMuted` no llega a 4.5:1 sobre una
+  /// tarjeta en el brillo del fondo (UX-06, #226).
   static const TextStyle micro = TextStyle(
     fontWeight: FontWeight.w600,
     fontSize: 11,
     letterSpacing: 0.6,
-    color: AppColors.textMuted,
+    color: AppColors.textSecondary,
   );
 
   /// Etiqueta de destino en la barra de navegación inferior (inactivo).

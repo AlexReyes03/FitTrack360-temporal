@@ -38,6 +38,10 @@ class AppSnackBarInsets extends InheritedWidget {
 ///
 /// Dentro del shell ([AppSnackBarInsets]) el aviso se coloca justo encima de
 /// la barra de pestañas en vez de taparla.
+///
+/// Con acción, Flutter deja el aviso abierto hasta que se toque ([persist]
+/// por defecto). Pasa `persist: false` cuando la acción es opcional y el aviso
+/// debe expirar solo (p. ej. «Deshacer»).
 ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppSnackBar(
   BuildContext context, {
   required String message,
@@ -45,6 +49,7 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppSnackBar(
   String? actionLabel,
   VoidCallback? onAction,
   Duration duration = const Duration(seconds: 4),
+  bool? persist,
 }) {
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) return null;
@@ -54,6 +59,7 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppSnackBar(
     SnackBar(
       key: ValueKey('app-snack-bar-${variant.name}'),
       duration: duration,
+      persist: persist,
       margin: obstruction > 0
           ? EdgeInsets.fromLTRB(
               AppSpacing.base,

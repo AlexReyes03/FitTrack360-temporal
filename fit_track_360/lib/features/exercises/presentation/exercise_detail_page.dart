@@ -7,6 +7,7 @@ import '../../../core/network/connectivity_service.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/remote_state_views.dart';
 import '../../../design_system/components/glass_surface.dart';
+import '../../../design_system/components/page_header.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_radii.dart';
@@ -43,6 +44,9 @@ class ExerciseDetailPage extends StatefulWidget {
 }
 
 class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
+  /// Lado máximo del GIF/imagen del ejercicio.
+  static const double _mediaMaxSize = 320;
+
   late final ApiClient? _ownedClient = widget.api == null ? ApiClient() : null;
   late final ExercisesApi _api = widget.api ?? ExercisesApi(_ownedClient!);
 
@@ -87,7 +91,9 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
   @override
   Widget build(BuildContext context) {
     return AppScaffoldTemplate(
+      header: PageHeader(title: 'Ejercicio', onBack: _goBack),
       body: SafeArea(
+        top: false,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(
@@ -96,7 +102,6 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _header(),
                 OfflineBanner(
                   service: widget.connectivityService,
                   onRetry: _load,
@@ -119,40 +124,21 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
     );
   }
 
-  Widget _header() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.xs,
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.sm,
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: _goBack,
-            tooltip: 'Volver',
-            icon: const Icon(Icons.arrow_back, color: AppColors.textSecondary),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          Expanded(child: Text('Ejercicio', style: AppTypography.pageTitle)),
-        ],
-      ),
-    );
-  }
-
   Widget _detail(Exercise exercise) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
-        0,
+        AppSpacing.xs,
         AppSpacing.md,
         AppSpacing.lg,
       ),
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 320, maxHeight: 320),
+            constraints: const BoxConstraints(
+              maxWidth: _mediaMaxSize,
+              maxHeight: _mediaMaxSize,
+            ),
             child: AspectRatio(
               aspectRatio: 1,
               child: ExerciseMediaView(exercise: exercise, animate: true),
@@ -160,24 +146,18 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        Text(
-          exerciseTitle(exercise),
-          style: AppTypography.pageTitle.copyWith(fontSize: 26),
-        ),
+        Text(exerciseTitle(exercise), style: AppTypography.headline),
         if (exercise.nameEs != null) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xxs),
           Text(
             exerciseDisplayName(exercise.name),
-            style: AppTypography.body.copyWith(
-              color: AppColors.textSecondary,
-              fontSize: 16,
-            ),
+            style: AppTypography.body.copyWith(color: AppColors.textSecondary),
           ),
         ],
         const SizedBox(height: AppSpacing.sm),
         Wrap(
-          spacing: 6,
-          runSpacing: 6,
+          spacing: AppSpacing.xs,
+          runSpacing: AppSpacing.xs,
           children: [
             ExerciseTag(translateBodyPart(exercise.bodyPart), highlight: true),
             ExerciseTag(translateEquipment(exercise.equipment)),
@@ -213,13 +193,9 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              title,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-              ),
+            Semantics(
+              header: true,
+              child: Text(title, style: AppTypography.cardTitle),
             ),
             const SizedBox(height: AppSpacing.xs),
             DefaultTextStyle.merge(
@@ -240,7 +216,7 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
       children: [
         for (var index = 0; index < steps.length; index++)
           Padding(
-            padding: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -293,21 +269,15 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Divider(color: AppColors.glassBorder, height: AppSpacing.md),
-        const Text(
+        Text(
           'Atribución',
-          style: TextStyle(
-            color: AppColors.textMuted,
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.6,
-          ),
+          style: AppTypography.micro.copyWith(fontWeight: FontWeight.w700),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpacing.xxs),
         Text(
           attribution,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: 12,
+          style: AppTypography.meta.copyWith(
+            fontWeight: FontWeight.w400,
             height: 1.4,
           ),
         ),
@@ -342,7 +312,7 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
         title: 'No se pudo cargar el ejercicio',
         message: error is AuthApiException
             ? error.message
-            : 'No se pudo conectar',
+            : apiNetworkErrorMessage,
         onRetry: _load,
       ),
     );

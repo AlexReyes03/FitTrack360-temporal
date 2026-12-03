@@ -127,9 +127,14 @@ class AppTypography {
   );
 
   /// Etiqueta de destino en la barra de navegación inferior (inactivo).
+  ///
+  /// 11.5 dp: dentro del rango de 11–12 dp que pide UX-06 (#226). La barra
+  /// la escala con el `textScaler` del sistema y solo la reduce, si no cabe,
+  /// hasta 11 dp.
   static const TextStyle navLabel = TextStyle(
     fontWeight: FontWeight.w500,
-    fontSize: 10.5,
+    fontSize: 11.5,
+    height: 1.2,
     letterSpacing: -0.2,
     color: AppColors.textSecondary,
   );
@@ -137,7 +142,8 @@ class AppTypography {
   /// Etiqueta de destino seleccionado en la barra inferior.
   static const TextStyle navLabelSelected = TextStyle(
     fontWeight: FontWeight.w700,
-    fontSize: 10.5,
+    fontSize: 11.5,
+    height: 1.2,
     letterSpacing: -0.2,
     color: AppColors.accentWhite,
   );

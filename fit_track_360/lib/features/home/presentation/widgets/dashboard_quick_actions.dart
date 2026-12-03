@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
+import '../../../../design_system/tokens/app_typography.dart';
 import 'dashboard_block_shell.dart';
 
 /// Bloque de accesos rápidos táctiles a entrenamiento, comida y foto de progreso.
@@ -37,7 +38,7 @@ class DashboardQuickActions extends StatelessWidget {
       ),
       _QuickAction(
         icon: Icons.photo_camera_outlined,
-        label: 'Foto progreso',
+        label: 'Foto de progreso',
         onTap: onPhotoTap,
       ),
     ];
@@ -101,11 +102,10 @@ class DashboardQuickActions extends StatelessWidget {
   }
 }
 
-const double _tileHorizontalPadding = 8;
+const double _tileHorizontalPadding = AppSpacing.xs;
 
-const TextStyle _labelStyle = TextStyle(
+final TextStyle _labelStyle = AppTypography.meta.copyWith(
   color: AppColors.zinc200,
-  fontSize: 12,
   fontWeight: FontWeight.w700,
   height: 1.2,
 );
@@ -142,6 +142,7 @@ class _QuickActionTileState extends State<_QuickActionTile> {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
+      enabled: widget.action.onTap != null,
       label: widget.action.label,
       // `excludeSemantics` también excluye el gesto del hijo.
       onTap: widget.action.onTap,
@@ -157,14 +158,14 @@ class _QuickActionTileState extends State<_QuickActionTile> {
           transform: Matrix4.translationValues(0, _pressed ? 1 : 0, 0),
           constraints: BoxConstraints(minHeight: widget.compact ? 48 : 84),
           padding: EdgeInsets.symmetric(
-            horizontal: widget.compact ? 14 : _tileHorizontalPadding,
-            vertical: widget.compact ? 12 : 14,
+            horizontal: widget.compact ? AppSpacing.sm : _tileHorizontalPadding,
+            vertical: AppSpacing.sm,
           ),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadii.option),
             color: _pressed
-                ? Colors.white.withValues(alpha: 0.14)
-                : Colors.white.withValues(alpha: 0.045),
+                ? AppColors.glassFillSelected
+                : AppColors.glassTileFill,
             border: Border.all(
               color: _pressed
                   ? AppColors.glassBorderStrong
@@ -179,7 +180,7 @@ class _QuickActionTileState extends State<_QuickActionTile> {
                       size: 20,
                       color: AppColors.textPrimary,
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(widget.action.label, style: _labelStyle),
                     ),
@@ -193,7 +194,7 @@ class _QuickActionTileState extends State<_QuickActionTile> {
                       size: 22,
                       color: AppColors.textPrimary,
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
                       widget.action.label,
                       textAlign: TextAlign.center,

@@ -1,3 +1,4 @@
+import 'package:fit_track_360/design_system/widgets/ds_text_field.dart';
 import 'package:fit_track_360/features/auth/data/logout_service.dart';
 import 'package:fit_track_360/features/home/presentation/widgets/app_shell_tab_scope.dart';
 import 'package:fit_track_360/features/settings/presentation/profile_page.dart';
@@ -125,5 +126,85 @@ void main() {
       find.text('Sesiones de entrenamiento registradas: 0'),
       findsOneWidget,
     );
+  });
+
+  group('QA-12 H-04: borrador sin guardar al cambiar de pestaña', () {
+    Finder nameField() => find.descendant(
+      of: find.widgetWithText(DsTextField, 'Nombre'),
+      matching: find.byType(EditableText),
+    );
+
+    Future<(FakeProfileRepository, ValueNotifier<int>)> pump(
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 6000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final repo = FakeProfileRepository();
+      final tab = ValueNotifier<int>(appShellProfileTabIndex);
+      addTearDown(tab.dispose);
+      final router = GoRouter(
+        initialLocation: '/app/perfil',
+        routes: [
+          GoRoute(
+            path: '/app/perfil',
+            builder: (context, state) => Scaffold(
+              body: AppShellTabScope(
+                currentTab: tab,
+                child: ProfilePage(
+                  repository: repo,
+                  reminderService: FakeReminderService(),
+                  biometricService: FakeBiometricService(),
+                  exportSharer: FakeExportSharer(),
+                  connectivityService: FakeConnectivityService(online: true),
+                  pushDeviceService: FakePushDeviceLifecycle(),
+                  logoutService: LogoutService(
+                    storage: FakeSessionStorage(),
+                    revoke: ({required idToken}) async {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+      return (repo, tab);
+    }
+
+    String nameText(WidgetTester tester) =>
+        tester.widget<EditableText>(nameField()).controller.text;
+
+    testWidgets('al salir se descarta y al volver se avisa', (tester) async {
+      final (repo, tab) = await pump(tester);
+      await tester.enterText(nameField(), 'Borrador');
+      await tester.pump();
+
+      tab.value = 0;
+      await tester.pumpAndSettle();
+      expect(nameText(tester), sampleProfile.displayName);
+      expect(find.text(profileDraftDiscardedMessage), findsNothing);
+
+      tab.value = appShellProfileTabIndex;
+      await tester.pump();
+      expect(find.text(profileDraftDiscardedMessage), findsOneWidget);
+      expect(nameText(tester), sampleProfile.displayName);
+
+      // «Guardar cambios» ya no envía el borrador olvidado.
+      await tester.tap(find.text('Guardar cambios'));
+      await tester.pumpAndSettle();
+      expect(repo.updates.where((u) => u.displayName == 'Borrador'), isEmpty);
+    });
+
+    testWidgets('sin cambios no se avisa nada', (tester) async {
+      final (_, tab) = await pump(tester);
+      tab.value = 0;
+      await tester.pumpAndSettle();
+      tab.value = appShellProfileTabIndex;
+      await tester.pumpAndSettle();
+      expect(find.text(profileDraftDiscardedMessage), findsNothing);
+      expect(nameText(tester), sampleProfile.displayName);
+    });
   });
 }

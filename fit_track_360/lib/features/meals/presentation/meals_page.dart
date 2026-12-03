@@ -117,15 +117,18 @@ class _MealsPageState extends State<MealsPage> {
       await _showLegacyMessage();
       return;
     }
-    final result = await Navigator.of(context).push<MealMutationResult>(
-      MaterialPageRoute(
-        builder: (_) => MealItemFormPage(
-          item: entry.items[index],
-          onSave: (item) => _viewModel.updateItem(entry, index, item),
-          connectivityService: _connectivity,
-        ),
-      ),
-    );
+    // QA-12 (H-12): a pantalla completa (navegador raíz), igual que «Agregar
+    // alimento», sin la barra de pestañas ni la campana del shell.
+    final result = await Navigator.of(context, rootNavigator: true)
+        .push<MealMutationResult>(
+          MaterialPageRoute(
+            builder: (_) => MealItemFormPage(
+              item: entry.items[index],
+              onSave: (item) => _viewModel.updateItem(entry, index, item),
+              connectivityService: _connectivity,
+            ),
+          ),
+        );
     if (!mounted || result != MealMutationResult.notFound) return;
     _showMessage(
       'El alimento ya no existe',

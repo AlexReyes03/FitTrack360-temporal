@@ -440,6 +440,63 @@ void main() {
     expect(find.textContaining('Arroz integral · 300 g'), findsOneWidget);
   });
 
+  testWidgets(
+    'QA-12 H-12: «Editar alimento» y «Agregar alimento» se abren a pantalla '
+    'completa, fuera del shell',
+    (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final meals = FakeMealsRepository()..stored.add(_lunch(const [_arroz]));
+      final foods = FakeFoodSearchRepository();
+      final router = GoRouter(
+        initialLocation: '/app/comidas',
+        routes: [
+          // Como el shell real: la barra de pestañas envuelve la rama.
+          ShellRoute(
+            builder: (context, state, child) => Column(
+              children: [
+                Expanded(child: child),
+                const Text('BARRA-DEL-SHELL'),
+              ],
+            ),
+            routes: [
+              GoRoute(
+                path: '/app/comidas',
+                builder: (context, state) => MealsPage(
+                  mealsRepository: meals,
+                  foodsRepository: foods,
+                  connectivityService: FakeConnectivityService(),
+                ),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/app/comidas/buscar',
+            builder: (context, state) => FoodSearchPage(repository: foods),
+          ),
+        ],
+      );
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+      expect(find.text('BARRA-DEL-SHELL'), findsOneWidget);
+
+      await tester.tap(find.text('Agregar alimento'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FoodSearchPage), findsOneWidget);
+      expect(find.text('BARRA-DEL-SHELL'), findsNothing);
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('BARRA-DEL-SHELL'), findsOneWidget);
+
+      await _openItemMenu(tester, 'm1', 0);
+      await tester.tap(find.text('Editar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Editar alimento'), findsOneWidget);
+      expect(find.text('BARRA-DEL-SHELL'), findsNothing);
+    },
+  );
+
   testWidgets('editar conserva los demás alimentos del registro', (
     tester,
   ) async {

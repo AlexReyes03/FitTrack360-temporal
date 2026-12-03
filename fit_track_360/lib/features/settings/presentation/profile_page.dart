@@ -14,11 +14,13 @@ import '../../../core/security/local_biometric_service.dart';
 import '../../../core/widgets/guarded_pop_scope.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/remote_state_views.dart';
+import '../../../design_system/components/app_snack_bar.dart';
 import '../../../design_system/components/glass_dialog.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/components/page_header.dart';
 import '../../../design_system/components/primary_button.dart';
 import '../../../design_system/components/secondary_button.dart';
+import '../../../design_system/components/status_banner.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_radii.dart';
 import '../../../design_system/tokens/app_spacing.dart';
@@ -59,6 +61,11 @@ const EdgeInsets _cardPadding = EdgeInsets.all(AppSpacing.cardPadding);
 ///
 /// Regla de guardado: el formulario (nombre, metas y descanso) se guarda con
 /// «Guardar cambios»; unidades e interruptores se guardan al tocarlos.
+/// Aviso al volver a Perfil cuando se descartó un borrador al cambiar de
+/// pestaña (QA-12, H-04).
+const profileDraftDiscardedMessage =
+    'Descartamos los cambios que no guardaste en tu perfil.';
+
 class ProfilePage extends StatefulWidget {
   const ProfilePage({
     super.key,
@@ -128,6 +135,9 @@ class _ProfilePageState extends State<ProfilePage> {
   ValueListenable<int>? _shellTab;
   int? _lastShellTab;
 
+  /// Se descartó un borrador al salir de la pestaña: avisar al volver.
+  bool _discardedOnLeave = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -161,12 +171,31 @@ class _ProfilePageState extends State<ProfilePage> {
 
   /// El shell conserva Perfil montado: al volver desde otra pestaña (donde se
   /// pudo registrar o eliminar una sesión) se refresca el contador.
+  ///
+  /// QA-12 (H-04): al salir de la pestaña con cambios sin guardar, el
+  /// formulario vuelve a los datos guardados (así «Guardar cambios» nunca
+  /// envía un borrador olvidado) y, al regresar, se avisa que se descartaron.
   void _onShellTabChanged() {
     final tab = _shellTab?.value;
     final previous = _lastShellTab;
     _lastShellTab = tab;
+    if (previous == appShellProfileTabIndex &&
+        tab != appShellProfileTabIndex &&
+        _hasUnsavedChanges) {
+      _discardChanges();
+      _vm.formEdited();
+      _discardedOnLeave = true;
+    }
     if (tab == appShellProfileTabIndex && previous != appShellProfileTabIndex) {
       unawaited(_vm.refreshWorkoutCount());
+      if (_discardedOnLeave && mounted) {
+        _discardedOnLeave = false;
+        showAppSnackBar(
+          context,
+          message: profileDraftDiscardedMessage,
+          variant: StatusBannerVariant.warning,
+        );
+      }
     }
   }
 

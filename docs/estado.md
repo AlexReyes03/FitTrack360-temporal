@@ -1,10 +1,6 @@
 # Estado del proyecto — FitTrack360
 
-<<<<<<< HEAD
-> **Última actualización:** 2026-12-03 · **Actualizó:** Daniela Carrate (PERM-01 #344: permisos de H6; antes, QA-12 #336, QA-14 #338 y QA-13 #337)
-=======
-> **Última actualización:** 2026-12-03 · **Actualizó:** Daniela Carrate (NUBE-01 #347: API y Postgres en AWS con HTTPS y S3; antes, QA-12 #336, QA-14 #338 y QA-13 #337)
->>>>>>> origin/main
+> **Última actualización:** 2026-12-03 · **Actualizó:** Daniela Carrate (PERM-01 #344: permisos de H6; antes, REL-01 #343, DEF-01 #345, QA-15 #342, NUBE-01 #347, QA-12 #336, QA-14 #338 y QA-13 #337)
 > Actualiza la fecha y tu nombre cada vez que edites. Describe solo lo que está en `main` o en un PR abierto; no adelantes avance.
 
 ## Qué hay
@@ -18,13 +14,15 @@ Integrado en `main`:
 - `AsyncState<T>` sealed con sus pruebas (W8-22). Todavía no lo usa ninguna pantalla.
 - Banner offline con Reintentar (W8-23). Conectado al shell autenticado en el PR #76 (W9-09).
 - Borrador de `docs/permisos.md` y plantillas de `docs/ia/bitacora.md` y este archivo (W8-24 y W8-25).
-- En PR abierto, QA-12 (#336): detalles de la QA7 en la app: «Registrar entrenamiento pasado» en una línea que se reduce; el badge de la campana se refresca al deslizar en Inicio, al cambiar de pestaña y al volver a primer plano; sin backend, Entrenamientos, Progreso y Notificaciones conservan lo cargado y avisan «No se pudo actualizar» con el texto del glosario (como Comidas); Perfil descarta el borrador sin guardar al salir de la pestaña y avisa al volver; «Editar alimento» a pantalla completa como «Agregar alimento»; el error de formato de «Recupera tu contraseña» sale una vez; el error general del registro se quita al corregir los campos; «Volver» del `PageHeader` alineado arriba con el título.
+- Integrado en `main` (QA-15, #342, PR #349): reporte de pruebas del H5 en [`docs/pruebas.md`](pruebas.md) con la corrida real del 2026-12-03 (Flutter 1891 pruebas y 94.2 % de cobertura; API 683 + 8 e2e y 94.4 %), la primera prueba de integración de Flutter (`fit_track_360/integration_test/`, Comidas contra el API y PostgreSQL en el simulador), los comandos `pnpm test` y `pnpm test:integration`, las builds debug/release diagnosticadas y la trazabilidad F1–F7, S1–S8, P1–P3 y optativas.
+- Integrado en `main` (QA-12, #336, PR #341): detalles de la QA7 en la app: «Registrar entrenamiento pasado» en una línea que se reduce; el badge de la campana se refresca al deslizar en Inicio, al cambiar de pestaña y al volver a primer plano; sin backend, Entrenamientos, Progreso y Notificaciones conservan lo cargado y avisan «No se pudo actualizar» con el texto del glosario (como Comidas); Perfil descarta el borrador sin guardar al salir de la pestaña y avisa al volver; «Editar alimento» a pantalla completa como «Agregar alimento»; el error de formato de «Recupera tu contraseña» sale una vez; el error general del registro se quita al corregir los campos; «Volver» del `PageHeader` alineado arriba con el título.
+- Integrado en `main` (DEF-01, #345, PR #346): `docs/defensa.md` con el guion de la defensa final (H7): orden y responsables, datos de demo, plan B, checklist F1–F7, S1–S8, P1–P3 y optativas con archivo y línea, arquitectura, preguntas probables y riesgos abiertos al 2026-12-03 (nube/HTTPS, O7 sin implementar, diálogo previo de P3, tres estados de P2, prueba de integración y versión).
 
-<<<<<<< HEAD
+Integrado en `main` (NUBE-01, #347, PR #351): la API y Postgres están desplegados en AWS (EC2 `t3.micro` del Learner Lab, us-east-1) con Docker Compose de producción, IP elástica y HTTPS de Let's Encrypt vía Caddy en `https://184-196-120-221.sslip.io`. Solo 80/443 son públicos; SSH solo desde la IP de quien administra; Postgres sin puerto público. Las fotos van a un bucket S3 privado y cifrado (`STORAGE_DRIVER=s3`, `S3StorageDriver` con pruebas de contrato compartidas con el driver local); migraciones y seed corren en cada despliegue; respaldo diario `pg_dump` a S3 con restauración documentada. La app de release usa `fit_track_360/env/prod.json`. Scripts en `deploy/` y guía completa (arquitectura, costos, cómo volver a levantar el laboratorio y troubleshooting) en `docs/despliegue.md`. Pendiente: subir los secretos reales de Firebase y USDA (`deploy/push-secrets.sh`) y probar registro, login y foto desde la app de release.
+
+Integrado en `main` (REL-01, #343, PR #350): versión **1.0.0+2** (SemVer + build, `docs/planeacion/versionamiento.md`, `CHANGELOG.md`) y expediente de distribución en `docs/distribucion/` (H7). `node scripts/release-android.mjs` construye el AAB y el APK release firmados con la upload key (ofuscados), verifica la firma con `apksigner`/`jarsigner`, calcula SHA-256 y regenera `docs/distribucion/artefactos.md`; los artefactos quedan fuera del repo en `../fittrack360-release/<versión>/`. Incluye los procedimientos interno (APK + hash, Firebase App Distribution), privado (pistas de Google Play, sin cuenta) y público (ficha, ícono 512, gráfico de funciones, 8 capturas, IARC, Seguridad de los datos, política de privacidad y página de eliminación de cuenta para GitHub Pages), además de iOS/TestFlight y AppGallery. La release toma la URL del API solo de `fit_track_360/env/prod.json` (NUBE-01). Pendiente del equipo: paquete definitivo distinto de `com.example` antes de subir a una tienda, correo de contacto y activar GitHub Pages.
+
 En PR abierto (PERM-01, #344): permisos completos de H6. Pantalla previa común («Qué usamos», «Para qué», «Si no lo permites») antes de cámara, ubicación, notificaciones y biometría; tres estados con «Abrir ajustes» en el permanente; P2 distingue GPS apagado («Activar ubicación»), denegado, permanente y sin señal, con zona manual y «Quitar ubicación»; P3 queda activo dentro de la app sin permiso (aviso en Inicio desde las 20:00) y Perfil detecta las notificaciones apagadas en el sistema al volver a primer plano; O1 confirma con biometría al eliminar la cuenta y explica cuando Face ID está negado; O7 implementado (selector de contactos del sistema y WhatsApp/SMS, sin permisos). Manifiesto fusionado de release revisado (`VIBRATE` quitado; el resto justificado) y `NSLocalNetworkUsageDescription` agregado. Evidencia de P1 y P2 en emulador en `docs/evidencias/permisos/`; las capturas en iPhone siguen pendientes con guía.
-=======
-En PR abierto (NUBE-01, #347): la API y Postgres están desplegados en AWS (EC2 `t3.micro` del Learner Lab, us-east-1) con Docker Compose de producción, IP elástica y HTTPS de Let's Encrypt vía Caddy en `https://184-196-120-221.sslip.io`. Solo 80/443 son públicos; SSH solo desde la IP de quien administra; Postgres sin puerto público. Las fotos van a un bucket S3 privado y cifrado (`STORAGE_DRIVER=s3`, `S3StorageDriver` con pruebas de contrato compartidas con el driver local); migraciones y seed corren en cada despliegue; respaldo diario `pg_dump` a S3 con restauración documentada. La app de release usa `fit_track_360/env/prod.json`. Scripts en `deploy/` y guía completa (arquitectura, costos, cómo volver a levantar el laboratorio y troubleshooting) en `docs/despliegue.md`. Pendiente: subir los secretos reales de Firebase y USDA (`deploy/push-secrets.sh`) y probar registro, login y foto desde la app de release.
->>>>>>> origin/main
 
 Integrado en `main` (QA-13, #337, PR #339): copy y formatos de la QA7 según `docs/copy/glosario.md`. Fechas del detalle de sesión como «3 dic 2026, 11:55», coma de miles en contadores y cotas, signo «−» y «0 lb» en Progreso, avisos `SYSTEM` como «Aviso general», «Iniciar entrenamiento», rutina vacía con el botón deshabilitado, diálogos destructivos como pregunta y la marca «FitTrack360» en iOS y Android. Excepciones documentadas en el glosario: la pestaña «Entrenos» (nombre accesible «Entrenamientos») y la tarjeta «Entrenar ahora» de Inicio.
 
@@ -50,8 +48,8 @@ Según `docs/plans/plan-maestro-fittrack360.md`:
 - [ ] Shell de la app: router, tema dark completo y conectar `AsyncState` (F6) y el banner offline (F7) a todas las pantallas que lo necesiten.
 - [ ] F2 en adelante: workouts, meals, progreso, catálogo de ejercicios.
 - [ ] Capacidades P1, P2, P3 y optativas O1, O5, O7, O10 (ver `docs/permisos.md`).
-- [ ] Pruebas mínimas: 8 unitarias, 4 de widget y 1 de integración, con un solo comando.
-- [ ] `docs/planeacion`, `docs/pruebas.md`, `docs/distribucion/`.
+- [ ] Pruebas mínimas: 8 unitarias, 4 de widget y 1 de integración, con un solo comando. Integrado en `main` (QA-15, #342, PR #349): ver [`docs/pruebas.md`](pruebas.md), sección 9.
+- [ ] `docs/planeacion`; `docs/pruebas.md` integrado en `main` (QA-15). `docs/distribucion/` integrado en `main` (REL-01, #343, PR #350).
 
 ## Autenticación actual (Firebase Auth)
 

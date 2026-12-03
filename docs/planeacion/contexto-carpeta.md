@@ -5,7 +5,7 @@ Este directorio centraliza el índice de evidencia de planeación de FitTrack360
 ## Índice
 
 - [Caso de estudio](#caso-de-estudio)
-- [Versionamiento](#versionamiento)
+- [Versionamiento](#versionamiento) · [estrategia de versiones y liberación](versionamiento.md)
 - [Arquitectura de alto nivel](#arquitectura-de-alto-nivel)
 - [Plan maestro](#plan-maestro)
 - [Planeación de la semana W9](#planeación-de-la-semana-w9)
@@ -17,6 +17,8 @@ FitTrack360 atiende una necesidad concreta: que una persona que entrena y cuida 
 ## Versionamiento
 
 El proyecto se trabaja con Git y pnpm sobre un monorepo. Los cambios se desarrollan en una rama distinta de `main` / `master` (`feat/...`, `fix/...`, `docs/...`, `chore/...`, entre otras) y se integran mediante Pull Request hacia `main`; se recomienda Squash and merge. Los mensajes de commit siguen el formato `<type>(<scope>): <mensaje>` con los tipos permitidos por el repositorio. Los hooks de Husky bloquean commits y pushes directos a las ramas protegidas, y validan formato, lint, tipos y mensaje de commit. No se deben omitir los hooks con `--no-verify`.
+
+La versión de la app (SemVer + número de build), las ramas `release/`, las etiquetas `vX.Y.Z` y el procedimiento de liberación están en [`versionamiento.md`](versionamiento.md); el historial de versiones, en [`CHANGELOG.md`](../../CHANGELOG.md).
 
 ## Arquitectura de alto nivel
 

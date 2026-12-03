@@ -179,6 +179,9 @@ class RegisterViewModel extends AuthFormViewModel<AuthUser> {
 
   Map<RegisterField, String> _fieldErrors = const {};
 
+  /// Motivo de validación del último envío (el mensaje general bajo el CTA).
+  String? _validationIssue;
+
   /// Errores de formato del último envío que se muestran en su campo
   /// (usuario inválido, contraseña corta). Se borran al editar ese campo.
   Map<RegisterField, String> get fieldErrors => _fieldErrors;
@@ -204,6 +207,7 @@ class RegisterViewModel extends AuthFormViewModel<AuthUser> {
       form,
       privacyConsent: _privacyConsent,
     );
+    _validationIssue = issue;
     if (issue != null) {
       showError(issue);
       return Future.value(false);
@@ -237,6 +241,22 @@ class RegisterViewModel extends AuthFormViewModel<AuthUser> {
     setState(state);
   }
 
+  /// QA-12 (H-17): al corregir los campos, el mensaje general de validación
+  /// del último envío se quita en cuanto deja de aplicar (p. ej. «Las
+  /// contraseñas no coinciden.» tras igualarlas). Los errores de red o de
+  /// Firebase no se tocan: siguen hasta el siguiente envío.
+  void formChanged(RegisterForm form) {
+    final issue = _validationIssue;
+    if (issue == null || errorMessage != issue) return;
+    final current = AuthValidators.validateRegistration(
+      form,
+      privacyConsent: _privacyConsent,
+    );
+    if (current == issue) return;
+    _validationIssue = null;
+    setState(const AsyncEmpty());
+  }
+
   Future<bool> submitGoogle() {
     if (isBusy) return Future.value(false);
     if (!_privacyConsent) {
@@ -267,6 +287,13 @@ class ForgotPasswordViewModel extends AuthFormViewModel<void> {
 
   /// Se envió la solicitud: mostrar [AuthMessages.recoverySuccess].
   bool get sent => state is AsyncData<void>;
+
+  /// Quita el error o la confirmación del envío anterior (la vista ya
+  /// explica el problema en el campo).
+  void clearStatus() {
+    if (state is AsyncEmpty<void>) return;
+    setState(const AsyncEmpty<void>());
+  }
 
   Future<bool> submit(String email) {
     final trimmed = email.trim();

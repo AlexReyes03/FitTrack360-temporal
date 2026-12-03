@@ -326,6 +326,60 @@ void main() {
     },
   );
 
+  testWidgets('QA-12 H-17: el error general se quita al corregir los campos', (
+    tester,
+  ) async {
+    final auth = FakeAuthService();
+    await _pumpRegister(tester, auth);
+    await _fillAll(tester, confirm: 'Password2');
+    await _acceptConsent(tester);
+    await _tapSubmit(tester);
+    await tester.pumpAndSettle();
+    // Campo de confirmación + tarjeta bajo «Crear cuenta».
+    expect(find.text(AuthMessages.passwordMismatch), findsNWidgets(2));
+
+    await tester.enterText(find.byType(TextField).at(4), 'Password1');
+    await tester.pumpAndSettle();
+    expect(find.text(AuthMessages.passwordMismatch), findsNothing);
+    expect(auth.registerCalls, 0);
+  });
+
+  testWidgets(
+    'QA-12 H-17: el error general sigue mientras el motivo no se corrige',
+    (tester) async {
+      await _pumpRegister(tester, FakeAuthService());
+      await _fillAll(tester, confirm: 'Password2');
+      await _acceptConsent(tester);
+      await _tapSubmit(tester);
+      await tester.pumpAndSettle();
+
+      // Editar otro campo no resuelve que las contraseñas no coincidan.
+      await tester.enterText(find.byType(TextField).at(0), 'Ana María');
+      await tester.pumpAndSettle();
+      expect(find.text(AuthMessages.passwordMismatch), findsNWidgets(2));
+    },
+  );
+
+  testWidgets('QA-12 H-17: un error del servicio no se borra al escribir', (
+    tester,
+  ) async {
+    final auth = FakeAuthService()
+      ..registerError = const AuthApiException(
+        'Internal server error',
+        statusCode: 500,
+      );
+    await _pumpRegister(tester, auth);
+    await _fillAll(tester);
+    await _acceptConsent(tester);
+    await _tapSubmit(tester);
+    await tester.pumpAndSettle();
+    expect(find.text(AuthMessages.registerGeneric), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).at(0), 'Ana María');
+    await tester.pumpAndSettle();
+    expect(find.text(AuthMessages.registerGeneric), findsOneWidget);
+  });
+
   testWidgets('QA-11: «Crear perfil» llega con el correo ya escrito', (
     tester,
   ) async {

@@ -81,6 +81,26 @@ void main() {
     expect(auth.resetCalls, 0);
   });
 
+  testWidgets(
+    'QA-12 H-15: el formato inválido se explica una sola vez (en el campo)',
+    (tester) async {
+      final auth = FakeAuthService()..resetError = StateError('boom');
+      await _pumpForgot(tester, auth, initialEmail: 'ana@test.com');
+      // Un envío fallido deja la tarjeta de error…
+      await _tapSubmit(tester);
+      expect(find.text(AuthMessages.recoveryGeneric), findsOneWidget);
+
+      // …y al reenviar con un correo mal escrito solo queda el del campo.
+      await tester.enterText(find.byType(TextField), 'ana@');
+      await _tapSubmit(tester);
+
+      expect(find.text(AuthMessages.emailFormatHint), findsOneWidget);
+      expect(find.text(AuthMessages.invalidEmail), findsNothing);
+      expect(find.text(AuthMessages.recoveryGeneric), findsNothing);
+      expect(auth.resetCalls, 1);
+    },
+  );
+
   testWidgets('fallo técnico muestra el genérico, no el texto del error', (
     tester,
   ) async {

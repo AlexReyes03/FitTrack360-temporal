@@ -53,7 +53,7 @@ class ExerciseMediaView extends StatelessWidget {
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadii.option),
-      child: ColoredBox(color: const Color(0x14FFFFFF), child: media),
+      child: ColoredBox(color: AppColors.skeletonFill, child: media),
     );
   }
 
@@ -92,8 +92,8 @@ class ExerciseMediaView extends StatelessWidget {
   }
 }
 
-/// Bloque skeleton con el mismo look de `RemoteLoadingView` (relleno y borde
-/// blancos translúcidos). Privado del feature: migrar a DS en #222.
+/// Bloque skeleton con el mismo look de `RemoteLoadingView` (relleno
+/// `skeletonFill` y borde `glassDivider`).
 class _MediaSkeleton extends StatelessWidget {
   const _MediaSkeleton({super.key});
 
@@ -103,8 +103,8 @@ class _MediaSkeleton extends StatelessWidget {
       label: 'Cargando imagen',
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.06),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+          color: AppColors.skeletonFill,
+          border: Border.all(color: AppColors.glassDivider),
           borderRadius: BorderRadius.circular(AppRadii.option),
         ),
         child: const SizedBox.expand(),

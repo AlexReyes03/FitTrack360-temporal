@@ -35,9 +35,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// Comidas y Rutinas al DS (UX fase B, P2) e integrar #245/#246/#310. Solo
 /// puede bajar.
 const Map<String, int> _baseline = {
-  'fontSize': 103,
-  'hexColor': 17,
-  'whiteAlpha': 54,
+  'fontSize': 51,
+  'hexColor': 7,
+  'whiteAlpha': 33,
   'radiusLiteral': 5,
 };
 

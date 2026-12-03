@@ -193,7 +193,7 @@ void main() {
 
       await _accept(tester);
 
-      expect(find.text('Registrando...'), findsOneWidget);
+      expect(find.text('Registrando…'), findsOneWidget);
       expect(
         find.byKey(const Key('privacy-consent-confirmation')),
         findsNothing,

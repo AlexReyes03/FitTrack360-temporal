@@ -195,6 +195,16 @@ void main() {
       expect(AppColors.ctaShadow.a, closeTo(0.18, 0.003));
     });
 
+    test('viñetas del fondo conservan la receta documentada', () {
+      expect(AppColors.backdropGlowStrong.a, closeTo(0.09, 0.005));
+      expect(AppColors.backdropGlowSoft.a, closeTo(0.05, 0.005));
+      expect(AppColors.backdropGlowSilver.a, closeTo(0.08, 0.005));
+      expect(
+        AppColors.backdropGlowSilver.withValues(alpha: 1),
+        AppColors.textSecondary,
+      );
+    });
+
     test('tokens de gráfica', () {
       expect(AppColors.chartLine, AppColors.accentWhite);
       expect(AppColors.chartGrid.a, closeTo(0.08, 0.003));
@@ -358,6 +368,21 @@ void main() {
         size: 42,
         weight: FontWeight.w800,
         color: AppColors.textPrimary,
+      );
+    });
+
+    test('roles de campo de texto (DsTextField)', () {
+      expectStyle(
+        AppTypography.input,
+        size: 15.5,
+        weight: FontWeight.w400,
+        color: AppColors.textPrimary,
+      );
+      expectStyle(
+        AppTypography.fieldError,
+        size: 12.5,
+        weight: FontWeight.w400,
+        color: AppColors.dangerText,
       );
     });
 

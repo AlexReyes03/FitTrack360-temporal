@@ -64,6 +64,22 @@ void main() {
     expect((surface.single.border! as Border).top.color, AppColors.glassBorder);
   });
 
+  testWidgets('el degradado de superficie usa glassSurfaceTop/Mid/Bottom', (
+    tester,
+  ) async {
+    await pump(tester);
+
+    final gradient = decorations(tester)
+        .map((d) => d.gradient)
+        .whereType<LinearGradient>()
+        .singleWhere((g) => g.stops != null);
+    expect(gradient.colors, [
+      AppColors.glassSurfaceTop,
+      AppColors.glassSurfaceMid,
+      AppColors.glassSurfaceBottom,
+    ]);
+  });
+
   testWidgets('renderiza el contenido hijo', (tester) async {
     await pump(tester);
     expect(find.text('contenido'), findsOneWidget);

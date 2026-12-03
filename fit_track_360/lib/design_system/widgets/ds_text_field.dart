@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../tokens/app_colors.dart';
+import '../tokens/app_radii.dart';
+import '../tokens/app_spacing.dart';
+import '../tokens/app_typography.dart';
 
 /// Campo de texto del DS: label secundario w600, fondo oscuro translucido,
 /// borde blanco al 18% y foco con borde al 60% mas halo suave.
@@ -182,17 +185,8 @@ class _DsTextFieldState extends State<DsTextField> {
       children: [
         // La etiqueta visual no se anuncia por separado: el lector la recibe
         // una sola vez como label del campo (Semantics de abajo).
-        ExcludeSemantics(
-          child: Text(
-            widget.label,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
+        ExcludeSemantics(child: Text(widget.label, style: AppTypography.label)),
+        const SizedBox(height: AppSpacing.xs),
         Semantics(
           label: widget.label,
           child: TextField(
@@ -213,10 +207,7 @@ class _DsTextFieldState extends State<DsTextField> {
                 : widget.textCapitalization,
             inputFormatters: widget.inputFormatters,
             maxLength: widget.maxLength,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
-              fontSize: 15.5,
-            ),
+            style: AppTypography.input,
             cursorColor: AppColors.accentWhite,
             decoration: InputDecoration(
               hintText: widget.hint,
@@ -225,10 +216,7 @@ class _DsTextFieldState extends State<DsTextField> {
               // Sin límite de líneas el mensaje se corta con «…» en campos
               // angostos (p. ej. dos columnas); se permite hacer wrap.
               errorMaxLines: _errorMaxLines,
-              errorStyle: const TextStyle(
-                color: AppColors.dangerText,
-                fontSize: 12.5,
-              ),
+              errorStyle: AppTypography.fieldError,
               suffixIcon: widget.obscureText
                   ? IconButton(
                       onPressed: () => setState(() => _obscured = !_obscured),
@@ -245,36 +233,34 @@ class _DsTextFieldState extends State<DsTextField> {
                     )
                   : null,
               filled: true,
-              fillColor: const Color(0xB807080C),
+              fillColor: AppColors.inputFill,
               contentPadding: const EdgeInsets.symmetric(
-                vertical: 12,
-                horizontal: 16,
+                vertical: AppSpacing.sm,
+                horizontal: AppSpacing.base,
               ),
               enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.18),
-                ),
+                borderRadius: BorderRadius.circular(AppRadii.input),
+                borderSide: const BorderSide(color: AppColors.inputBorder),
               ),
               focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(AppRadii.input),
+                borderSide: const BorderSide(
+                  color: AppColors.inputBorderFocused,
                   width: 1.5,
                 ),
               ),
               disabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(AppRadii.input),
+                borderSide: const BorderSide(
+                  color: AppColors.inputBorderDisabled,
                 ),
               ),
               errorBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadii.input),
                 borderSide: const BorderSide(color: AppColors.dangerBorder),
               ),
               focusedErrorBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadii.input),
                 borderSide: const BorderSide(
                   color: AppColors.dangerBorder,
                   width: 1.5,

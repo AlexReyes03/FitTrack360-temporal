@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../core/network/api_client.dart';
 import '../core/session_storage.dart';
+import '../design_system/components/app_snack_bar.dart';
 import '../design_system/tokens/app_colors.dart';
 import '../design_system/tokens/app_radii.dart';
 import '../design_system/tokens/app_typography.dart';
@@ -315,27 +316,17 @@ class _FitTrackAppState extends State<FitTrackApp> {
     final messenger = _messengerKey.currentState;
     final text = payload.title ?? payload.body;
     if (messenger == null || text == null) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            text,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: AppColors.textPrimary),
-          ),
-          backgroundColor: AppColors.bgMid,
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 4),
-          persist: false,
-          action: SnackBarAction(
-            label: 'Ver',
-            textColor: AppColors.textPrimary,
-            onPressed: () => unawaited(_pushCoordinator.openPayload(payload)),
-          ),
-        ),
-      );
+    // El aviso vive sobre el MaterialApp: se pasa el messenger de la app
+    // porque su contexto no tiene un ScaffoldMessenger ancestro.
+    showAppSnackBar(
+      messenger.context,
+      messenger: messenger,
+      message: text,
+      maxLines: 2,
+      actionLabel: 'Ver',
+      onAction: () => unawaited(_pushCoordinator.openPayload(payload)),
+      persist: false,
+    );
   }
 
   /// Una sesión expirada o cerrada no debe dejar avisos de la cuenta anterior.

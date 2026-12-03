@@ -33,11 +33,20 @@ void main() {
   });
 
   group('captura (unidad elegida → métrico para el API)', () {
-    test('lb → kg redondea a 2 decimales', () {
-      expect(imperial.weightToKg(150), 68.04);
-      expect(imperial.weightToKg(155.4), 70.49);
+    test('lb → kg no redondea: el único redondeo es el de presentación', () {
+      expect(imperial.weightToKg(150), closeTo(68.0388555, 1e-6));
+      expect(imperial.weightToKg(155.4), closeTo(70.4882543, 1e-6));
       expect(imperial.weightToKg(0), 0);
     });
+
+    test(
+      'QA UX-14: 180 lb se ve como 81.6 kg (no 81.7 por doble redondeo)',
+      () {
+        final kg = imperial.weightToKg(180);
+        expect(metric.formatWeight(kg), '81.6 kg');
+        expect(imperial.formatWeight(kg), '180.0 lb');
+      },
+    );
 
     test('mi → km redondea a 3 decimales (metros)', () {
       expect(imperial.distanceToKm(1), 1.609);
@@ -52,8 +61,8 @@ void main() {
     });
 
     test('parseWeightToKg acepta coma o punto y devuelve kg', () {
-      expect(imperial.parseWeightToKg('150'), 68.04);
-      expect(imperial.parseWeightToKg(' 155,4 '), 70.49);
+      expect(imperial.parseWeightToKg('150'), closeTo(68.0388555, 1e-6));
+      expect(imperial.parseWeightToKg(' 155,4 '), closeTo(70.4882543, 1e-6));
       expect(metric.parseWeightToKg('70,5'), 70.5);
       expect(metric.parseWeightToKg(''), isNull);
       expect(metric.parseWeightToKg('abc'), isNull);
@@ -68,26 +77,46 @@ void main() {
   });
 
   group('captura de series (texto editable en la unidad elegida)', () {
-    test('weightInput muestra hasta 2 decimales y sin ceros sobrantes', () {
+    test('weightInput usa el redondeo de presentación (1 decimal)', () {
       expect(metric.weightInput(60), '60');
       expect(metric.weightInput(62.5), '62.5');
-      expect(metric.weightInput(62.25), '62.25');
+      expect(metric.weightInput(62.25), '62.3');
+      expect(metric.weightInput(45.36), '45.4');
       expect(metric.weightInput(0), '0');
-      expect(imperial.weightInput(60), '132.28');
+      expect(imperial.weightInput(60), '132.3');
       expect(imperial.weightInput(45.359237), '100');
+      // Igual que formatWeight (lo que muestra «Anterior»), sin el símbolo.
+      expect(
+        metric.formatWeight(45.36, trimZero: true),
+        '${metric.weightInput(45.36)} kg',
+      );
     });
 
-    test('ida y vuelta sin pérdida para todo kg guardado con 2 decimales', () {
-      for (var cents = 0; cents <= 100000; cents += 7) {
-        final kg = cents / 100;
-        for (final units in [metric, imperial]) {
-          expect(
-            units.parseWeightToKg(units.weightInput(kg)),
-            kg,
-            reason: '$kg kg con ${units.weightSymbol}',
-          );
+    test(
+      'ida y vuelta sin pérdida: sin tocar el campo vuelve el kg original',
+      () {
+        for (var cents = 0; cents <= 100000; cents += 7) {
+          final kg = cents / 100;
+          for (final units in [metric, imperial]) {
+            expect(
+              units.weightInputToKg(units.weightInput(kg), originalKg: kg),
+              kg,
+              reason: '$kg kg con ${units.weightSymbol}',
+            );
+          }
         }
-      }
+      },
+    );
+
+    test('weightInputToKg convierte lo que se escribió si cambió', () {
+      expect(metric.weightInputToKg('47.5', originalKg: 45.36), 47.5);
+      expect(metric.weightInputToKg(' 45.4 ', originalKg: 45.36), 45.36);
+      expect(
+        imperial.weightInputToKg('135', originalKg: 60),
+        closeTo(61.2349700, 1e-6),
+      );
+      expect(imperial.weightInputToKg('135'), closeTo(61.2349700, 1e-6));
+      expect(metric.weightInputToKg(''), isNull);
     });
 
     test('incremento del stepper según la unidad', () {
@@ -167,6 +196,28 @@ void main() {
         const MeasurementUnits(weight: WeightUnit.lb).hashCode,
         const MeasurementUnits(weight: WeightUnit.lb).hashCode,
       );
+    });
+  });
+
+  group('volumen (Σ peso mostrado × repeticiones)', () {
+    test('QA UX-14: 100 kg × 8 en lb cuadra con la serie de 220.5 lb', () {
+      expect(imperial.weightVolume([(100, 8)]), 1764);
+      expect(
+        imperial.formatWeightVolume(imperial.weightVolume([(100, 8)])),
+        '1,764 lb',
+      );
+    });
+
+    test('suma cada serie con su peso redondeado a 1 decimal', () {
+      // 60 kg → 132.3 lb; 132.3 × 10 + 220.5 × 10 = 3528 (no 3527.4).
+      expect(imperial.weightVolume([(100, 5), (100, 5), (60, 10)]), 3528);
+      expect(metric.weightVolume([(100, 5), (60, 10)]), 1100);
+    });
+
+    test('las series sin peso no suman volumen', () {
+      expect(metric.weightVolume([(null, 12), (62.5, 2)]), 125);
+      expect(metric.formatWeightVolume(125), '125 kg');
+      expect(metric.formatWeightVolume(62.5), '62.5 kg');
     });
   });
 }

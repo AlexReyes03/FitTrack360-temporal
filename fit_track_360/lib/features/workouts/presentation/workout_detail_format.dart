@@ -4,6 +4,7 @@ library;
 import '../../../core/format/app_format.dart';
 import '../../../core/units/measurement_units.dart';
 import '../../../core/units/units_preference.dart';
+import '../domain/workout_summary.dart';
 
 String formatDuration(Duration? duration) {
   if (duration == null) return 'Sin registrar';
@@ -17,6 +18,23 @@ String formatDuration(Duration? duration) {
 /// 1 decimal y sin «.0» en enteros (`60 kg`, `62.5 kg`, `132.3 lb`).
 String formatKg(double kg, {MeasurementUnits? units}) =>
     (units ?? appUnitsPreference.value).formatWeight(kg, trimZero: true);
+
+/// Volumen de la sesión en la unidad elegida: Σ peso mostrado × reps, para
+/// que cuadre con las series (100 kg × 8 → `1764 lb`).
+String formatVolume(WorkoutSummary summary, {MeasurementUnits? units}) {
+  final u = units ?? appUnitsPreference.value;
+  return u.formatWeightVolume(summary.volumeIn(u));
+}
+
+/// Diferencia de volumen con signo, con la misma regla que [formatVolume].
+String formatVolumeDelta(
+  WorkoutComparison comparison, {
+  MeasurementUnits? units,
+}) {
+  final u = units ?? appUnitsPreference.value;
+  final delta = comparison.volumeDeltaIn(u);
+  return '${_sign(delta)}${u.formatWeightVolume(delta.abs())}';
+}
 
 String formatDateTime(DateTime value) {
   final local = value.toLocal();

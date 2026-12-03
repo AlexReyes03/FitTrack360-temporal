@@ -197,6 +197,20 @@ class _WeightChartPlaceholder extends StatelessWidget {
     final minWeight = weights.reduce(math.min);
     final maxWeight = weights.reduce(math.max);
     final midWeight = (minWeight + maxWeight) / 2;
+    final maxLabel = _kg(maxWeight);
+    final midLabel = _kg(midWeight);
+    final minLabel = _kg(minWeight);
+    // Con un solo registro (o un rango que redondea a cero en la unidad) las
+    // tres etiquetas serían iguales: se muestra una sola, a la altura del
+    // trazo, que el painter centra.
+    final flat = maxLabel == minLabel;
+    final yLabels = flat
+        ? [midLabel]
+        : [
+            maxLabel,
+            if (midLabel != maxLabel && midLabel != minLabel) midLabel,
+            minLabel,
+          ];
 
     return Semantics(
       key: const Key('progress-weight-chart-semantics'),
@@ -219,12 +233,13 @@ class _WeightChartPlaceholder extends StatelessWidget {
                   SizedBox(
                     width: _yAxisWidth,
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      key: const Key('progress-weight-chart-y-axis'),
+                      mainAxisAlignment: flat
+                          ? MainAxisAlignment.center
+                          : MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        _AxisLabel(_kg(maxWeight)),
-                        _AxisLabel(_kg(midWeight)),
-                        _AxisLabel(_kg(minWeight)),
+                        for (final label in yLabels) _AxisLabel(label),
                       ],
                     ),
                   ),
@@ -232,7 +247,7 @@ class _WeightChartPlaceholder extends StatelessWidget {
                   Expanded(
                     child: CustomPaint(
                       key: const Key('progress-weight-chart-plot'),
-                      painter: _WeightTrendPainter(points: points),
+                      painter: _WeightTrendPainter(points: points, flat: flat),
                       child: const SizedBox.expand(),
                     ),
                   ),
@@ -310,9 +325,13 @@ class _AxisLabel extends StatelessWidget {
 }
 
 class _WeightTrendPainter extends CustomPainter {
-  _WeightTrendPainter({required this.points});
+  _WeightTrendPainter({required this.points, this.flat = false});
 
   final List<ProgressChartPoint> points;
+
+  /// Sin variación visible en la unidad elegida: el trazo va al centro, a la
+  /// altura de la única etiqueta del eje Y.
+  final bool flat;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -339,7 +358,7 @@ class _WeightTrendPainter extends CustomPainter {
       final x = points.length == 1
           ? size.width / 2
           : (size.width / (points.length - 1)) * i;
-      final normalized = range < 0.01
+      final normalized = flat || range < 0.01
           ? 0.5
           : (points[i].weightKg - minWeight) / range;
       final y = verticalPadding + usableHeight * (1 - normalized);
@@ -390,6 +409,6 @@ class _WeightTrendPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _WeightTrendPainter oldDelegate) {
-    return oldDelegate.points != points;
+    return oldDelegate.points != points || oldDelegate.flat != flat;
   }
 }

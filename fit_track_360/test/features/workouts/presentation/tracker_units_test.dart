@@ -1,7 +1,10 @@
 import 'package:fit_track_360/core/units/measurement_units.dart';
 import 'package:fit_track_360/features/workouts/domain/tracker_location_provider.dart';
+import 'package:fit_track_360/features/workouts/domain/workout_set.dart';
 import 'package:fit_track_360/features/workouts/domain/workout_session_draft.dart';
 import 'package:fit_track_360/features/workouts/presentation/tracker_view_model.dart';
+import 'package:fit_track_360/features/workouts/presentation/widgets/tracker_sets_section.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../fake_workouts_repository.dart';
@@ -33,22 +36,108 @@ final _repeated = WorkoutSessionDraft(
 TrackerViewModel _vm(
   FakeWorkoutsRepository repo, {
   MeasurementUnits units = _pounds,
+  WorkoutSessionDraft? draft,
 }) => TrackerViewModel.plan(
   repository: repo,
   locationProvider: _NoLocation(),
-  exercises: TrackerExercisePlan.listFromDraft(_repeated),
+  exercises: TrackerExercisePlan.listFromDraft(draft ?? _repeated),
   autoStartSessionTimer: false,
   now: () => DateTime.utc(2026, 11, 12, 12),
   units: units,
 );
 
 void main() {
-  test('una sesión repetida precarga el peso en lb', () {
+  test('una sesión repetida precarga el peso en lb (1 decimal)', () {
     final vm = _vm(FakeWorkoutsRepository(sessions: const []));
     addTearDown(vm.dispose);
 
     expect(vm.units, _pounds);
-    expect(vm.setItems.map((s) => s.weightText), ['220.46', '225.97']);
+    expect(vm.setItems.map((s) => s.weightText), ['220.5', '226']);
+  });
+
+  /// Sesión anterior de 45.36 kg (100 lb capturadas) que se va a repetir.
+  final previous = fakeSession(
+    id: 'anterior',
+    sets: const [
+      WorkoutSet(
+        exerciseId: '0001',
+        exerciseName: 'Sentadilla',
+        order: 1,
+        weightKg: 45.36,
+        reps: 10,
+      ),
+    ],
+  );
+  final repeat4536 = WorkoutSessionDraft(
+    startedAt: DateTime.utc(2026, 11, 12),
+    exercises: const [
+      PlannedExercise(
+        exerciseId: '0001',
+        exerciseName: 'Sentadilla',
+        position: 0,
+        targetSets: 1,
+        targetReps: 10,
+      ),
+    ],
+    sets: const [
+      PlannedSet(exerciseId: '0001', order: 1, weightKg: 45.36, reps: 10),
+    ],
+  );
+
+  testWidgets(
+    'QA UX-14: al repetir, el campo y «Anterior» usan el mismo redondeo',
+    (tester) async {
+      final repo = FakeWorkoutsRepository(sessions: [previous]);
+      final vm = _vm(repo, units: MeasurementUnits.metric, draft: repeat4536);
+      addTearDown(vm.dispose);
+      await vm.loadHistoryReferences();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: TrackerSetsSection(sets: vm.setItems, units: vm.units),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Anterior: 45.4 kg × 10'), findsOneWidget);
+      expect(find.text('45.4'), findsOneWidget);
+      expect(find.text('45.36'), findsNothing);
+    },
+  );
+
+  test(
+    'al repetir sin tocar el peso se guarda el kg con su precisión',
+    () async {
+      final repo = FakeWorkoutsRepository(sessions: [previous]);
+      final vm = _vm(repo, units: MeasurementUnits.metric, draft: repeat4536);
+      addTearDown(vm.dispose);
+      vm.toggleSetCompleted(0);
+
+      await vm.finishSession();
+
+      expect(
+        (repo.createdPayloads.single['sets'] as List).single['weight'],
+        45.36,
+      );
+    },
+  );
+
+  test('si se cambia el peso precargado se guarda lo escrito', () async {
+    final repo = FakeWorkoutsRepository(sessions: [previous]);
+    final vm = _vm(repo, units: MeasurementUnits.metric, draft: repeat4536);
+    addTearDown(vm.dispose);
+    vm.setWeightText(0, '47.5');
+    vm.toggleSetCompleted(0);
+
+    await vm.finishSession();
+
+    expect(
+      (repo.createdPayloads.single['sets'] as List).single['weight'],
+      47.5,
+    );
   });
 
   test('con kg precarga el peso sin convertir', () {
@@ -87,7 +176,7 @@ void main() {
 
     expect(
       (repo.createdPayloads.single['sets'] as List).single['weight'],
-      61.23,
+      closeTo(61.2349700, 1e-6),
     );
   });
 

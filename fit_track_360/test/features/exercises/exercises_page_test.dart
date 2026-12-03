@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:fit_track_360/core/network/api_client.dart';
+import 'package:fit_track_360/design_system/components/primary_button.dart';
+import 'package:fit_track_360/features/auth/data/auth_api.dart';
 import 'package:fit_track_360/features/exercises/data/exercises_api.dart';
 import 'package:fit_track_360/features/exercises/presentation/exercises_page.dart';
 import 'package:flutter/material.dart';
@@ -54,7 +56,7 @@ Future<void> flush(WidgetTester tester) async {
 }
 
 /// «Reintentar» de la vista de error (el banner offline tiene el suyo).
-final _errorRetry = find.widgetWithText(TextButton, 'Reintentar');
+final _errorRetry = find.widgetWithText(PrimaryButton, 'Reintentar');
 
 void main() {
   testWidgets('muestra carga y luego los datos con contador', (tester) async {
@@ -176,11 +178,11 @@ void main() {
     await tester.drag(find.byType(ListView).last, const Offset(0, -3000));
     await flush(tester);
 
-    expect(find.text('Reintentar carga de ejercicios'), findsOneWidget);
     expect(
-      find.widgetWithText(TextButton, 'Reintentar carga de ejercicios'),
-      findsNothing,
+      find.bySemanticsLabel('Reintentar carga de ejercicios'),
+      findsOneWidget,
     );
+    expect(find.byType(TextButton), findsNothing);
   });
 
   testWidgets('singulariza el contador con un solo resultado', (tester) async {
@@ -223,14 +225,14 @@ void main() {
     );
     await flush(tester);
 
-    expect(find.text('No se pudo conectar'), findsOneWidget);
+    expect(find.text(apiNetworkErrorMessage), findsOneWidget);
 
     await tester.tap(_errorRetry);
     await flush(tester);
 
     expect(calls, 2);
     expect(find.text('3/4 sit-up'), findsOneWidget);
-    expect(find.text('No se pudo conectar'), findsNothing);
+    expect(find.text(apiNetworkErrorMessage), findsNothing);
   });
 
   testWidgets('búsqueda y filtro reinician resultados y página', (
@@ -388,7 +390,7 @@ void main() {
     await flush(tester);
     await tester.drag(find.byType(ListView).last, const Offset(0, -3000));
     await flush(tester);
-    await tester.tap(find.text('Reintentar carga de ejercicios'));
+    await tester.tap(find.bySemanticsLabel('Reintentar carga de ejercicios'));
     await flush(tester);
     expect(pageTwoCalls, 2);
     await tester.drag(find.byType(ListView).last, const Offset(0, -3000));
@@ -539,14 +541,14 @@ void main() {
         connectivity: connectivity,
       );
       await flush(tester);
-      expect(find.text('No se pudo conectar'), findsOneWidget);
+      expect(find.text(apiNetworkErrorMessage), findsOneWidget);
 
       connectivity.emit(true);
       await flush(tester);
 
       expect(calls, 2);
       expect(find.text('3/4 sit-up'), findsOneWidget);
-      expect(find.text('No se pudo conectar'), findsNothing);
+      expect(find.text(apiNetworkErrorMessage), findsNothing);
     });
 
     testWidgets('recuperar la red con datos cargados no recarga', (

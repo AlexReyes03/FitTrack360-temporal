@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../../design_system/components/glass_surface.dart';
-import '../../../../design_system/tokens/app_colors.dart';
 import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
+import '../../../../design_system/tokens/app_typography.dart';
 import '../../data/exercise.dart';
 import '../../data/exercise_labels.dart';
 import 'exercise_media_view.dart';
@@ -64,38 +64,32 @@ class ExerciseCard extends StatelessWidget {
                       children: [
                         Text(
                           title,
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            height: 1.25,
-                          ),
+                          style: AppTypography.cardTitle.copyWith(height: 1.25),
                         ),
                         if (originalName != null) ...[
-                          const SizedBox(height: 2),
+                          const SizedBox(height: AppSpacing.hairline),
                           Text(
                             originalName,
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 12.5,
+                            style: AppTypography.meta.copyWith(
+                              fontWeight: FontWeight.w400,
                             ),
                           ),
                         ],
-                        const SizedBox(height: 6),
+                        const SizedBox(height: AppSpacing.xs),
                         Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
+                          spacing: AppSpacing.xs,
+                          runSpacing: AppSpacing.xxs,
                           children: [
                             ExerciseTag(bodyPart),
                             ExerciseTag(equipment),
                           ],
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: AppSpacing.xs),
                         Text(
                           exercise.attribution,
-                          style: const TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 10.5,
+                          style: AppTypography.micro.copyWith(
+                            fontWeight: FontWeight.w400,
+                            letterSpacing: 0,
                             height: 1.3,
                           ),
                         ),

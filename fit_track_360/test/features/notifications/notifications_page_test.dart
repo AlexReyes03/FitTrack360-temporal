@@ -457,11 +457,11 @@ void main() {
         expect(repository.fetchCalls, 1);
         expect(find.byIcon(Icons.cloud_off_rounded), findsOneWidget);
         expect(
-          find.text('No pudimos cargar tus notificaciones'),
+          find.text('No se pudieron cargar tus notificaciones'),
           findsOneWidget,
         );
         expect(
-          find.text('Verifica tu conexión e intenta nuevamente.'),
+          find.text('Revisa tu conexión e inténtalo de nuevo.'),
           findsOneWidget,
         );
         expect(find.text('Reintentar'), findsOneWidget);

@@ -34,7 +34,7 @@ import '../features/workouts/presentation/workouts_page.dart';
 
 const _authRoutes = {'/login', '/register', '/forgot-password'};
 
-/// Path del tracker de sesion activa (W11-09).
+/// Path del tracker de sesión activa (W11-09).
 const appTrackerPath = '/app/tracker';
 
 /// Path de busqueda USDA registrado en GoRouter (antes era Navigator.push).
@@ -47,7 +47,7 @@ const appPrivacyNoticePath = '/aviso-privacidad';
 /// Path del centro de notificaciones.
 const appNotificationsPath = '/app/notificaciones';
 
-/// Contrato de sesion del shell: sin token no se entra a `/app*`; con token no
+/// Contrato de sesión del shell: sin token no se entra a `/app*`; con token no
 /// se queda en pantallas de auth. Exportado para pruebas de contrato.
 ///
 /// AUD-02: con sesión pero el correo sin verificar, `/app*` y las pantallas

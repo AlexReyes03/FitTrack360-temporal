@@ -198,7 +198,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
       builder: (dialogContext) => GlassDialog(
         title: '¿Eliminar todas las notificaciones?',
         message:
-            'Se borrarán todas tus notificaciones. Esta acción no se puede '
+            'Se eliminarán todas tus notificaciones. Esta acción no se puede '
             'deshacer.',
         actions: [
           PrimaryButton(

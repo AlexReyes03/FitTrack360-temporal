@@ -348,7 +348,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sin conexión'), findsOneWidget);
-    expect(find.text('Hola, bienvenido'), findsOneWidget);
+    expect(find.text('Te damos la bienvenida'), findsOneWidget);
     expect(storage.accessToken, 'access');
     expect(find.text('Pantalla login'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -392,7 +392,7 @@ void main() {
       }),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Hola, bienvenido'), findsOneWidget);
+    expect(find.text('Te damos la bienvenida'), findsOneWidget);
 
     offline = false;
     connectivity.emit(true);

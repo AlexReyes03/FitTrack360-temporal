@@ -86,7 +86,9 @@ class HomeDashboardContent extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                displayName == null ? 'Hola, bienvenido' : 'Hola, $displayName',
+                displayName == null
+                    ? 'Te damos la bienvenida'
+                    : 'Hola, $displayName',
                 style: AppTypography.headline,
               ),
               const SizedBox(height: AppSpacing.xxs),

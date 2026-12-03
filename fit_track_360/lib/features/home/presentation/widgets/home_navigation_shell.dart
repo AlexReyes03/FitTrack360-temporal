@@ -9,7 +9,7 @@ import 'glass_bottom_nav_bar.dart';
 
 /// Shell visual reutilizable con fondo fijo Liquid Glass, slots de banner,
 /// cabecera, cuerpo, pie opcional y barra inferior. Sin acoplamiento a
-/// GoRouter ni sesion.
+/// GoRouter ni sesión.
 class HomeNavigationShell extends StatefulWidget {
   const HomeNavigationShell({
     super.key,

@@ -17,7 +17,7 @@ abstract interface class WorkoutsRepository {
   /// sesión al API, sin listar el historial.
   Future<WorkoutSession?> findPrevious(WorkoutSession current);
 
-  /// Persiste una sesion con el cuerpo ya armado para `POST /workouts`.
+  /// Persiste una sesión con el cuerpo ya armado para `POST /workouts`.
   Future<WorkoutSession> createWithPayload(Map<String, dynamic> payload);
 
   /// Elimina la sesión (`DELETE /workouts/:id`). Lanza

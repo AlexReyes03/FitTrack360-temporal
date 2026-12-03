@@ -263,7 +263,7 @@ class _NavItemTileState extends State<_NavItemTile> {
 /// Tamano base de las etiquetas: [AppTypography.navLabel] (11.5 dp, dentro
 /// de los 11-12 dp de UX-06).
 ///
-/// Minimo legible: con poco ancho la etiqueta puede reducirse hasta aqui,
+/// Mínimo legible: con poco ancho la etiqueta puede reducirse hasta aquí,
 /// nunca por debajo (antes `FittedBox(scaleDown)` la llevaba a ~8dp).
 const double _labelMinFontSize = 11;
 

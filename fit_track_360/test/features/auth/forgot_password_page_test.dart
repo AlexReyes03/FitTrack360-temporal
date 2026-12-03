@@ -1,7 +1,7 @@
+import 'package:fit_track_360/design_system/components/page_header.dart';
 import 'package:fit_track_360/design_system/templates/form_page_template.dart';
 import 'package:fit_track_360/features/auth/domain/auth_messages.dart';
 import 'package:fit_track_360/features/auth/presentation/forgot_password_page.dart';
-import 'package:fit_track_360/features/auth/presentation/widgets/auth_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -41,19 +41,25 @@ Future<void> _tapSubmit(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('usa FormPageTemplate, AuthHeader y precarga el correo', (
-    tester,
-  ) async {
-    await _pumpForgot(tester, FakeAuthService(), initialEmail: 'ana@test.com');
+  testWidgets(
+    'usa FormPageTemplate, PageHeader con «Volver» y precarga el correo',
+    (tester) async {
+      await _pumpForgot(
+        tester,
+        FakeAuthService(),
+        initialEmail: 'ana@test.com',
+      );
 
-    expect(find.byType(FormPageTemplate), findsOneWidget);
-    expect(find.byType(AuthHeader), findsOneWidget);
-    expect(find.text(AuthMessages.recoveryTitle), findsOneWidget);
-    expect(
-      tester.widget<TextField>(find.byType(TextField)).controller!.text,
-      'ana@test.com',
-    );
-  });
+      expect(find.byType(FormPageTemplate), findsOneWidget);
+      expect(find.byType(PageHeader), findsOneWidget);
+      expect(find.byType(GlassBackButton), findsOneWidget);
+      expect(find.text(AuthMessages.recoveryTitle), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'ana@test.com',
+      );
+    },
+  );
 
   testWidgets('confirmación genérica anunciada y visible', (tester) async {
     final auth = FakeAuthService();

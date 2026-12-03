@@ -1,6 +1,7 @@
 import 'package:fit_track_360/core/network/api_client.dart';
 import 'package:fit_track_360/core/widgets/offline_banner.dart';
 import 'package:fit_track_360/core/widgets/remote_state_views.dart';
+import 'package:fit_track_360/features/auth/data/auth_api.dart';
 import 'package:fit_track_360/features/exercises/data/exercises_api.dart';
 import 'package:fit_track_360/features/exercises/presentation/exercise_detail_page.dart';
 import 'package:fit_track_360/features/exercises/presentation/widgets/exercise_media_view.dart';
@@ -269,7 +270,7 @@ void main() {
     );
     await flush(tester);
 
-    expect(find.text('No se pudo conectar'), findsOneWidget);
+    expect(find.text(apiNetworkErrorMessage), findsOneWidget);
 
     await tester.tap(find.text('Reintentar'));
     await flush(tester);

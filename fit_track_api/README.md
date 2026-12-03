@@ -39,17 +39,33 @@ $ pnpm run prisma:seed
 
 ## Respaldo y restauración (PostgreSQL)
 
-Con el compose levantado desde `fit_track_api/`:
+Por defecto los scripts apuntan al mismo Postgres y a la misma base que el panel `pnpm dev`: el contenedor `fittrack-postgres` y la base de `DATABASE_URL` (`fittrack` en `.env.example`). Leen `fit_track_api/.env` igual que el panel; las variables del shell tienen prioridad.
 
 ```bash
 # Crear un dump custom en backups/ (carpeta ignorada por git)
 pnpm run db:backup
 
-# Restaurar un dump concreto
+# Ver qué se restauraría y dónde, sin modificar nada (sin terminal interactiva)
 pnpm run db:restore -- backups/fittrack-YYYYMMDD-HHMMSS.dump
+
+# Restaurar de verdad
+pnpm run db:restore -- backups/fittrack-YYYYMMDD-HHMMSS.dump --yes
 ```
 
-También hay wrappers `scripts/backup-postgres.sh|.ps1` y `scripts/restore-postgres.sh|.ps1`. Los scripts no imprimen contraseñas; usan el servicio `postgres` del compose, así que también necesitan `POSTGRES_PASSWORD` definida (ver [Docker](#docker)).
+Antes de restaurar, `db:restore` muestra el servidor, la base y el usuario de destino, y de dónde salió cada valor; nunca muestra la contraseña. `pg_restore --clean --if-exists` borra y recrea las tablas del dump, así que el script exige una de estas dos confirmaciones:
+
+- `--yes` (o `-y`), o
+- en una terminal interactiva, escribir el nombre exacto de la base cuando lo pide.
+
+Sin `--yes` y sin terminal (CI, tuberías) solo explica qué haría, no modifica nada y termina con código 1. Si `DATABASE_URL` apunta a un host que no es local, el script lo avisa: siempre actúa sobre el Postgres de Docker indicado, nunca sobre ese host.
+
+| Opción | Uso |
+| --- | --- |
+| `--container <nombre>` | Otro contenedor de Postgres (también `POSTGRES_CONTAINER`). Por defecto, `fittrack-postgres`. |
+| `--compose` | Usa el servicio `postgres` del `docker-compose.yml` de esta carpeta. El compose crea la base `fittrack_db`, así que define `POSTGRES_DB=fittrack_db` (o un `DATABASE_URL` que termine en `/fittrack_db`) o pasa `--db fittrack_db`. |
+| `--db <base>` | Base destino. Prioridad: `--db`, `POSTGRES_DB`, la base de `DATABASE_URL` y, por último, `fittrack`. El usuario sigue la misma regla con `POSTGRES_USER`. |
+
+También hay wrappers `scripts/backup-postgres.sh|.ps1` y `scripts/restore-postgres.sh|.ps1`, que aceptan las mismas opciones.
 
 ## Project setup
 

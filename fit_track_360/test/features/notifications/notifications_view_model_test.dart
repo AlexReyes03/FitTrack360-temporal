@@ -36,7 +36,7 @@ List<AppNotification> _seed() {
 }
 
 void main() {
-  test('los datos de prueba cubren los 3 tipos y mezclan leídas', () {
+  test('los datos de prueba cubren los 4 tipos y mezclan leídas', () {
     final viewModel = NotificationsViewModel();
     addTearDown(viewModel.dispose);
 

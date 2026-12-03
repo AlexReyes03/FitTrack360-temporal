@@ -36,17 +36,14 @@ String formatVolumeDelta(
   return '${_sign(delta)}${u.formatWeightVolume(delta.abs())}';
 }
 
-String formatDateTime(DateTime value) {
-  final local = value.toLocal();
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${two(local.day)}/${two(local.month)}/${local.year} '
-      '${two(local.hour)}:${two(local.minute)}';
-}
+/// Fecha y hora del glosario: «3 dic 2026, 11:55» ([AppFormat.dateTime]).
+/// `dd/MM/aaaa` queda solo para campos de captura (QA-13, H-07).
+String formatDateTime(DateTime value) => AppFormat.dateTime(value);
 
 /// Plural de series según el glosario ([AppFormat.sets]).
 String formatSetCount(int count) => AppFormat.sets(count);
 
-String _sign(num value) => value > 0 ? '+' : (value < 0 ? '−' : '');
+String _sign(num value) => AppFormat.signOf(value);
 
 String formatDurationDelta(Duration? delta) {
   if (delta == null) return 'Sin dato';
@@ -56,4 +53,5 @@ String formatDurationDelta(Duration? delta) {
 
 String formatKgDelta(double delta) => '${_sign(delta)}${formatKg(delta.abs())}';
 
-String formatIntDelta(int delta) => '${_sign(delta)}${delta.abs()}';
+String formatIntDelta(int delta) =>
+    '${_sign(delta)}${AppFormat.number(delta.abs())}';

@@ -167,7 +167,7 @@ void main() {
 
     await tester.enterText(find.byKey(const Key('reps-0-0')), '0');
     await tester.pump();
-    expect(find.text('De 1 a 1000'), findsOneWidget);
+    expect(find.text('De 1 a 1,000'), findsOneWidget);
   });
 
   testWidgets('repeticiones y peso solo aceptan números', (tester) async {

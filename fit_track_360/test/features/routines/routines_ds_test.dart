@@ -254,7 +254,7 @@ void main() {
       expect(reader.detailCalls, 2);
       expect(find.byKey(const Key('routine-refresh-error')), findsOneWidget);
       expect(find.text('Sentadilla'), findsOneWidget);
-      expect(find.text('Entrenar ahora'), findsOneWidget);
+      expect(find.text('Iniciar entrenamiento'), findsOneWidget);
     });
 
     testWidgets('el título de la sección de ejercicios es encabezado', (

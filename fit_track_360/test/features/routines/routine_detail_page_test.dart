@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:fit_track_360/core/network/api_client.dart';
 import 'package:fit_track_360/features/auth/data/auth_api.dart';
 import 'package:fit_track_360/features/routines/data/routines_reader.dart';
+import 'package:fit_track_360/features/routines/domain/start_session_from_routine.dart';
 import 'package:fit_track_360/features/routines/presentation/routine_detail_page.dart';
 import 'package:fit_track_360/features/workouts/presentation/tracker_session_page.dart';
 import 'package:flutter/material.dart';
@@ -281,7 +282,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('«Entrenar ahora» abre el tracker con los ejercicios', (
+  testWidgets('«Iniciar entrenamiento» abre el tracker con los ejercicios', (
     tester,
   ) async {
     Object? extra;
@@ -314,7 +315,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Entrenar ahora'));
+    await tester.tap(find.text('Iniciar entrenamiento'));
     await tester.pumpAndSettle();
 
     expect(find.text('tracker'), findsOneWidget);
@@ -339,15 +340,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Entrenar ahora'));
+    await tester.tap(find.text('Iniciar entrenamiento'));
     await tester.pumpAndSettle();
 
     expect(extra, isNull);
-    expect(
-      find.text(
-        'La rutina no tiene ejercicios. Agrega al menos uno para iniciar.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text(emptyRoutineMessage), findsOneWidget);
   });
 }

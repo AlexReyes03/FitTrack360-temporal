@@ -43,6 +43,7 @@ import '../domain/user_profile.dart';
 import 'privacy_notice_page.dart';
 import 'profile_view_model.dart';
 import 'widgets/profile_controls.dart';
+import '../../../core/format/app_format.dart';
 
 /// Títulos y valores sobre el fondo oscuro: siempre `textPrimary`.
 /// `AppTypography.cta` es solo para texto sobre botones claros.
@@ -383,7 +384,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final confirmed = await showGlassDialog<bool>(
       context: context,
       builder: (context) => const _ConfirmDialog(
-        title: 'Eliminar mi cuenta',
+        title: '¿Eliminar tu cuenta?',
         message:
             'Se solicitará la eliminación de tu cuenta y de los datos '
             'asociados. Esta acción no se puede deshacer.',
@@ -731,7 +732,7 @@ class _ProfilePageState extends State<ProfilePage> {
             const _SectionTitle('Metas diarias', textKey: Key('goals-title')),
             const SizedBox(height: AppSpacing.xxs),
             Text(
-              '${profile.goals.dailyCalorieGoal} kcal',
+              AppFormat.kcal(profile.goals.dailyCalorieGoal),
               key: const Key('goals-calories-value'),
               style: AppTypography.cardTitle,
             ),

@@ -172,11 +172,12 @@ class _MealsPageState extends State<MealsPage> {
     final last = entry.items.length == 1;
     return showGlassConfirmDialog(
       context: context,
-      title: 'Eliminar alimento',
+      title: '¿Eliminar este alimento?',
       message: last
           ? '«${item.name}» es el último alimento de esta comida. '
                 'Se eliminará el registro completo.'
-          : '¿Eliminar «${item.name}»? Esta acción no se puede deshacer.',
+          : '«${item.name}» se eliminará de esta comida. Esta acción no se '
+                'puede deshacer.',
       confirmLabel: 'Eliminar',
       destructive: true,
     );

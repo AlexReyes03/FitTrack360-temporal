@@ -1,6 +1,6 @@
 # Estado del proyecto — FitTrack360
 
-> **Última actualización:** 2026-12-03 · **Actualizó:** Daniela Carrate (QA-12 #336: detalles de la QA7; antes, 2026-12-01: AUD-15, autenticación alineada con Firebase Auth)
+> **Última actualización:** 2026-12-03 · **Actualizó:** Daniela Carrate (QA-12 #336: detalles de la QA7; antes, QA-14 #338 y QA-13 #337)
 > Actualiza la fecha y tu nombre cada vez que edites. Describe solo lo que está en `main` o en un PR abierto; no adelantes avance.
 
 ## Qué hay
@@ -14,7 +14,14 @@ Integrado en `main`:
 - `AsyncState<T>` sealed con sus pruebas (W8-22). Todavía no lo usa ninguna pantalla.
 - Banner offline con Reintentar (W8-23). Conectado al shell autenticado en el PR #76 (W9-09).
 - Borrador de `docs/permisos.md` y plantillas de `docs/ia/bitacora.md` y este archivo (W8-24 y W8-25).
-- QA-12 (#336), detalles de la QA7 en la app: «Registrar entrenamiento pasado» en una línea que se reduce; el badge de la campana se refresca al deslizar en Inicio, al cambiar de pestaña y al volver a primer plano; sin backend, Entrenamientos, Progreso y Notificaciones conservan lo cargado y avisan «No se pudo actualizar» con el texto del glosario (como Comidas); Perfil descarta el borrador sin guardar al salir de la pestaña y avisa al volver; «Editar alimento» a pantalla completa como «Agregar alimento»; el error de formato de «Recupera tu contraseña» sale una vez; el error general del registro se quita al corregir los campos; «Volver» del `PageHeader` alineado arriba con el título.
+- En PR abierto, QA-12 (#336): detalles de la QA7 en la app: «Registrar entrenamiento pasado» en una línea que se reduce; el badge de la campana se refresca al deslizar en Inicio, al cambiar de pestaña y al volver a primer plano; sin backend, Entrenamientos, Progreso y Notificaciones conservan lo cargado y avisan «No se pudo actualizar» con el texto del glosario (como Comidas); Perfil descarta el borrador sin guardar al salir de la pestaña y avisa al volver; «Editar alimento» a pantalla completa como «Agregar alimento»; el error de formato de «Recupera tu contraseña» sale una vez; el error general del registro se quita al corregir los campos; «Volver» del `PageHeader` alineado arriba con el título.
+
+Integrado en `main` (QA-13, #337, PR #339): copy y formatos de la QA7 según `docs/copy/glosario.md`. Fechas del detalle de sesión como «3 dic 2026, 11:55», coma de miles en contadores y cotas, signo «−» y «0 lb» en Progreso, avisos `SYSTEM` como «Aviso general», «Iniciar entrenamiento», rutina vacía con el botón deshabilitado, diálogos destructivos como pregunta y la marca «FitTrack360» en iOS y Android. Excepciones documentadas en el glosario: la pestaña «Entrenos» (nombre accesible «Entrenamientos») y la tarjeta «Entrenar ahora» de Inicio.
+
+Integrado en `main` (QA-14, #338, PR #340):
+
+- Catálogo de ejercicios: `GET /api/v1/exercises` ordena por defecto por nombre y desempata por id en todas las páginas (`sort=name`); antes el orden por defecto era el id y el listado de la app no salía alfabético (H-13 de QA7).
+- Accesibilidad (H-19 de QA7): tarjetas del historial como un solo botón con resumen, selectores con estado «seleccionado» (rasgo de iOS; el volcado `orca emulator ax` no muestra rasgos), «Continuar con Google» una sola vez, fondos de diálogos y hojas anunciados «Cerrar» desde `FitTrackMaterialLocalizations`, imagen del ejercicio con su nombre y aviso de privacidad en lenguaje claro (misma versión 2, `docs/copy/aviso-privacidad.md`).
 
 En PR abierto: ver la lista de PRs del repositorio (incluye esta actualización de Nube / hosting cuando se abra).
 

@@ -34,7 +34,7 @@ import 'workout_history_view_model.dart';
 import 'widgets/tracker_controls.dart';
 import '../../../design_system/components/page_header.dart';
 
-/// Ruta del listado de rutinas (plantillas para «Entrenar ahora»).
+/// Ruta del listado de rutinas (plantillas para «Iniciar entrenamiento»).
 const routinesRoute = '/app/rutinas';
 
 /// Ruta de esta pestaña; al volver a ella se recarga el historial.
@@ -42,7 +42,7 @@ const workoutsRoute = '/app/entrenamientos';
 
 /// Pestaña Entrenamientos: acciones para entrenar e historial en tarjetas.
 ///
-/// Flujo único: rutina o borrador → tracker («Entrenar ahora»). El formulario
+/// Flujo único: rutina o borrador → tracker («Iniciar entrenamiento»). El formulario
 /// ([WorkoutFormPage]) es solo para «Registrar entrenamiento pasado».
 class WorkoutsPage extends StatefulWidget {
   const WorkoutsPage({
@@ -228,7 +228,7 @@ class _WorkoutsPageState extends State<WorkoutsPage> {
           onBack: () => Navigator.of(context).maybePop(),
         ),
         const SizedBox(height: AppSpacing.md),
-        PrimaryButton(label: 'Entrenar ahora', onPressed: _startTracker),
+        PrimaryButton(label: 'Iniciar entrenamiento', onPressed: _startTracker),
         const SizedBox(height: AppSpacing.xs),
         SecondaryButton(
           label: 'Ver rutinas',
@@ -387,11 +387,23 @@ class WorkoutHistoryCard extends StatelessWidget {
       formatSetCount(session.sets.length),
     ].join(' · ');
     final notes = session.notes?.trim();
+    final hasNotes = notes != null && notes.isNotEmpty;
+    final when = AppFormat.relativeDateTime(session.startedAt, now: now);
 
-    // La tarjeta entera abre el detalle: se anuncia como un solo botón.
+    // La tarjeta entera abre el detalle: un solo botón con su resumen. Sin
+    // excluir a los hijos, VoiceOver leía la fecha, el resumen y las notas
+    // como textos sueltos y no como botón (H-19a de QA7).
     return Semantics(
       container: true,
       button: true,
+      label: [
+        'Sesión',
+        when,
+        if (duration != null) 'duración $duration',
+        summary,
+        hasNotes ? notes : 'sin notas',
+      ].join(', ').replaceAll(' · ', ', '),
+      excludeSemantics: true,
       onTap: onTap,
       child: GlassSurface(
         padding: EdgeInsets.zero,
@@ -414,10 +426,7 @@ class WorkoutHistoryCard extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 // Mismo formato relativo que Inicio (QA-07).
-                                AppFormat.relativeDateTime(
-                                  session.startedAt,
-                                  now: now,
-                                ),
+                                when,
                                 style: AppTypography.cardTitle,
                               ),
                             ),
@@ -429,7 +438,7 @@ class WorkoutHistoryCard extends StatelessWidget {
                         Text(summary, style: AppTypography.caption),
                         const SizedBox(height: AppSpacing.xxs),
                         Text(
-                          notes == null || notes.isEmpty ? 'Sin notas' : notes,
+                          hasNotes ? notes : 'Sin notas',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: AppTypography.body.copyWith(

@@ -38,7 +38,10 @@ class ProgressRangeSelector extends StatelessWidget {
           return Expanded(
             child: Semantics(
               button: true,
+              // Opciones excluyentes: el lector anuncia cuál está elegida
+              // (iOS: rasgo «seleccionado»; H-19b de QA7).
               selected: isSelected,
+              inMutuallyExclusiveGroup: true,
               label: range.description,
               excludeSemantics: true,
               onTap: () => onSelected(range),

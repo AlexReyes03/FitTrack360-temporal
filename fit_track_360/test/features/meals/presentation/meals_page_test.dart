@@ -527,7 +527,7 @@ void main() {
     await tester.tap(find.text('Eliminar'));
     await tester.pumpAndSettle();
     expect(find.byType(GlassDialog), findsOneWidget);
-    expect(find.text('Eliminar alimento'), findsOneWidget);
+    expect(find.text('¿Eliminar este alimento?'), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
 
     await tester.tap(find.text('Cancelar'));

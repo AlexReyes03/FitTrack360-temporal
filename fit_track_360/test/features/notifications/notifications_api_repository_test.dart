@@ -298,7 +298,9 @@ void main() {
       'reminder': AppNotificationType.reminder,
       'daily_reminder': AppNotificationType.reminder,
       'REMINDER': AppNotificationType.reminder,
-      'desconocido': AppNotificationType.reminder,
+      'system': AppNotificationType.system,
+      'SYSTEM': AppNotificationType.system,
+      'desconocido': AppNotificationType.system,
     };
 
     for (final entry in cases.entries) {

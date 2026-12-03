@@ -30,7 +30,7 @@ import 'widgets/exercise_instructions_sheet.dart';
 import 'widgets/exercise_picker_sheet.dart';
 import 'widgets/workout_dialogs.dart';
 
-/// Ruta del tracker («Entrenar ahora»). Igual a `appTrackerPath` del router.
+/// Ruta del tracker («Iniciar entrenamiento»). Igual a `appTrackerPath` del router.
 const workoutTrackerRoute = '/app/tracker';
 
 /// Argumentos opcionales al abrir `/app/tracker`.
@@ -254,7 +254,7 @@ class _TrackerSessionPageState extends State<TrackerSessionPage> {
 
   Widget _chooseExercise() {
     return AppScaffoldTemplate(
-      header: PageHeader(title: 'Entrenar ahora', onBack: _requestExit),
+      header: PageHeader(title: 'Iniciar entrenamiento', onBack: _requestExit),
       body: SafeArea(
         top: false,
         child: ListView(

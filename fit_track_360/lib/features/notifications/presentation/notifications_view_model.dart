@@ -18,7 +18,7 @@ const notificationsMarkedAllReadMessage =
     'Listo: marcaste todas las notificaciones como leídas.';
 
 /// Aviso con acción «Deshacer» tras deslizar para borrar una notificación.
-const notificationDeletedMessage = 'Notificación eliminada.';
+const notificationDeletedMessage = 'Aviso eliminado.';
 
 /// Filtro por estado de lectura del centro de avisos.
 enum NotificationsReadFilter { all, unread, read }

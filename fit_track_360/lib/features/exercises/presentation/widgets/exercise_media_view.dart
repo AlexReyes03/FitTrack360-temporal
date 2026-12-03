@@ -15,6 +15,7 @@ class ExerciseMediaView extends StatelessWidget {
     required this.exercise,
     this.animate = false,
     this.decodeWidth,
+    this.semanticLabel,
   });
 
   static const Key gifKey = Key('exercise-gif');
@@ -32,6 +33,11 @@ class ExerciseMediaView extends StatelessWidget {
   /// decodifica a `decodeWidth × devicePixelRatio` (`cacheWidth`) en lugar de
   /// a su tamaño original; útil para miniaturas.
   final double? decodeWidth;
+
+  /// Descripción para el lector de pantalla. Con null la imagen no se anuncia
+  /// (las tarjetas ya leen el nombre en su propia etiqueta); el detalle pasa
+  /// el nombre del ejercicio (H-19e de QA7).
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -51,9 +57,17 @@ class ExerciseMediaView extends StatelessWidget {
           )
         : _image(cacheWidth);
 
-    return ClipRRect(
+    final framed = ClipRRect(
       borderRadius: BorderRadius.circular(AppRadii.option),
       child: ColoredBox(color: AppColors.skeletonFill, child: media),
+    );
+    final label = semanticLabel;
+    if (label == null) return framed;
+    return Semantics(
+      image: true,
+      label: label,
+      excludeSemantics: true,
+      child: framed,
     );
   }
 

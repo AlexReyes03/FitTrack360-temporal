@@ -6,7 +6,7 @@ Historial paginado (AUD-07, #267): `WorkoutsApi.fetchPage` pide `GET /api/v1/wor
 
 ## Flujo único (#228)
 
-- **Entrenar ahora → tracker** (`/app/tracker`, `TrackerSessionPage`). Se llega
+- **Iniciar entrenamiento → tracker** (`/app/tracker`, `TrackerSessionPage`). Se llega
   desde la pestaña Entrenamientos, la tarjeta «Entrenar ahora» de Inicio, el
   detalle de una rutina (`StartSessionButton`) y «Repetir entrenamiento» en el
   detalle de una sesión. `TrackerSessionArgs` lleva un `draft` (rutina o
@@ -61,7 +61,7 @@ Historial paginado (AUD-07, #267): `WorkoutsApi.fetchPage` pide `GET /api/v1/wor
   existe). Guardar y finalizar usan `PrimaryButton(isLoading)` con
   «Guardando…».
 - Cabeceras: `PageHeader` en todas las pantallas (detalle «Sesión»,
-  formulario, «Entrenar ahora», la pestaña y el tracker). La pestaña
+  formulario, «Iniciar entrenamiento», la pestaña y el tracker). La pestaña
   Entrenamientos, el tracker («Entrenamiento en curso») y el formulario
   («Registrar entrenamiento pasado», QA-12) usan `singleLineTitle: true`: el título va en una línea que se reduce, porque en
   dos líneas la palabra se cortaba a la mitad en 360 dp o con texto grande.

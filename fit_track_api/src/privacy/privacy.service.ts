@@ -34,15 +34,15 @@ export class PrivacyService {
       sections: [
         {
           title: 'Cuenta',
-          text: 'Se registran nombre, usuario, correo y consentimiento. Firebase Auth gestiona el acceso.',
+          text: 'Guardamos tu nombre, tu usuario, tu correo y la fecha en que aceptas este aviso para crear y administrar tu cuenta. El inicio de sesión lo maneja Firebase, un servicio de Google que comprueba tu correo y contraseña o tu cuenta de Google.',
         },
         {
           title: 'Registros',
-          text: 'El servicio almacena sesiones, series, rutinas, comidas, medidas corporales y fotos proporcionadas. Las fotos se reencodan para retirar EXIF.',
+          text: 'Guardamos lo que registras en la app: sesiones de entrenamiento con sus series, rutinas, comidas, medidas corporales y las fotos que subas. Los usamos para mostrarte tu historial y tu progreso, y se guardan en el servidor de FitTrack360. Antes de guardar una foto le quitamos los datos ocultos que trae el archivo, como el lugar donde se tomó o el modelo del teléfono.',
         },
         {
           title: 'Acceso y eliminación',
-          text: 'La API permite exportar los registros personales y solicitar la eliminación de la cuenta, sus archivos locales y su identidad de Firebase.',
+          text: 'En Perfil, «Exportar mis datos» te da una copia de todos tus registros y «Eliminar mi cuenta» elimina tu cuenta, tus registros y tus fotos, y pide a Firebase que elimine tu acceso.',
         },
         {
           title: 'Salud',

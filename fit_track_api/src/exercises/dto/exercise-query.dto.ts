@@ -70,9 +70,10 @@ export class ExerciseQueryDto {
   pageSize?: number;
 
   @ApiPropertyOptional({
-    description: 'Campo de orden. Por defecto id, que es estable entre páginas',
+    description:
+      'Campo de orden. Por defecto name (alfabético); siempre desempata por id para que las páginas sean estables',
     enum: EXERCISE_SORT_FIELDS,
-    default: 'id',
+    default: 'name',
   })
   @IsOptional()
   @IsIn(EXERCISE_SORT_FIELDS, {

@@ -222,8 +222,8 @@ class _NavItemTileState extends State<_NavItemTile> {
       excludeSemantics: true,
       child: Tooltip(
         // Mantener presionado muestra el nombre completo si se recorta con
-        // tamaños de texto grandes.
-        message: widget.destination.label,
+        // tamaños de texto grandes (o el nombre largo de [tooltip]).
+        message: widget.destination.tooltip ?? widget.destination.label,
         excludeFromSemantics: true,
         triggerMode: TooltipTriggerMode.longPress,
         child: GestureDetector(

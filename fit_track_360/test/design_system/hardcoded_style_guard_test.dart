@@ -31,8 +31,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Línea base medida al abrir #221 (fase A), bajada al migrar los
-/// componentes del DS de #243 y ajustada al valor real de `main` el
-/// 2026-12-02. Solo puede bajar.
+/// componentes del DS de #243, ajustada al valor real de `main` y tras llevar
+/// Comidas y Rutinas al DS (UX fase B, P2) e integrar #245/#246/#310. Solo
+/// puede bajar.
 const Map<String, int> _baseline = {
   'fontSize': 103,
   'hexColor': 17,

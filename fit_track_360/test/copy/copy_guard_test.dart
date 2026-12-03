@@ -25,8 +25,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Línea base medida al abrir la fase A de #225 y bajada al valor real de
-/// `main` el 2026-12-02. Solo puede bajar.
+/// Línea base medida al abrir la fase A de #225, bajada al valor real de
+/// `main` y tras la fase B de Comidas y Rutinas. Solo puede bajar.
 const Map<String, int> _baseline = {
   'sinAcento': 0,
   'sinSignoApertura': 0,

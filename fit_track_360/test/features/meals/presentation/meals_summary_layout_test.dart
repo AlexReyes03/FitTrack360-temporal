@@ -16,8 +16,17 @@ import '../fakes.dart';
 /// Ancho lógico de un iPhone SE (2.ª/3.ª gen.): 375 × 667 pt.
 const _iphoneSe = Size(375, 667);
 
-Future<void> _pumpSummary(WidgetTester tester, Macros macros) async {
-  tester.view.physicalSize = _iphoneSe;
+/// Ancho más angosto que soporta la app (iPhone SE de 1.ª gen.): 320 pt. Con
+/// el padding de tarjeta del DS (`cardPadding`, UX-01) aquí el texto siempre
+/// se parte en varias líneas, que es el caso que vigila la prueba.
+const _narrow = Size(320, 568);
+
+Future<void> _pumpSummary(
+  WidgetTester tester,
+  Macros macros, {
+  Size size = _iphoneSe,
+}) async {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final meals = FakeMealsRepository()
@@ -80,37 +89,44 @@ void main() {
     Macros(kcal: 80, proteinG: 4, carbsG: 6, fatG: 0.5),
     Macros(kcal: 1450, proteinG: 120, carbsG: 250, fatG: 60),
   ]) {
-    testWidgets(
-      'QA-05: en iPhone SE el número y su «g» no se separan en «Consumido hoy» '
-      '(P ${macros.proteinG}, C ${macros.carbsG}, G ${macros.fatG})',
-      (tester) async {
-        await _pumpSummary(tester, macros);
+    for (final (device, size) in const [
+      ('iPhone SE', _iphoneSe),
+      ('320 pt', _narrow),
+    ]) {
+      testWidgets(
+        'QA-05: en $device el número y su «g» no se separan en «Consumido hoy» '
+        '(P ${macros.proteinG}, C ${macros.carbsG}, G ${macros.fatG})',
+        (tester) async {
+          await _pumpSummary(tester, macros, size: size);
 
-        final finder = find.textContaining(RegExp(r'^Proteína'));
-        expect(finder, findsOneWidget);
-        final paragraph = tester.renderObject<RenderParagraph>(finder);
-        final text = paragraph.text.toPlainText();
+          final finder = find.textContaining(RegExp(r'^Proteína'));
+          expect(finder, findsOneWidget);
+          final paragraph = tester.renderObject<RenderParagraph>(finder);
+          final text = paragraph.text.toPlainText();
 
-        final amounts = RegExp(r'(\d+(?:\.\d+)?)\s(g)').allMatches(text);
-        expect(amounts, hasLength(3));
-        double lineTop(int offset) => paragraph
-            .getBoxesForSelection(
-              TextSelection(baseOffset: offset, extentOffset: offset + 1),
-            )
-            .first
-            .top;
-        // El texto sí se parte en varias líneas a este ancho.
-        expect(lineTop(text.length - 1), greaterThan(lineTop(0)));
-        for (final match in amounts) {
-          final number = lineTop(match.start);
-          final unit = lineTop(match.end - 1);
-          expect(
-            unit,
-            number,
-            reason: '«${match.group(0)}» quedó partido en dos líneas: $text',
-          );
-        }
-      },
-    );
+          final amounts = RegExp(r'(\d+(?:\.\d+)?)\s(g)').allMatches(text);
+          expect(amounts, hasLength(3));
+          double lineTop(int offset) => paragraph
+              .getBoxesForSelection(
+                TextSelection(baseOffset: offset, extentOffset: offset + 1),
+              )
+              .first
+              .top;
+          // A 320 pt el texto sí se parte en varias líneas.
+          if (size == _narrow) {
+            expect(lineTop(text.length - 1), greaterThan(lineTop(0)));
+          }
+          for (final match in amounts) {
+            final number = lineTop(match.start);
+            final unit = lineTop(match.end - 1);
+            expect(
+              unit,
+              number,
+              reason: '«${match.group(0)}» quedó partido en dos líneas: $text',
+            );
+          }
+        },
+      );
+    }
   }
 }

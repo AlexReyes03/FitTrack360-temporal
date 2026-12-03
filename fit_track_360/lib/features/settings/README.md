@@ -18,3 +18,16 @@ Aqui va perfil, privacidad, permisos, notificaciones y biometria (data/domain/pr
   sí pregunta para no salir de la app con cambios; «Descartar» restablece el
   formulario y se queda en Perfil en lugar de saltar a Inicio. Si Perfil se
   abrió encima de otra pantalla, «Descartar» restablece y regresa.
+
+## Design system (UX fase B, P7)
+
+- Perfil y el aviso de privacidad usan `PageHeader` (sin «Volver» en la
+  pestaña raíz), `AppSpacing.contentMaxWidth`, tarjetas con
+  `AppSpacing.cardPadding` y tipografía de `AppTypography` (sin `fontSize`
+  fijos).
+- Avisos con `StatusBanner`, acciones secundarias con `SecondaryButton` y
+  estados del aviso con `RemoteLoadingView`/`RemoteErrorView`/`RemoteEmptyView`
+  más `OfflineBanner`.
+- Formulario de Perfil dentro de `AutofillGroup`: el nombre autocompleta
+  (`AutofillHints.name`), «Siguiente» avanza campo por campo y «Listo» en el
+  último guarda. Opciones, filas y casillas miden al menos 48 dp.

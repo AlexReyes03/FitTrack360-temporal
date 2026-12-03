@@ -79,6 +79,27 @@ describe('DeviceTokensService (NOTIF-BE-03)', () => {
     );
   });
 
+  it('I-14: el cambio de dueño es intencional y la baja del dueño anterior no afecta al nuevo', async () => {
+    await service.register('user-ana', {
+      token: 'shared-phone-token',
+      platform: DevicePlatform.ios,
+      label: 'iPhone familiar',
+    });
+
+    await service.register('user-beto', {
+      token: 'shared-phone-token',
+      platform: DevicePlatform.ios,
+    });
+    await service.revokeByToken('user-ana', 'shared-phone-token');
+
+    expect(store.deviceTokens).toHaveLength(1);
+    expect(store.deviceTokens[0]).toMatchObject({
+      userId: 'user-beto',
+      deviceLabel: null,
+    });
+    await expect(service.findAll('user-ana')).resolves.toEqual([]);
+  });
+
   it('rota el token revocando el previousToken solo si pertenece al mismo usuario', async () => {
     await service.register('user-ana', {
       token: 'old-token-ana',

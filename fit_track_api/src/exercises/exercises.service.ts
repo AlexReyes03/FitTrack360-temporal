@@ -13,7 +13,7 @@ import {
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_PAGE_SIZE = 20;
-const DEFAULT_SORT: ExerciseSortField = 'id';
+const DEFAULT_SORT: ExerciseSortField = 'name';
 const DEFAULT_ORDER: ExerciseSortOrder = 'asc';
 
 interface ExerciseDelegate {
@@ -21,7 +21,7 @@ interface ExerciseDelegate {
     where: Prisma.ExerciseWhereInput;
     skip: number;
     take: number;
-    orderBy: Prisma.ExerciseOrderByWithRelationInput;
+    orderBy: Prisma.ExerciseOrderByWithRelationInput[];
   }): Promise<Exercise[]>;
   count(args: { where: Prisma.ExerciseWhereInput }): Promise<number>;
   findUnique(args: { where: { id: string } }): Promise<Exercise | null>;
@@ -60,13 +60,18 @@ export function buildExerciseWhere(
   return where;
 }
 
+/**
+ * Orden total del catálogo: por defecto alfabético por nombre y, para que
+ * skip/take no repita ni salte filas entre páginas, siempre desempata por id
+ * (único). Con `sort=id` el id ya es único y basta solo.
+ */
 export function buildExerciseOrder(
   query: ExerciseQueryDto,
-): Prisma.ExerciseOrderByWithRelationInput {
+): Prisma.ExerciseOrderByWithRelationInput[] {
   const sort = query.sort ?? DEFAULT_SORT;
   const order = query.order ?? DEFAULT_ORDER;
-  if (sort === 'name') return { name: order };
-  return { id: order };
+  if (sort === 'name') return [{ name: order }, { id: order }];
+  return [{ id: order }];
 }
 
 @Injectable()

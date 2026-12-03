@@ -94,25 +94,28 @@ function matches(row: Exercise, where: Prisma.ExerciseWhereInput): boolean {
 function compareRows(
   left: Exercise,
   right: Exercise,
-  orderBy: Prisma.ExerciseOrderByWithRelationInput,
+  orderBy: Prisma.ExerciseOrderByWithRelationInput[],
 ): number {
-  const key = Object.keys(orderBy)[0];
-  if (key !== 'id' && key !== 'name') {
-    throw new Error(`orden no soportado: ${key}`);
+  for (const criterion of orderBy) {
+    const key = Object.keys(criterion)[0];
+    if (key !== 'id' && key !== 'name') {
+      throw new Error(`orden no soportado: ${key}`);
+    }
+    const direction = criterion[key];
+    if (direction !== 'asc' && direction !== 'desc') {
+      throw new Error(`dirección no soportada: ${String(direction)}`);
+    }
+    const result = left[key].localeCompare(right[key]);
+    if (result !== 0) return direction === 'desc' ? -result : result;
   }
-  const direction = orderBy[key];
-  if (direction !== 'asc' && direction !== 'desc') {
-    throw new Error(`dirección no soportada: ${String(direction)}`);
-  }
-  const result = left[key].localeCompare(right[key]);
-  return direction === 'desc' ? -result : result;
+  return 0;
 }
 
 interface ListArgs {
   where: Prisma.ExerciseWhereInput;
   skip: number;
   take: number;
-  orderBy: Prisma.ExerciseOrderByWithRelationInput;
+  orderBy: Prisma.ExerciseOrderByWithRelationInput[];
 }
 
 function createCatalogPrisma(rows: Exercise[]) {
@@ -238,7 +241,7 @@ describe('ExercisesModule · catálogo (W11-02)', () => {
     const catalog = createCatalogPrisma(rows);
     const service = new ExercisesService(catalog as unknown as PrismaService);
 
-    it('pide a la base solo la página y el total, ordenados por id', async () => {
+    it('pide a la base solo la página y el total, por nombre y desempate por id', async () => {
       const page = await service.findAll({ page: 2, pageSize: 10 });
 
       expect(catalog.findManyCalls).toEqual([
@@ -246,7 +249,7 @@ describe('ExercisesModule · catálogo (W11-02)', () => {
           where: {},
           skip: 10,
           take: 10,
-          orderBy: { id: 'asc' },
+          orderBy: [{ name: 'asc' }, { id: 'asc' }],
         },
       ]);
       expect(catalog.countCalls).toEqual([{}]);
@@ -275,11 +278,69 @@ describe('ExercisesModule · catálogo (W11-02)', () => {
         order: 'desc',
       });
 
-      expect(catalog.findManyCalls.at(-1)?.orderBy).toEqual({ name: 'desc' });
+      expect(catalog.findManyCalls.at(-1)?.orderBy).toEqual([
+        { name: 'desc' },
+        { id: 'desc' },
+      ]);
       expect(page.items.map((item) => item.name)).toEqual([
         'Exercise 30',
         'Exercise 29',
       ]);
+    });
+
+    it('con sort=id ordena solo por id', async () => {
+      await service.findAll({ page: 1, pageSize: 5, sort: 'id' });
+
+      expect(catalog.findManyCalls.at(-1)?.orderBy).toEqual([{ id: 'asc' }]);
+    });
+  });
+
+  describe('orden alfabético en todas las páginas (H-13 de QA7)', () => {
+    // Ids desordenados respecto al nombre y dos nombres repetidos: con el orden
+    // anterior (solo id) las últimas páginas salían fuera de orden alfabético.
+    const names = [
+      'lever standing chest press',
+      'incline push-up (on box)',
+      'push-up',
+      'archer push-up',
+      'cable fly',
+      'push-up',
+      'dumbbell bench press',
+      'barbell bench press',
+      'wide-grip push-up',
+      'chest dip',
+      'cable fly',
+      'band chest press',
+      'kneeling push-up',
+    ];
+    const rows = names.map((name, index) =>
+      exercise({ id: String(3800 - index * 47), name, bodyPart: 'chest' }),
+    );
+    const catalog = createCatalogPrisma(rows);
+    const service = new ExercisesService(catalog as unknown as PrismaService);
+
+    it('recorre el catálogo por páginas en orden alfabético, sin repetir ni saltar', async () => {
+      const pageSize = 4;
+      const seen: { id: string; name: string }[] = [];
+      for (let page = 1; page <= Math.ceil(rows.length / pageSize); page++) {
+        const result = await service.findAll({
+          bodyPart: 'chest',
+          page,
+          pageSize,
+        });
+        seen.push(...result.items.map(({ id, name }) => ({ id, name })));
+      }
+
+      const expected = [...rows]
+        .sort(
+          (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+        )
+        .map(({ id, name }) => ({ id, name }));
+      expect(seen).toEqual(expected);
+      expect(new Set(seen.map((row) => row.id)).size).toBe(rows.length);
+      for (const call of catalog.findManyCalls) {
+        expect(call.orderBy).toEqual([{ name: 'asc' }, { id: 'asc' }]);
+      }
     });
   });
 
@@ -309,10 +370,11 @@ describe('ExercisesModule · catálogo (W11-02)', () => {
         },
         skip: 0,
         take: 1,
-        orderBy: { id: 'asc' },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
       });
       expect(page.total).toBe(2);
       expect(page.items).toHaveLength(1);
+      // «bench press» < «close-grip bench press» por nombre.
       expect(page.items[0]?.id).toBe('0001');
 
       const second = await service.findAll({

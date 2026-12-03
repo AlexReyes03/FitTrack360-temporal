@@ -7,6 +7,7 @@ import '../../../app/router.dart';
 import '../../../core/async_state.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/connectivity_service.dart';
+import '../../../core/widgets/app_refresh_indicator.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/remote_state_views.dart';
 import '../../../design_system/components/app_snack_bar.dart';
@@ -162,7 +163,8 @@ class _MealsPageState extends State<MealsPage> {
     }
   }
 
-  Future<bool> _confirmDelete(MealEntry entry, MealItem item) async {
+  /// Confirmación destructiva con el diálogo glass del DS (UX-02).
+  Future<bool> _confirmDelete(MealEntry entry, MealItem item) {
     final last = entry.items.length == 1;
     return showGlassConfirmDialog(
       context: context,
@@ -205,52 +207,10 @@ class _MealsPageState extends State<MealsPage> {
     final embedded = HomeNavigationShell.isEmbedded(context);
     final content = ListenableBuilder(
       listenable: _viewModel,
-      builder: (context, _) => ListView(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          embedded ? AppSpacing.sm : AppSpacing.md,
-          AppSpacing.md,
-          AppSpacing.lg,
-        ),
-        children: [
-          OfflineBanner(service: _connectivity, onRetry: _load),
-          Text('Comidas de hoy', style: AppTypography.pageTitle),
-          const SizedBox(height: AppSpacing.sm),
-          PrimaryButton(
-            label: 'Agregar alimento',
-            onPressed: _viewModel.busy ? null : _openSearch,
-          ),
-          if (_viewModel.busy) ...[
-            const SizedBox(height: AppSpacing.sm),
-            const LinearProgressIndicator(
-              key: Key('meals-busy'),
-              color: AppColors.accentWhite,
-              backgroundColor: Colors.transparent,
-            ),
-          ],
-          const SizedBox(height: AppSpacing.md),
-          AsyncStateView<DailySummary>(
-            state: _viewModel.state,
-            onRetry: _load,
-            loadingMessage: 'Cargando comidas…',
-            emptyTitle: 'Aún no registras comidas hoy',
-            emptyMessage: 'Agrega un alimento para ver el resumen del día.',
-            errorTitle: 'No se pudo cargar',
-            errorBuilder: (error, _) => RemoteErrorView(
-              title: 'No se pudo cargar',
-              message: error is AuthApiException
-                  ? error.message
-                  : 'No se pudo cargar tus comidas',
-              onRetry: _load,
-            ),
-            dataBuilder: (summary) => _SummaryView(
-              summary: summary,
-              actionsEnabled: !_viewModel.busy,
-              onEdit: _editItem,
-              onDelete: _deleteItem,
-            ),
-          ),
-        ],
+      // Pull-to-refresh (UX-03): recarga sin vaciar el resumen visible.
+      builder: (context, _) => AppRefreshIndicator(
+        onRefresh: _viewModel.refresh,
+        child: _list(embedded),
       ),
     );
     if (embedded) {
@@ -258,6 +218,77 @@ class _MealsPageState extends State<MealsPage> {
     }
     return AppScaffoldTemplate(body: SafeArea(child: content));
   }
+
+  Widget _list(bool embedded) {
+    final refreshError = _viewModel.refreshError;
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        embedded ? AppSpacing.sm : AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.lg,
+      ),
+      children: [
+        // «Reintentar» conserva el resumen visible si ya había uno.
+        OfflineBanner(
+          service: _connectivity,
+          onRetry: () => unawaited(_viewModel.refresh()),
+        ),
+        Semantics(
+          header: true,
+          child: Text('Comidas de hoy', style: AppTypography.pageTitle),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        PrimaryButton(
+          label: 'Agregar alimento',
+          onPressed: _viewModel.busy ? null : _openSearch,
+        ),
+        if (_viewModel.busy) ...[
+          const SizedBox(height: AppSpacing.sm),
+          const LinearProgressIndicator(
+            key: Key('meals-busy'),
+            color: AppColors.accentWhite,
+            backgroundColor: Colors.transparent,
+          ),
+        ],
+        const SizedBox(height: AppSpacing.md),
+        if (refreshError != null) ...[
+          RemoteErrorView(
+            key: const Key('meals-refresh-error'),
+            compact: true,
+            title: 'No se pudo actualizar',
+            message: _errorMessage(refreshError),
+            onRetry: _viewModel.refresh,
+          ),
+          const SizedBox(height: AppSpacing.sectionGap),
+        ],
+        AsyncStateView<DailySummary>(
+          state: _viewModel.state,
+          onRetry: _load,
+          loadingMessage: 'Cargando comidas…',
+          emptyTitle: 'Aún no registras comidas hoy',
+          emptyMessage: 'Agrega un alimento para ver el resumen del día.',
+          errorTitle: 'No se pudo cargar',
+          errorBuilder: (error, _) => RemoteErrorView(
+            title: 'No se pudo cargar',
+            message: _errorMessage(error),
+            onRetry: _load,
+          ),
+          dataBuilder: (summary) => _SummaryView(
+            summary: summary,
+            actionsEnabled: !_viewModel.busy,
+            onEdit: _editItem,
+            onDelete: _deleteItem,
+          ),
+        ),
+      ],
+    );
+  }
+
+  static String _errorMessage(Object error) => error is AuthApiException
+      ? error.message
+      : 'No se pudieron cargar tus comidas.';
 }
 
 class _SummaryView extends StatelessWidget {
@@ -320,6 +351,7 @@ class _SummaryView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         GlassSurface(
+          padding: const EdgeInsets.all(AppSpacing.cardPadding),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -347,10 +379,13 @@ class _SummaryView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '${section.mealType.label} · '
-                  '${formatAmount(section.totals.kcal)} kcal',
-                  style: AppTypography.body,
+                Semantics(
+                  header: true,
+                  child: Text(
+                    '${section.mealType.label} · '
+                    '${formatAmount(section.totals.kcal)} kcal',
+                    style: AppTypography.body,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 if (section.entries.isEmpty)

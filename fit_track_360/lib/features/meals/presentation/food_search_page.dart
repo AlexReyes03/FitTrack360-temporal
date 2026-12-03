@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/network/connectivity_service.dart';
 import '../../../core/widgets/guarded_pop_scope.dart';
+import '../../../core/widgets/offline_banner.dart';
+import '../../../core/widgets/remote_state_views.dart';
 import '../../../design_system/components/glass_dialog.dart';
 import '../../../design_system/components/glass_surface.dart';
 import '../../../design_system/components/page_header.dart';
@@ -27,10 +30,18 @@ import 'meal_format.dart';
 /// hay datos capturados, pide «¿Descartar cambios?» al salir con el botón
 /// Volver o con el gesto del sistema.
 class FoodSearchPage extends StatefulWidget {
-  const FoodSearchPage({super.key, required this.repository, this.now});
+  const FoodSearchPage({
+    super.key,
+    required this.repository,
+    this.now,
+    this.connectivityService,
+  });
 
   final FoodSearchRepository repository;
   final DateTime Function()? now;
+
+  /// Fuente del banner «Sin conexión»; por defecto [ConnectivityService].
+  final ConnectivityService? connectivityService;
 
   @override
   State<FoodSearchPage> createState() => _FoodSearchPageState();
@@ -110,9 +121,6 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
     super.dispose();
   }
 
-  /// La vista se abre con `context.push('/app/comidas/buscar')` desde Comidas:
-  /// si hay ruta previa se cierra sin resultado; si se llego sin historial,
-  /// vuelve a `/app/comidas`.
   /// Volver (botón o gesto): con datos capturados pide confirmación.
   Future<void> _attemptLeave() async {
     if (_leaving) return;
@@ -131,6 +139,9 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
     _back();
   }
 
+  /// La vista se abre con `context.push('/app/comidas/buscar')` desde Comidas:
+  /// si hay ruta previa se cierra sin resultado; si se llegó sin historial,
+  /// vuelve a `/app/comidas`.
   void _back() {
     if (context.canPop()) {
       context.pop();
@@ -159,10 +170,34 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
         : null;
     if (entry == null) {
       setState(() => _manualErrors = check.errors);
+      _revealFirstError();
       return;
     }
     _leaving = true;
     context.pop(entry);
+  }
+
+  /// Una llave por campo manual para llevar a la vista el primero con error.
+  final Map<MealItemField, GlobalKey> _manualKeys = {
+    for (final field in MealItemField.values) field: GlobalKey(),
+  };
+
+  void _revealFirstError() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      for (final field in MealItemField.values) {
+        if (!_manualErrors.containsKey(field)) continue;
+        final target = _manualKeys[field]?.currentContext;
+        if (target != null) {
+          Scrollable.ensureVisible(
+            target,
+            alignment: 0.1,
+            duration: const Duration(milliseconds: 200),
+          );
+        }
+        return;
+      }
+    });
   }
 
   void _clearManualError(MealItemField field) {
@@ -200,11 +235,17 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
     );
   }
 
+  // Formulario corto: `SingleChildScrollView` conserva todos los campos en el
+  // árbol para poder llevar a la vista el primero con error.
   Widget _content(TextStyle secondary) => SingleChildScrollView(
     padding: const EdgeInsets.all(AppSpacing.md),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        OfflineBanner(
+          service: widget.connectivityService,
+          onRetry: () => _viewModel.onQueryChanged(_query.text),
+        ),
         Text('Comida de destino', style: AppTypography.body),
         const SizedBox(height: AppSpacing.xs),
         Wrap(
@@ -244,6 +285,8 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
         controller: _query,
         label: 'Búsqueda',
         hint: 'En inglés, por ejemplo «oats»',
+        textInputAction: TextInputAction.search,
+        autocorrect: false,
         onChanged: _viewModel.onQueryChanged,
       ),
       const SizedBox(height: AppSpacing.xs),
@@ -251,8 +294,11 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
       const SizedBox(height: AppSpacing.sm),
       if (_viewModel.results case final results?)
         results.when(
-          loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.accentWhite),
+          // Estados remotos comunes del DS (UX-03, #223).
+          loading: () => const RemoteLoadingView(
+            message: 'Buscando alimentos…',
+            compact: true,
+            skeletonLines: 2,
           ),
           data: (items) => Column(
             children: [
@@ -260,9 +306,21 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
             ],
           ),
           error: (_, _) => _fallback(
-            'La búsqueda no está disponible. ¿Quieres capturarlo a mano?',
+            const RemoteErrorView(
+              compact: true,
+              icon: Icons.cloud_off_rounded,
+              title: 'La búsqueda no está disponible',
+              message: '¿Quieres capturarlo a mano?',
+            ),
           ),
-          empty: () => _fallback('Sin resultados. ¿Quieres capturarlo a mano?'),
+          empty: () => _fallback(
+            const RemoteEmptyView(
+              compact: true,
+              icon: Icons.search_off_rounded,
+              title: 'Sin resultados',
+              message: '¿Quieres capturarlo a mano?',
+            ),
+          ),
         ),
       if (selected != null) ...[
         const SizedBox(height: AppSpacing.sm),
@@ -271,6 +329,7 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
           controller: _portion,
           label: 'Porción (g)',
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          textInputAction: TextInputAction.done,
           onChanged: (_) => _viewModel.setPortion(_parse(_portion) ?? 0),
         ),
         const SizedBox(height: AppSpacing.xs),
@@ -286,46 +345,71 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
     ];
   }
 
+  /// Resultado de búsqueda: se anuncia como botón con su estado de selección
+  /// (UX-06, #226); la marca visual es un ícono, no un «✓» en el texto.
   Widget _resultTile(FoodItem food, FoodItem? selected, TextStyle secondary) {
     final isSelected = identical(food, selected);
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-      child: GestureDetector(
-        onTap: () => _viewModel.select(food),
-        child: GlassSurface(
-          padding: const EdgeInsets.all(AppSpacing.cardPadding),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                isSelected ? '✓ ${food.name}' : food.name,
-                style: AppTypography.body,
-              ),
-              Text(
-                '${formatAmount(food.baseServingG)} g · '
-                '${formatMacros(food.macros)}',
-                style: secondary,
-              ),
-            ],
+      child: Semantics(
+        container: true,
+        button: true,
+        selected: isSelected,
+        child: GestureDetector(
+          key: ValueKey('food-result-${food.fdcId}'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _viewModel.select(food),
+          child: GlassSurface(
+            padding: const EdgeInsets.all(AppSpacing.cardPadding),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(food.name, style: AppTypography.body),
+                      Text(
+                        '${formatAmount(food.baseServingG)} g · '
+                        '${formatMacros(food.macros)}',
+                        style: secondary,
+                      ),
+                    ],
+                  ),
+                ),
+                if (isSelected) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  const ExcludeSemantics(
+                    child: Icon(
+                      Icons.check_circle_rounded,
+                      color: AppColors.accentWhite,
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _fallback(String message) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+  /// Sin resultados o búsqueda caída: el estado común y la captura manual.
+  Widget _fallback(Widget state) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(message, style: AppTypography.body),
+      state,
       const SizedBox(height: AppSpacing.xs),
-      SecondaryButton(
-        key: const Key('open-manual'),
-        label: 'Captura manual',
-        size: SecondaryButtonSize.compact,
-        onPressed: () {
-          _name.text = _query.text.trim();
-          _setManual(true);
-        },
+      Align(
+        alignment: Alignment.centerLeft,
+        child: SecondaryButton(
+          key: const Key('open-manual'),
+          label: 'Captura manual',
+          size: SecondaryButtonSize.compact,
+          onPressed: () {
+            _name.text = _query.text.trim();
+            _setManual(true);
+          },
+        ),
       ),
     ],
   );
@@ -336,23 +420,36 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
     String label,
     MealItemField field, {
     bool numeric = true,
-  }) => DsTextField(
-    key: Key(key),
-    controller: controller,
-    label: label,
-    keyboardType: numeric
-        ? const TextInputType.numberWithOptions(decimal: true)
-        : null,
-    // Nombres de alimentos: sin autocorrección ni sugerencias, el teclado
-    // cambiaba «Avena casera» por «Avena camera» (QA-02).
-    autocorrect: numeric ? null : false,
-    enableSuggestions: numeric ? null : false,
-    errorText: _manualErrors[field],
-    onChanged: (_) => _clearManualError(field),
+    bool last = false,
+  }) => KeyedSubtree(
+    key: _manualKeys[field],
+    child: DsTextField(
+      key: Key(key),
+      controller: controller,
+      label: label,
+      // El teclado avanza campo por campo y el último agrega (UX-06, #226).
+      textInputAction: last ? TextInputAction.done : TextInputAction.next,
+      onSubmitted: last ? (_) => _addManual() : null,
+      textCapitalization: numeric
+          ? TextCapitalization.none
+          : TextCapitalization.sentences,
+      keyboardType: numeric
+          ? const TextInputType.numberWithOptions(decimal: true)
+          : null,
+      // Nombres de alimentos: sin autocorrección ni sugerencias, el teclado
+      // cambiaba «Avena casera» por «Avena camera» (QA-02).
+      autocorrect: numeric ? null : false,
+      enableSuggestions: numeric ? null : false,
+      errorText: _manualErrors[field],
+      onChanged: (_) => _clearManualError(field),
+    ),
   );
 
   List<Widget> _manualSection(TextStyle secondary) => [
-    Text('Captura manual', style: AppTypography.body),
+    Semantics(
+      header: true,
+      child: Text('Captura manual', style: AppTypography.sectionTitle),
+    ),
     const SizedBox(height: AppSpacing.xs),
     Text('Captura los valores de la porción que comiste.', style: secondary),
     const SizedBox(height: AppSpacing.sm),
@@ -387,7 +484,13 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
       MealItemField.carbs,
     ),
     const SizedBox(height: AppSpacing.sm),
-    _manualField('manual-fat', _fat, 'Grasa (g)', MealItemField.fat),
+    _manualField(
+      'manual-fat',
+      _fat,
+      'Grasa (g)',
+      MealItemField.fat,
+      last: true,
+    ),
   ];
 
   Widget _manualFooter() => Padding(

@@ -74,6 +74,17 @@ fi
   done
 } > "$TMP"
 
+# FIREBASE_PROJECT_ID no es secreto: si el .env local no lo trae (la API local
+# lo hereda de .env.example), se toma de la plantilla versionada.
+if ! grep -Eq '^FIREBASE_PROJECT_ID=.+' "$TMP"; then
+  EXAMPLE_ID="$(grep -E '^FIREBASE_PROJECT_ID=.+' "$ROOT/fit_track_api/.env.example" | tail -1 | cut -d= -f2-)"
+  if [ -n "$EXAMPLE_ID" ]; then
+    sed -i.bak '/^FIREBASE_PROJECT_ID=/d' "$TMP" && rm -f "$TMP.bak"
+    echo "FIREBASE_PROJECT_ID=$EXAMPLE_ID" >> "$TMP"
+    log "FIREBASE_PROJECT_ID tomado de fit_track_api/.env.example ($EXAMPLE_ID)"
+  fi
+fi
+
 # Comprobaciones sin imprimir valores.
 for key in FIREBASE_PROJECT_ID FIREBASE_CLIENT_EMAIL FIREBASE_PRIVATE_KEY; do
   grep -Eq "^$key=.+" "$TMP" || fail "$key no está en $SOURCE_FILE."

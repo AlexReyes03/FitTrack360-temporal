@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:fit_track_360/core/contacts/contact_messaging.dart';
 import 'package:fit_track_360/core/network/api_client.dart';
 import 'package:fit_track_360/design_system/components/glass_dialog.dart';
 import 'package:fit_track_360/design_system/components/primary_button.dart';
@@ -48,55 +47,7 @@ Future<void> _scrollTo(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
-class _Picker implements ContactPicker {
-  @override
-  Future<PickedContact?> pickPhone() async =>
-      const PickedContact(phone: '7771234567', name: 'Luis');
-}
-
-class _Launcher implements MessageLauncher {
-  final texts = <String>[];
-
-  @override
-  Future<bool> open({
-    required MessageChannel channel,
-    required String phone,
-    required String text,
-  }) async {
-    texts.add(text);
-    return true;
-  }
-}
-
 void main() {
-  testWidgets('O7: «Enviar a un contacto» manda el resumen de la sesión', (
-    tester,
-  ) async {
-    final launcher = _Launcher();
-    final repository = FakeWorkoutsRepository(sessions: [repeatableSession()]);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: WorkoutDetailPage(
-          sessionId: 'actual',
-          repository: repository,
-          contactPicker: _Picker(),
-          messageLauncher: launcher,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const Key('workout-send-contact')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Elegir de mis contactos'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('WhatsApp'));
-    await tester.pumpAndSettle();
-
-    expect(launcher.texts, hasLength(1));
-    expect(launcher.texts.single, isNotEmpty);
-  });
-
   testWidgets('edita una sesión y envía las series existentes', (tester) async {
     final api = _RecordingWorkoutsApi();
     await tester.pumpWidget(

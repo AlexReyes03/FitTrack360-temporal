@@ -173,6 +173,9 @@ class _WorkoutFormPageState extends State<WorkoutFormPage> {
             title: _vm.isEditing
                 ? 'Editar sesión'
                 : 'Registrar entrenamiento pasado',
+            // QA-12 (H-01): el título largo va en una línea que se reduce,
+            // como en el tracker y Entrenamientos.
+            singleLineTitle: true,
             onBack: () => Navigator.of(context).maybePop(),
           ),
           body: SafeArea(top: false, child: _form(context)),

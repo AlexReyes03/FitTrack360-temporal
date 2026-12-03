@@ -62,8 +62,8 @@ Historial paginado (AUD-07, #267): `WorkoutsApi.fetchPage` pide `GET /api/v1/wor
   «Guardando…».
 - Cabeceras: `PageHeader` en todas las pantallas (detalle «Sesión»,
   formulario, «Entrenar ahora», la pestaña y el tracker). La pestaña
-  Entrenamientos y el tracker («Entrenamiento en curso») usan
-  `singleLineTitle: true`: el título va en una línea que se reduce, porque en
+  Entrenamientos, el tracker («Entrenamiento en curso») y el formulario
+  («Registrar entrenamiento pasado», QA-12) usan `singleLineTitle: true`: el título va en una línea que se reduce, porque en
   dos líneas la palabra se cortaba a la mitad en 360 dp o con texto grande.
 - Diálogos con `showGlassConfirmDialog` (`workout_dialogs.dart`), selector de
   ejercicios con `showGlassBottomSheet` y avisos con `showAppSnackBar`

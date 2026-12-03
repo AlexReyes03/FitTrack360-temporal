@@ -176,6 +176,79 @@ void main() {
       );
     });
 
+    testWidgets(
+      'H-16: con un encabezado alto «Volver» se alinea arriba con el título',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          dsHarness(
+            PageHeader(
+              title: 'Recupera tu contraseña con un título largo',
+              subtitle:
+                  'Escribe el correo con el que te registraste y te '
+                  'enviaremos un enlace para crear una contraseña nueva. '
+                  'Revisa también la carpeta de spam si no lo ves.',
+              onBack: () {},
+            ),
+          ),
+        );
+
+        final header = tester.getRect(find.byType(PageHeader));
+        final back = tester.getRect(find.byType(GlassBackButton));
+        final title = tester.getRect(
+          find.text('Recupera tu contraseña con un título largo'),
+        );
+        expect(header.height, greaterThan(GlassBackButton.size * 2));
+        expect(back.top, header.top);
+        expect(title.top, header.top);
+      },
+    );
+
+    testWidgets(
+      'H-16: con una línea el título sigue centrado con el botón de 48 dp',
+      (tester) async {
+        await tester.pumpWidget(
+          dsHarness(PageHeader(title: 'Perfil', onBack: () {})),
+        );
+        final header = tester.getRect(find.byType(PageHeader));
+        final back = tester.getRect(find.byType(GlassBackButton));
+        final title = tester.getRect(find.text('Perfil'));
+        expect(header.height, GlassBackButton.size);
+        expect(back.center.dy, closeTo(header.center.dy, 0.5));
+        expect(title.center.dy, closeTo(back.center.dy, 0.5));
+      },
+    );
+
+    testWidgets('H-16: sin botón el alto es el del texto', (tester) async {
+      await tester.pumpWidget(
+        dsHarness(const PageHeader(title: 'Inicio', showBack: false)),
+      );
+      final header = tester.getRect(find.byType(PageHeader));
+      final title = tester.getRect(find.text('Inicio'));
+      expect(header.height, title.height);
+    });
+
+    testWidgets('H-16: trailing corto se centra con el botón', (tester) async {
+      await tester.pumpWidget(
+        dsHarness(
+          PageHeader(
+            title: 'Rutinas',
+            onBack: () {},
+            trailing: const SizedBox(
+              key: Key('trailing'),
+              width: 24,
+              height: 24,
+            ),
+          ),
+        ),
+      );
+      final back = tester.getRect(find.byType(GlassBackButton));
+      final trailing = tester.getRect(find.byKey(const Key('trailing')));
+      expect(trailing.center.dy, closeTo(back.center.dy, 0.5));
+    });
+
     testWidgets('showBack: false oculta el botón Volver', (tester) async {
       await tester.pumpWidget(
         dsHarness(const PageHeader(title: 'Inicio', showBack: false)),

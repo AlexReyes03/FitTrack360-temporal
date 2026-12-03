@@ -115,6 +115,44 @@ void main() {
       });
     }
 
+    for (final scale in [1.0, 1.3]) {
+      testWidgets(
+        'QA-12 H-01: «Registrar entrenamiento pasado» va completo en una '
+        'línea (texto x$scale)',
+        (tester) async {
+          _useIphone(tester);
+          await tester.pumpWidget(
+            _scaled(
+              MaterialApp(
+                home: WorkoutFormPage(
+                  api: _FormApi(),
+                  connectivityService: FakeConnectivityService(),
+                ),
+              ),
+              scale,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          const title = 'Registrar entrenamiento pasado';
+          _expectSingleLine(tester, title);
+          final text = tester.widget<Text>(find.text(title));
+          expect(text.maxLines, 1);
+          expect(text.overflow, isNot(TextOverflow.ellipsis));
+          expect(
+            find.ancestor(
+              of: find.text(title),
+              matching: find.byWidgetPredicate(
+                (w) => w is FittedBox && w.fit == BoxFit.scaleDown,
+              ),
+            ),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
     testWidgets('«Siguiente» cabe completo y se anuncia completo', (
       tester,
     ) async {

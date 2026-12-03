@@ -6,6 +6,8 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/connectivity_service.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/remote_state_views.dart';
+import '../../../design_system/components/page_header.dart';
+import '../../../design_system/components/text_link.dart';
 import '../../../design_system/templates/app_scaffold_template.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_spacing.dart';
@@ -106,24 +108,12 @@ class _PhotoComparisonPageState extends State<PhotoComparisonPage> {
   Widget _header() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpacing.xs,
+        AppSpacing.md,
         AppSpacing.md,
         AppSpacing.md,
         AppSpacing.sm,
       ),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: _goBack,
-            tooltip: 'Volver',
-            icon: const Icon(Icons.arrow_back, color: AppColors.textSecondary),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          Expanded(
-            child: Text('Comparación de fotos', style: AppTypography.pageTitle),
-          ),
-        ],
-      ),
+      child: PageHeader(title: 'Comparación de fotos', onBack: _goBack),
     );
   }
 
@@ -165,13 +155,7 @@ class _PhotoComparisonPageState extends State<PhotoComparisonPage> {
           ),
           const SizedBox(height: AppSpacing.xs),
           Center(
-            child: TextButton(
-              onPressed: _openAddPhoto,
-              child: const Text(
-                'Agregar foto',
-                style: TextStyle(color: AppColors.textSecondary),
-              ),
-            ),
+            child: TextLink(label: 'Agregar foto', onPressed: _openAddPhoto),
           ),
         ],
       );

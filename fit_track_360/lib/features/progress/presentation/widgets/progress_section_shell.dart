@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/widgets/remote_state_views.dart';
 import '../../../../design_system/components/glass_surface.dart';
-import '../../../../design_system/tokens/app_colors.dart';
-import '../../../../design_system/tokens/app_radii.dart';
 import '../../../../design_system/tokens/app_spacing.dart';
 import '../../../../design_system/tokens/app_typography.dart';
 import '../state/progress_view_state.dart';
 
-/// Contenedor Liquid Glass reutilizable para secciones de progreso con estados
-/// visuales loading, data, empty y error.
+/// Contenedor Liquid Glass reutilizable para las secciones de Progreso.
+///
+/// Conserva el título de la sección en todos los estados y resuelve
+/// `loading`, `empty` y `error` con las vistas comunes de UX-03
+/// (`RemoteLoadingView`, `RemoteEmptyView` y `RemoteErrorView`, variante
+/// compacta), igual que los bloques de Inicio.
 class ProgressSectionShell extends StatelessWidget {
   const ProgressSectionShell({
     super.key,
@@ -17,13 +20,16 @@ class ProgressSectionShell extends StatelessWidget {
     required this.child,
     this.subtitle,
     this.trailing,
+    this.loadingMessage = 'Cargando…',
     this.emptyTitle = 'Sin datos todavía',
     this.emptyDescription = 'Cuando registres tu avance, aparecerá aquí.',
+    this.emptyIcon = Icons.insights_outlined,
     this.emptyActionLabel,
     this.onEmptyAction,
+    this.errorTitle = 'No se pudo cargar',
     this.errorMessage = 'No se pudo cargar esta sección.',
     this.onRetry,
-    this.skeletonHeight = 112,
+    this.skeletonLines = 3,
   });
 
   final String title;
@@ -31,46 +37,38 @@ class ProgressSectionShell extends StatelessWidget {
   final Widget? trailing;
   final ProgressSectionStatus status;
   final Widget child;
+  final String loadingMessage;
   final String emptyTitle;
   final String emptyDescription;
+  final IconData emptyIcon;
   final String? emptyActionLabel;
   final VoidCallback? onEmptyAction;
+  final String errorTitle;
   final String errorMessage;
   final VoidCallback? onRetry;
-  final double skeletonHeight;
+  final int skeletonLines;
 
   @override
   Widget build(BuildContext context) {
     return GlassSurface(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AppSpacing.cardPadding),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.2,
-                        color: AppColors.textPrimary,
-                      ),
+                    Semantics(
+                      header: true,
+                      child: Text(title, style: AppTypography.sectionTitle),
                     ),
                     if (subtitle != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle!,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
+                      const SizedBox(height: AppSpacing.hairline),
+                      Text(subtitle!, style: AppTypography.caption),
                     ],
                   ],
                 ),
@@ -81,221 +79,30 @@ class ProgressSectionShell extends StatelessWidget {
               ],
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.base),
           switch (status) {
-            ProgressSectionStatus.loading => _SectionSkeleton(
-              height: skeletonHeight,
+            ProgressSectionStatus.loading => RemoteLoadingView(
+              message: loadingMessage,
+              skeletonLines: skeletonLines,
+              compact: true,
             ),
             ProgressSectionStatus.data => child,
-            ProgressSectionStatus.empty => _SectionEmpty(
+            ProgressSectionStatus.empty => RemoteEmptyView(
               title: emptyTitle,
-              description: emptyDescription,
+              message: emptyDescription,
+              icon: emptyIcon,
               actionLabel: emptyActionLabel,
               onAction: onEmptyAction,
+              compact: true,
             ),
-            ProgressSectionStatus.error => _SectionError(
+            ProgressSectionStatus.error => RemoteErrorView(
+              title: errorTitle,
               message: errorMessage,
               onRetry: onRetry,
+              compact: true,
             ),
           },
         ],
-      ),
-    );
-  }
-}
-
-class _SectionSkeleton extends StatelessWidget {
-  const _SectionSkeleton({required this.height});
-
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _SkeletonBar(widthFactor: 0.45, height: 14),
-        const SizedBox(height: 10),
-        _SkeletonBar(
-          widthFactor: 1,
-          height: height > 48 ? height - 38 : 32,
-          radius: AppRadii.inner,
-        ),
-        const SizedBox(height: 10),
-        _SkeletonBar(widthFactor: 0.65, height: 12),
-      ],
-    );
-  }
-}
-
-class _SkeletonBar extends StatelessWidget {
-  const _SkeletonBar({
-    required this.widthFactor,
-    required this.height,
-    this.radius = AppRadii.badge,
-  });
-
-  final double widthFactor;
-  final double height;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) {
-    return FractionallySizedBox(
-      widthFactor: widthFactor,
-      child: Container(
-        height: height,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(radius),
-          color: Colors.white.withValues(alpha: 0.08),
-          border: Border.all(color: AppColors.glassRimFaint),
-        ),
-      ),
-    );
-  }
-}
-
-class _SectionEmpty extends StatelessWidget {
-  const _SectionEmpty({
-    required this.title,
-    required this.description,
-    this.actionLabel,
-    this.onAction,
-  });
-
-  final String title;
-  final String description;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadii.inner),
-        color: AppColors.controlFillIdle,
-        border: Border.all(color: AppColors.glassBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            description,
-            style: AppTypography.body.copyWith(
-              fontSize: 13,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          if (actionLabel != null && onAction != null) ...[
-            const SizedBox(height: 12),
-            ProgressGlassActionPill(label: actionLabel!, onPressed: onAction),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _SectionError extends StatelessWidget {
-  const _SectionError({required this.message, this.onRetry});
-
-  final String message;
-  final VoidCallback? onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadii.banner),
-        color: AppColors.dangerFill,
-        border: Border.all(color: AppColors.dangerBorder),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.error_outline_rounded,
-            color: AppColors.dangerText,
-            size: 20,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              message,
-              style: const TextStyle(
-                fontSize: 13,
-                height: 1.4,
-                color: AppColors.dangerText,
-              ),
-            ),
-          ),
-          if (onRetry != null) ...[
-            const SizedBox(width: AppSpacing.xs),
-            ProgressGlassActionPill(label: 'Reintentar', onPressed: onRetry),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// Botón pill secundario sobre superficie glass.
-class ProgressGlassActionPill extends StatelessWidget {
-  const ProgressGlassActionPill({
-    super.key,
-    required this.label,
-    this.icon,
-    this.onPressed,
-  });
-
-  final String label;
-  final IconData? icon;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(AppRadii.pill),
-        child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadii.pill),
-            color: Colors.white.withValues(alpha: 0.08),
-            border: Border.all(color: AppColors.glassBorderStrong),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 15, color: AppColors.textPrimary),
-                const SizedBox(width: 6),
-              ],
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

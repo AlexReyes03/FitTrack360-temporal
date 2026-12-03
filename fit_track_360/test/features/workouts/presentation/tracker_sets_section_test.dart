@@ -21,7 +21,7 @@ void main() {
                   weightText: 'Infinity',
                   repsText: '10',
                   hasWeightError: true,
-                  errorText: 'Peso: de 0 a 1000 kg',
+                  errorText: 'Peso: de 0 a 1,000 kg',
                 ),
               ],
             ),
@@ -30,7 +30,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Peso: de 0 a 1000 kg'), findsOneWidget);
+    expect(find.text('Peso: de 0 a 1,000 kg'), findsOneWidget);
   });
 
   Widget host(MeasurementUnits units) => MaterialApp(

@@ -3,7 +3,8 @@ import '../domain/notifications_repository.dart';
 
 /// Datos de prueba realistas para la primera versión del centro de avisos.
 ///
-/// Mezcla avisos leídos y no leídos de los tres tipos planificados. La fecha
+/// Mezcla avisos leídos y no leídos de los cuatro tipos (incluido el aviso
+/// general `SYSTEM`, QA-13). La fecha
 /// base es inyectable para que las pruebas no dependan del reloj real.
 List<AppNotification> demoNotifications({DateTime? now}) {
   final base = now ?? DateTime.now();
@@ -46,6 +47,14 @@ List<AppNotification> demoNotifications({DateTime? now}) {
       message: 'Registra tus comidas del día para ver tu resumen de macros.',
       type: AppNotificationType.reminder,
       createdAt: base.subtract(const Duration(days: 2)),
+    ),
+    AppNotification(
+      id: 'demo-system-1',
+      title: 'Te damos la bienvenida a FitTrack360',
+      message: 'Registra tu primera sesión de entrenamiento cuando quieras.',
+      type: AppNotificationType.system,
+      createdAt: base.subtract(const Duration(days: 3)),
+      isRead: true,
     ),
   ];
 }

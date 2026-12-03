@@ -151,6 +151,36 @@ Map<String, Map<String, int>> scanCopy(Directory root) {
   return result;
 }
 
+/// Términos que el glosario pone en «Evitar» y que ya se corrigieron (QA-13,
+/// #337). Prohibición total, salvo las excepciones documentadas abajo.
+final Map<String, RegExp> _avoidedTerms = {
+  'Entrenos': RegExp(r'(?<![A-Za-zÁÉÍÓÚáéíóúÑñ])Entrenos(?![A-Za-zñ])'),
+  'Entrenar ahora': RegExp('Entrenar ahora', caseSensitive: false),
+  'Notificación eliminada': RegExp(
+    'Notificaci[oó]n eliminada',
+    caseSensitive: false,
+  ),
+  'Fit Track 360': RegExp(r'Fit\s+Track\s*360', caseSensitive: false),
+};
+
+/// Excepciones del glosario (§2, «Entrenamientos»): con 6 pestañas la
+/// etiqueta visible de la barra se abrevia «Entrenos»; su nombre accesible
+/// sigue siendo «Entrenamientos». Clave: archivo → término → apariciones.
+///
+/// La tarjeta de acceso rápido de Inicio conserva «Entrenar ahora»: comparte
+/// renglón con «Rutinas» y «Iniciar entrenamiento» no cabe en un iPhone SE con
+/// texto al 1.3x (ver `quick_actions_row_layout_test.dart`).
+const Map<String, Map<String, int>> _avoidedTermExceptions = {
+  'lib/features/home/presentation/app_shell_page.dart': {'Entrenos': 1},
+  'lib/features/home/presentation/home_shell_page.dart': {'Entrenar ahora': 1},
+};
+
+/// Archivos de plataforma con texto visible (nombre de la app, permisos).
+const List<String> _platformCopyFiles = [
+  'ios/Runner/Info.plist',
+  'android/app/src/main/AndroidManifest.xml',
+];
+
 extension<T> on T {
   R let<R>(R Function(T) f) => f(this);
 }
@@ -180,6 +210,56 @@ void main() {
     expect(stringsIn("  // 'Iniciar sesion'"), isEmpty);
     expect(stringsIn("import 'package:x/sesion.dart';"), isEmpty);
     expect(stringsIn("Text('Hola', key: Key(\"a\"))").toList(), ['Hola', 'a']);
+  });
+
+  test('QA-13: los términos evitados del glosario no vuelven a lib/', () {
+    final pattern = _avoidedTerms['Entrenos']!;
+    expect(pattern.hasMatch('Entrenos'), isTrue);
+    expect(pattern.hasMatch('Entrenamientos'), isFalse);
+
+    final failures = <String>[];
+    final files = Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'));
+    for (final file in files) {
+      final path = _normalize(file.path);
+      final strings = file.readAsLinesSync().expand(stringsIn).toList();
+      for (final entry in _avoidedTerms.entries) {
+        var count = 0;
+        for (final text in strings) {
+          count += entry.value.allMatches(text).length;
+        }
+        final allowed = _avoidedTermExceptions[path]?[entry.key] ?? 0;
+        if (count > allowed) {
+          failures.add('«${entry.key}» ×$count en $path (permitido: $allowed)');
+        }
+      }
+    }
+    expect(failures, isEmpty, reason: failures.join('\n'));
+  });
+
+  test('QA-13 H-18: el nombre visible de la app es «FitTrack360»', () {
+    for (final path in _platformCopyFiles) {
+      final text = File(path).readAsStringSync();
+      expect(
+        _avoidedTerms['Fit Track 360']!.hasMatch(text),
+        isFalse,
+        reason: path,
+      );
+    }
+    expect(
+      File('ios/Runner/Info.plist').readAsStringSync(),
+      matches(
+        RegExp(
+          r'<key>CFBundleDisplayName</key>\s*<string>FitTrack360</string>',
+        ),
+      ),
+    );
+    expect(
+      File('android/app/src/main/AndroidManifest.xml').readAsStringSync(),
+      contains('android:label="FitTrack360"'),
+    );
   });
 
   test('los errores de copy en lib/ no superan la línea base', () {

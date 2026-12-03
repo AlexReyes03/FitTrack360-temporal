@@ -35,7 +35,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Historial de registros'), findsOneWidget);
-    expect(find.text('-0.4 kg vs sem. ant.'), findsOneWidget);
+    expect(find.text('\u22120.4 kg vs sem. ant.'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('Comparación de fotos'),
@@ -214,7 +214,7 @@ void main() {
       250,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('-0.4 kg vs sem. ant.'), findsNothing);
+    expect(find.text('\u22120.4 kg vs sem. ant.'), findsNothing);
     expect(find.text('77.4 kg'), findsNothing);
     expect(find.text('Frente · Inicio'), findsNothing);
   });
@@ -456,7 +456,7 @@ void main() {
         find.bySemanticsLabel(
           RegExp(
             r'^Gráfica de evolución de peso, últimos 30 días: 3 registros '
-            r'del P0 al P2\. Peso actual 74\.2 kg, variación -1\.4 kg, '
+            r'del P0 al P2\. Peso actual 74\.2 kg, variación −1\.4 kg, '
             r'promedio 74\.9 kg',
           ),
         ),

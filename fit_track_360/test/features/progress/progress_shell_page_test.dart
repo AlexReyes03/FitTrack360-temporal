@@ -234,7 +234,7 @@ void main() {
         findsWidgets,
       );
       expect(
-        find.descendant(of: chartCard, matching: find.text('-1.8 kg')),
+        find.descendant(of: chartCard, matching: find.text('\u22121.8 kg')),
         findsOneWidget,
       );
       expect(
@@ -255,14 +255,14 @@ void main() {
       expect(
         find.descendant(
           of: historyCard,
-          matching: find.text('-0.8 kg vs sem. ant.'),
+          matching: find.text('\u22120.8 kg vs sem. ant.'),
         ),
         findsOneWidget,
       );
       expect(
         find.descendant(
           of: historyCard,
-          matching: find.text('-1.0 kg vs sem. ant.'),
+          matching: find.text('\u22121 kg vs sem. ant.'),
         ),
         findsOneWidget,
       );
@@ -402,25 +402,25 @@ void main() {
           label: '7 días',
           subtitle: 'Últimos 7 días',
           weight: '74.1 kg',
-          diff: '-0.5 kg vs sem. ant.',
+          diff: '\u22120.5 kg vs sem. ant.',
         ),
         (
           label: '90 días',
           subtitle: 'Últimos 90 días',
           weight: '74.3 kg',
-          diff: '-3.7 kg vs sem. ant.',
+          diff: '\u22123.7 kg vs sem. ant.',
         ),
         (
           label: '1 año',
           subtitle: 'Último año',
           weight: '74.4 kg',
-          diff: '-7.6 kg vs sem. ant.',
+          diff: '\u22127.6 kg vs sem. ant.',
         ),
         (
           label: '30 días',
           subtitle: 'Últimos 30 días',
           weight: '74.2 kg',
-          diff: '-1.3 kg vs sem. ant.',
+          diff: '\u22121.3 kg vs sem. ant.',
         ),
       ]) {
         await tester.scrollUntilVisible(
@@ -591,7 +591,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(ProgressHistoryCard),
-          matching: find.text('-0.8 kg vs sem. ant.'),
+          matching: find.text('\u22120.8 kg vs sem. ant.'),
         ),
         findsOneWidget,
       );

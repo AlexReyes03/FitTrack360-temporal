@@ -19,6 +19,8 @@ Los términos se eligieron según el uso mayoritario que ya tiene la app y lo qu
 | Preguntas y exclamaciones con signo de apertura. | «¿Olvidaste tu contraseña?» | «Olvidaste tu contraseña?» |
 | Puntos suspensivos con el carácter `…` (U+2026). | «Guardando…» | «Guardando...» |
 | Oraciones completas (mensajes, descripciones, errores) terminan en punto. Títulos, botones, etiquetas y chips no llevan punto. | «No se pudo guardar la comida.» | «No se pudo guardar la comida» |
+| Placeholders cortos: un solo ejemplo que quepa completo en el campo. | «Ej. Gimnasio Norte», «Ej. En ayunas» | «Ej. Gimnasio Norte, Parque Central, …» |
+| Un mensaje no pide algo que la app no permite hacer. | «Esta rutina no tiene ejercicios, así que no se puede iniciar.» | «Agrega al menos uno para iniciar.» (no hay editor de rutinas) |
 | Nada de textos internos en la UI: ids, números de issue, nombres de campo, códigos de error ni texto en inglés. | «Foto de progreso guardada.» | «Foto de progreso guardada (abc123)», «(#122)», «measuredAt…» |
 | Marca: **FitTrack360**, sin espacio. | | «Fit Track 360» |
 
@@ -26,9 +28,9 @@ Los términos se eligieron según el uso mayoritario que ya tiene la app y lo qu
 
 | Concepto | Término canónico | Evitar | Notas |
 | --- | --- | --- | --- |
-| Sección y pestaña de actividad física | **Entrenamientos** | «Entrenos», «Workouts» | La pestaña, el título de la pantalla y el acceso rápido usan el mismo término. |
+| Sección y pestaña de actividad física | **Entrenamientos** | «Entrenos», «Workouts» | El título de la pantalla, los accesos y el nombre accesible de la pestaña usan el mismo término. **Excepción (QA-13, #337):** la etiqueta visible de la barra inferior dice «Entrenos» porque con 6 pestañas «Entrenamientos» no cabe; el lector de pantalla y el tooltip dicen «Entrenamientos» (`tooltip` de `GlassNavDestination`). |
 | Una actividad registrada (con fecha, series y duración) | **sesión** dentro de Entrenamientos; **sesión de entrenamiento** fuera de esa sección (Inicio, Perfil, notificaciones, texto para compartir) | «entreno», «workout» | «Sesión» sola fuera de Entrenamientos se confunde con la sesión de la cuenta. |
-| Empezar una sesión | **Iniciar entrenamiento** | «Iniciar sesión» | «Iniciar sesión» queda reservado para la cuenta. |
+| Empezar una sesión | **Iniciar entrenamiento** | «Iniciar sesión», «Entrenar ahora» | «Iniciar sesión» queda reservado para la cuenta. Lo usan el botón de Entrenamientos, el del detalle de rutina y el título del selector de ejercicio. **Excepción (QA-13):** la tarjeta de acceso rápido de Inicio conserva «Entrenar ahora» porque comparte renglón con «Rutinas» y «Iniciar entrenamiento» no cabe en un iPhone SE con texto al 1.3x. |
 | Pantalla de registro en vivo | **Entrenamiento en curso** | «Tracker», «Sesión activa» | El acceso del Inicio se llama «Registrar entrenamiento». En espacios reducidos (chip) se abrevia «En curso». |
 | Terminar la sesión en vivo | **Finalizar entrenamiento** | «Finalizar sesión», «Terminar» | |
 | Plantilla de ejercicios | **rutina** | «plan», «template» | |
@@ -42,9 +44,9 @@ Los términos se eligieron según el uso mayoritario que ya tiene la app y lo qu
 | Macronutrientes | **Proteína**, **Carbohidratos**, **Grasa**; abreviaturas solo en espacios muy reducidos: **P**, **C**, **G** | «Carbs», «Grasas», «Prot.» | Porcentaje corporal: **Grasa corporal**. |
 | Energía | **kcal** («Meta de calorías» como etiqueta) | «Cal», «calorías» con número | |
 | Pasos | **pasos** | «steps» | |
-| Avisos de la app | **Notificaciones** (sección) y **aviso** (cada elemento) | «Alertas» | |
+| Avisos de la app | **Notificaciones** (sección) y **aviso** (cada elemento) | «Alertas», «Notificación eliminada» | Tipos: «Inicio de sesión», «Contraseña», «Recordatorio» y «Aviso general» (`SYSTEM` del API y tipos desconocidos). Al deslizar: «Aviso eliminado.». |
 | Cuenta | **Iniciar sesión**, **Crear cuenta**, **Cerrar sesión**, **Correo electrónico**, **Contraseña**, **Usuario**, **Nombre** | «Ingresar», «Entrar», «Salir», «Registrarse», «Correo» como etiqueta | Textos completos en `auth-strings.md`. |
-| Acciones | **Agregar**, **Guardar**, **Eliminar**, **Editar**, **Cancelar**, **Reintentar**, **Compartir** | «Añadir», «Borrar», «Quitar», «Volver a intentar» | En diálogos destructivos: «¿Eliminar esta comida?» + «Eliminar» / «Cancelar». |
+| Acciones | **Agregar**, **Guardar**, **Eliminar**, **Editar**, **Cancelar**, **Reintentar**, **Compartir** | «Añadir», «Borrar», «Quitar», «Volver a intentar» | En diálogos destructivos el título es una pregunta: «¿Eliminar esta comida?», «¿Eliminar este alimento?», «¿Eliminar tu cuenta?» + «Eliminar» / «Cancelar». |
 | Perfil y preferencias | **Perfil** (pantalla), **Preferencias** (bloque), **Unidades** | «Ajustes», «Settings» | |
 
 ## 3. Formatos (es-MX)
@@ -53,7 +55,8 @@ La fuente única es `AppFormat` (`fit_track_360/lib/core/format/app_format.dart`
 
 | Dato | Formato | Ejemplo |
 | --- | --- | --- |
-| Números | Coma para miles, punto decimal, hasta 1 decimal y sin ceros sobrantes. | `8,450`, `60`, `60.5` |
+| Números | Coma para miles, punto decimal, hasta 1 decimal y sin ceros sobrantes. También en contadores y mensajes de validación. | `8,450`, `60`, `60.5`, `1,324 resultados`, `De 0 a 1,000 kg` |
+| Negativos y diferencias | Signo menos tipográfico `−` (U+2212, `AppFormat.minus`), nunca el guion. Las diferencias llevan `+` o `−`; el cero va sin signo ni decimal (`AppFormat.signedNumber`, `MeasurementUnits.formatWeightDelta`). | `+0.4 kg`, `−7.3 lb`, `0 lb` |
 | Cantidades con sustantivo | Singular solo con 1, con `AppFormat.count` (series: `AppFormat.sets`). | `1 serie`, `2 series`, `0 series` |
 | Progreso hacia una meta | `actual / meta unidad` | `8,450 / 10,000 pasos` |
 | Lo que falta | Nunca «Restan 0» ni negativos. | `Restan 1,700 kcal`, `Meta alcanzada`, `Excedes la meta por 250 kcal` |
@@ -64,7 +67,7 @@ La fuente única es `AppFormat` (`fit_track_360/lib/core/format/app_format.dart`
 | Fecha larga | `d mmm aaaa` | `19 abr 2026` |
 | Fecha numérica | `dd/MM/aaaa`, solo en campos de captura. | `19/04/2026` |
 | Hora | 24 h, `H:mm` (igual que los pickers de #224). | `7:05`, `18:30` |
-| Fecha y hora | `d mmm aaaa, H:mm` | `19 abr 2026, 7:05` |
+| Fecha y hora | `d mmm aaaa, H:mm` (`AppFormat.dateTime`; también en el detalle de sesión). | `19 abr 2026, 7:05` |
 | Tiempo relativo | Por día calendario: `Hoy`, `Ayer`, `Hace N días` (hasta 7); después, la fecha larga. | `Hace 3 días` |
 | Rangos de tiempo (chips) | Palabras, no siglas en inglés. | `7 días`, `30 días`, `90 días`, `1 año` (no «7d», «1y») |
 
@@ -99,3 +102,5 @@ En el API, `HttpExceptionFilter` traduce los textos por defecto de Nest y class-
 ## 5. Sensor
 
 `fit_track_360/test/copy/copy_guard_test.dart` cuenta en los strings de `lib/` las palabras comunes sin acento, las preguntas sin «¿» y los «...». Funciona como trinquete: la línea base solo puede bajar. Quien corrija copy baja el número en el mismo PR.
+
+Desde QA-13 (#337) también prohíbe los términos ya corregidos («Entrenos», «Entrenar ahora», «Notificación eliminada», «Fit Track 360»), salvo las excepciones documentadas en §2 (`_avoidedTermExceptions`), y revisa que `Info.plist` y `AndroidManifest.xml` muestren la marca «FitTrack360».

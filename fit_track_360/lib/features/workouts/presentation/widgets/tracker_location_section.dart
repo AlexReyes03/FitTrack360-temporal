@@ -127,7 +127,7 @@ class TrackerLocationSection extends StatelessWidget {
               style: AppTypography.body,
               cursorColor: AppColors.accentWhite,
               decoration: InputDecoration(
-                hintText: 'Ej. Gimnasio Norte, Parque Central, Casa',
+                hintText: 'Ej. Gimnasio Norte',
                 counterText: '',
                 hintStyle: AppTypography.body.copyWith(
                   color: AppColors.textMuted,

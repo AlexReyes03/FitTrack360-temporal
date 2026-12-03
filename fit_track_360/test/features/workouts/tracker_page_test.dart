@@ -122,10 +122,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Usar ubicación actual'), findsNothing);
-      expect(
-        find.text('Ej. Gimnasio Norte, Parque Central, Casa'),
-        findsOneWidget,
-      );
+      expect(find.text('Ej. Gimnasio Norte'), findsOneWidget);
     },
   );
 }

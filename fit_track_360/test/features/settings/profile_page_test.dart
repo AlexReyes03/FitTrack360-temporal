@@ -132,7 +132,7 @@ void main() {
       completer.complete();
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('profile-name')), findsOneWidget);
-      expect(find.text('2000 kcal'), findsOneWidget);
+      expect(find.text('2,000 kcal'), findsOneWidget);
       expect(
         find.text('Sesiones de entrenamiento registradas: 3'),
         findsOneWidget,
@@ -238,7 +238,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await _pump(tester, _Deps(repository: deps.repository));
       expect(find.text('Bea'), findsWidgets);
-      expect(find.text('1800 kcal'), findsOneWidget);
+      expect(find.text('1,800 kcal'), findsOneWidget);
     });
 
     testWidgets('«Cambios guardados.» desaparece al volver a editar un campo', (
@@ -261,9 +261,9 @@ void main() {
       (
         'Calorías (kcal)',
         '0',
-        'La meta de calorías debe estar entre 1 y 20000.',
+        'La meta de calorías debe estar entre 1 y 20,000.',
       ),
-      ('Proteína (g)', '-1', 'El macro debe estar entre 0 y 2000 g.'),
+      ('Proteína (g)', '-1', 'El macro debe estar entre 0 y 2,000 g.'),
       ('Nombre', '', 'Escribe tu nombre.'),
     ]) {
       testWidgets('rechaza $label = "$value" sin llamar al API', (

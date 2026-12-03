@@ -21,7 +21,7 @@ void main() {
     test('respeta maxDecimals y los negativos', () {
       expect(AppFormat.number(3.14159, maxDecimals: 2), '3.14');
       expect(AppFormat.number(2.5, maxDecimals: 0), '3');
-      expect(AppFormat.number(-1250.5), '-1,250.5');
+      expect(AppFormat.number(-1250.5), '\u22121,250.5');
       expect(AppFormat.number(-0.01), '0');
     });
   });

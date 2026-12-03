@@ -874,6 +874,7 @@ IconData _iconForType(AppNotificationType type) {
     AppNotificationType.newLogin => Icons.login_rounded,
     AppNotificationType.passwordChanged => Icons.lock_reset_rounded,
     AppNotificationType.reminder => Icons.notifications_active_outlined,
+    AppNotificationType.system => Icons.campaign_outlined,
   };
 }
 

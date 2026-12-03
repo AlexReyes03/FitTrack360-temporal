@@ -8,7 +8,7 @@
 // 4. Regenera docs/distribucion/artefactos.md con versión, commit, hashes y certificado.
 //
 // Uso (desde la raíz del repo):
-//   node scripts/release-android.mjs [--env fit_track_360/env/release.json] [--out <carpeta>] [--no-docs]
+//   node scripts/release-android.mjs [--env fit_track_360/env/prod.json] [--out <carpeta>] [--no-docs]
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -27,6 +27,7 @@ import {
   parsePubspecVersion,
   renderArtifactsDoc,
   sha256SumsLine,
+  trackedEnvProblem,
   validateReleaseEnv,
 } from './release-android-lib.mjs';
 
@@ -41,8 +42,8 @@ Construye el AAB y el APK release firmados, verifica la firma, calcula SHA-256
 y regenera ${ARTIFACTS_DOC}.
 
 Opciones:
-  --env <archivo>   JSON para --dart-define-from-file (por defecto fit_track_360/env/release.json).
-                    Debe traer API_BASE_URL con https. Copia fit_track_360/env/release.example.json.
+  --env <archivo>   JSON para --dart-define-from-file (por defecto fit_track_360/env/prod.json,
+                    la URL de la nube de docs/despliegue.md). Debe traer API_BASE_URL con https.
   --out <carpeta>   Dónde dejar los artefactos (por defecto ../fittrack360-release/<versión>/,
                     junto al repo y fuera de él).
   --no-docs         No reescribe ${ARTIFACTS_DOC}.
@@ -141,16 +142,17 @@ function main() {
   const version = parsePubspecVersion(fs.readFileSync(path.join(APP_DIR, 'pubspec.yaml'), 'utf8'));
   const envFile = path.resolve(ROOT, options.env);
   if (!fs.existsSync(envFile)) {
-    fail(`No existe ${path.relative(ROOT, envFile)}. Copia fit_track_360/env/release.example.json y pon la URL HTTPS del API.`);
-  }
-  if (isTracked(envFile) && !envFile.endsWith('.example.json')) {
-    fail(`${path.relative(ROOT, envFile)} está versionado; los entornos reales no van al repo (S3).`);
+    fail(`No existe ${path.relative(ROOT, envFile)}. La URL del API vive en fit_track_360/env/prod.json (ver docs/despliegue.md).`);
   }
   let envJson;
   try {
     envJson = JSON.parse(fs.readFileSync(envFile, 'utf8'));
   } catch (error) {
     fail(`${path.relative(ROOT, envFile)} no es JSON válido: ${error.message}`);
+  }
+  if (isTracked(envFile)) {
+    const problem = trackedEnvProblem(envJson);
+    if (problem) fail(`${path.relative(ROOT, envFile)}: ${problem}`);
   }
   const env = validateReleaseEnv(envJson);
   if (env.errors.length) fail(env.errors.join('\n'));

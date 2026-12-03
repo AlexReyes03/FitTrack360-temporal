@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
   DEFAULT_ENV_FILE,
@@ -15,8 +18,11 @@ import {
   playRejectsPackage,
   renderArtifactsDoc,
   sha256SumsLine,
+  trackedEnvProblem,
   validateReleaseEnv,
 } from '../release-android-lib.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 describe('parseArgs (release:android)', () => {
   it('usa el entorno de release por defecto y escribe la tabla', () => {
@@ -59,6 +65,33 @@ describe('parsePubspecVersion', () => {
   it('rechaza un versionCode que Android no acepta', () => {
     assert.throws(() => parsePubspecVersion('version: 1.0.0+0\n'), /versionCode/);
     assert.throws(() => parsePubspecVersion('version: 1.0.0+2100000001\n'), /versionCode/);
+  });
+});
+
+describe('entorno de la release (una sola fuente de la URL)', () => {
+  it('por defecto usa fit_track_360/env/prod.json, el de NUBE-01', () => {
+    assert.equal(DEFAULT_ENV_FILE, 'fit_track_360/env/prod.json');
+  });
+
+  it('env/prod.json existe, es https, no es un marcador y solo trae claves públicas', () => {
+    const env = JSON.parse(fs.readFileSync(path.join(ROOT, DEFAULT_ENV_FILE), 'utf8'));
+    const result = validateReleaseEnv(env);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.placeholder, false);
+    assert.equal(trackedEnvProblem(env), null);
+  });
+
+  it('no se versiona un env/release*.json paralelo', () => {
+    const gitignore = fs.readFileSync(path.join(ROOT, 'fit_track_360', '.gitignore'), 'utf8');
+    assert.doesNotMatch(gitignore, /^!env\/release/m);
+  });
+
+  it('rechaza claves no públicas en un entorno versionado', () => {
+    assert.match(
+      trackedEnvProblem({ API_BASE_URL: 'https://x.mx', USDA_API_KEY: 'abc' }),
+      /USDA_API_KEY/,
+    );
+    assert.equal(trackedEnvProblem({ API_BASE_URL: 'https://x.mx', apiBaseUrl: 'https://x.mx' }), null);
   });
 });
 

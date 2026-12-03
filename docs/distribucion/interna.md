@@ -11,7 +11,7 @@ El **APK universal** de [artefactos.md](artefactos.md): un solo archivo para cua
 ### Antes de entregarlo
 
 1. Generar los artefactos con `node scripts/release-android.mjs` sobre el commit de `main` que se entrega (ver [README.md](README.md#cómo-se-generan-los-artefactos)). El script ya comprueba la firma, que no sea la clave de debug y que la versión del APK coincida con `pubspec.yaml`.
-2. Confirmar que `API_BASE_URL` de la tabla es la URL HTTPS real del API y no el marcador `*.invalid`.
+2. Confirmar que `API_BASE_URL` de la tabla es la de `fit_track_360/env/prod.json` (la API en AWS, ver [`docs/despliegue.md`](../despliegue.md)). El script avisa si la URL es un marcador o una red local.
 3. Compartir el APK por un canal privado del equipo (USB, Drive del equipo o Classroom) junto con su SHA-256.
 
 ### Instalación en un dispositivo limpio

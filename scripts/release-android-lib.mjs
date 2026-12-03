@@ -1,7 +1,11 @@
 // Funciones puras de scripts/release-android.mjs (REL-01, #343).
 // Viven aparte para probarlas sin compilar nada (scripts/__tests__).
 
-export const DEFAULT_ENV_FILE = 'fit_track_360/env/release.json';
+// Única fuente de la URL del API para la release: la deja NUBE-01 (#351) y la
+// documenta docs/despliegue.md. Está versionada porque la URL es pública.
+export const DEFAULT_ENV_FILE = 'fit_track_360/env/prod.json';
+/** Claves que puede traer un archivo de entorno versionado (nada secreto). */
+export const PUBLIC_ENV_KEYS = ['API_BASE_URL', 'apiBaseUrl'];
 export const ARTIFACTS_DOC = 'docs/distribucion/artefactos.md';
 
 /** Hosts que no sirven para una build que se va a distribuir. */
@@ -30,6 +34,17 @@ export function parseArgs(argv) {
     }
   }
   return options;
+}
+
+/**
+ * Un archivo de entorno versionado solo puede traer claves públicas (S3): si
+ * trae otra, se devuelve el error; si no, null.
+ */
+export function trackedEnvProblem(env) {
+  const extra = Object.keys(env ?? {}).filter((key) => !PUBLIC_ENV_KEYS.includes(key));
+  return extra.length
+    ? `El archivo de entorno está versionado y trae claves que no son públicas (${extra.join(', ')}); muévelas a un archivo sin versionar o a --dart-define.`
+    : null;
 }
 
 /** Lee `version: X.Y.Z+N` de pubspec.yaml. */

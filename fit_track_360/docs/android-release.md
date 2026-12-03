@@ -61,8 +61,7 @@ El certificado debe ser el tuyo (`CN=...` que pusiste), no `CN=Android Debug`.
 Para una entrega usa el script de la raíz, que además verifica la firma, calcula SHA-256 y actualiza `docs/distribucion/artefactos.md`:
 
 ```bash
-cp fit_track_360/env/release.example.json fit_track_360/env/release.json   # URL HTTPS real del API
-node scripts/release-android.mjs
+node scripts/release-android.mjs   # usa env/prod.json, la URL de la nube (docs/despliegue.md)
 ```
 
 Detalle en [`docs/distribucion/README.md`](../../docs/distribucion/README.md#cómo-se-generan-los-artefactos).

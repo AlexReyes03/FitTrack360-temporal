@@ -42,7 +42,7 @@
 ```bash
 cd fit_track_360
 flutter build ipa --release --obfuscate --split-debug-info=../../fittrack360-release/1.0.0+2/simbolos-ios \
-  --dart-define-from-file=env/release.json
+  --dart-define-from-file=env/prod.json
 ```
 
 Genera `build/ios/ipa/*.ipa` y el archivo `.xcarchive`. Subirlo con **Transporter** (Mac App Store) o desde Xcode → *Window → Organizer → Distribute App → App Store Connect*. Guardar el SHA-256 del `.ipa` igual que en Android (`shasum -a 256`).

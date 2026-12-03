@@ -27,11 +27,12 @@ Expediente del hito **H7** (enunciado, sección 6): AAB y APK firmados con SemVe
 
 ## Cómo se generan los artefactos
 
+La URL del API sale de una sola fuente: `fit_track_360/env/prod.json`, la de la nube (NUBE-01, [`docs/despliegue.md`](../despliegue.md#7-app-de-release)). Está versionada porque la URL es pública, y el script rechaza un entorno versionado con claves que no sean `API_BASE_URL`/`apiBaseUrl`. Otro archivo solo con `--env <archivo>`.
+
 Requisitos: `fit_track_360/android/key.properties` apuntando a la upload key (guía en [`fit_track_360/docs/android-release.md`](../../fit_track_360/docs/android-release.md)), Flutter 3.47.7 (por `mise` si está instalado), JDK y Android SDK build-tools.
 
 ```bash
-cp fit_track_360/env/release.example.json fit_track_360/env/release.json   # una vez; pon la URL HTTPS real del API
-node scripts/release-android.mjs                                            # o: pnpm release:android
+node scripts/release-android.mjs   # o: pnpm release:android
 ```
 
 El script (`scripts/release-android.mjs`, con pruebas en `scripts/__tests__/release-android.test.mjs`):
@@ -44,7 +45,7 @@ El script (`scripts/release-android.mjs`, con pruebas en `scripts/__tests__/rele
 
 **Reproducibilidad:** dos corridas sobre el mismo código de la app (3 dic 2026, una antes y otra después de commitear los documentos) dieron los mismos SHA-256 para el AAB y el APK; cambiar solo documentación no cambia los artefactos.
 
-Para entregar: correrlo **sobre el commit de `main`** que se va a etiquetar, con el árbol limpio, y subir `artefactos.md` en un PR corto. La tabla actual se generó en la rama de este PR como prueba (ver su fila «Commit» y su aviso de URL marcador).
+Para entregar: correrlo **sobre el commit de `main`** que se va a etiquetar, con el árbol limpio, y subir `artefactos.md` en un PR corto. La tabla se regenera así en cada entrega; su fila «Commit» dice de qué commit de `main` salieron los artefactos.
 
 ## Ícono y nombre de la app
 

@@ -20,7 +20,7 @@ Estos cambios se hacen **una sola vez** y en un PR propio, porque el paquete que
    - Descargar el nuevo `google-services.json` y reemplazar el de `android/app/`. El script de release toma de ahí el client ID web.
    - En iOS el equivalente es el *bundle identifier* (`com.example.fitTrack360`), ver [ios.md](ios.md).
    - Volver a correr `node scripts/release-android.mjs`: la tabla deja de mostrar la advertencia de `com.example`.
-2. **API en la nube con HTTPS** y `fit_track_360/env/release.json` con su URL (sin ella la app instalada desde Play no puede iniciar sesión).
+2. **API en la nube con HTTPS**: ya desplegada (NUBE-01, [`docs/despliegue.md`](../despliegue.md)); su URL vive solo en `fit_track_360/env/prod.json`, que el script de release usa por defecto.
 3. **Política de privacidad publicada** ([politica-privacidad.md](politica-privacidad.md)).
 
 ## 2. Crear la app y completar «Contenido de la app»

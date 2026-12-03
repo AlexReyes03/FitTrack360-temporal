@@ -12,6 +12,8 @@
 ///   se tocan, se guarda el kg original (`weightInputToKg`).
 library;
 
+import '../format/app_format.dart';
+
 enum WeightUnit {
   kg('kg'),
   lb('lb');
@@ -124,6 +126,11 @@ class MeasurementUnits {
   /// [maxWeightInput] como texto, sin «.0» en enteros (`1000`, `2204.6`).
   String maxWeightInputText(double maxKg) => inputNumber(maxWeightInput(maxKg));
 
+  /// [maxWeightInput] para mensajes, con coma de miles y símbolo:
+  /// `1,000 kg`, `2,204.6 lb` (glosario, QA-13).
+  String maxWeightLabel(double maxKg) =>
+      '${_groupThousands(maxWeightInputText(maxKg))} $weightSymbol';
+
   // --- Presentación -------------------------------------------------------
 
   /// Número del peso en la unidad elegida, sin símbolo (p. ej. `155.4`).
@@ -137,11 +144,15 @@ class MeasurementUnits {
       '${_groupThousands(weightNumber(kg, decimals: decimals, trimZero: trimZero))} '
       '$weightSymbol';
 
-  /// Diferencia de peso con signo (p. ej. `+0.4 kg`, `-2.2 lb`, `0.0 kg`).
+  /// Diferencia de peso con signo (glosario, QA-13): `+0.4 kg`, `−2.2 lb`
+  /// con el menos tipográfico, `0 kg` sin decimal sobrante ni signo y miles
+  /// con coma.
   String formatWeightDelta(double deltaKg, {int decimals = 1}) {
     final rounded = roundTo(weightFromKg(deltaKg), decimals);
-    final sign = rounded > 0 ? '+' : '';
-    return '$sign${rounded.toStringAsFixed(decimals)} $weightSymbol';
+    final text = _groupThousands(
+      _fixed(rounded.abs(), decimals, trimZero: true),
+    );
+    return '${AppFormat.signOf(rounded)}$text $weightSymbol';
   }
 
   /// Volumen en la unidad elegida a partir de pares (kg de la serie, reps).

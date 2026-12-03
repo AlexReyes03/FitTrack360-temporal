@@ -4,6 +4,7 @@ import '../../../core/units/measurement_units.dart';
 import '../../../core/units/units_preference.dart';
 import '../domain/workout_limits.dart';
 import '../domain/workout_session_draft.dart';
+import '../../../core/format/app_format.dart';
 
 /// Serie editable del registro manual: guarda el texto tal como se escribe
 /// para poder marcar el error en el campo sin convertirlo a 0 o -1.
@@ -299,7 +300,7 @@ class SessionEditorViewModel extends ChangeNotifier {
     if (text.isEmpty) return 'Indica las repeticiones';
     final value = int.tryParse(text);
     if (value == null || value < 1 || value > maxReps) {
-      return 'De 1 a $maxReps';
+      return 'De 1 a ${AppFormat.number(maxReps)}';
     }
     return null;
   }
@@ -308,7 +309,7 @@ class SessionEditorViewModel extends ChangeNotifier {
     if (raw.trim().isEmpty) return null; // Vacío = peso corporal (0 kg).
     final value = _parseWeight(raw);
     if (value == null || value < 0 || units.weightToKg(value) > maxWeightKg) {
-      return 'De 0 a ${units.maxWeightInputText(maxWeightKg)} ${units.weightSymbol}';
+      return 'De 0 a ${units.maxWeightLabel(maxWeightKg)}';
     }
     return null;
   }

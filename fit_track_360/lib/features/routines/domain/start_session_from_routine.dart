@@ -1,10 +1,16 @@
 import '../../workouts/domain/workout_session_draft.dart';
 import 'routine.dart';
 
+/// Aviso de una rutina sin ejercicios. La app todavía no edita rutinas, así
+/// que no pide agregar ejercicios: solo explica por qué no se puede iniciar
+/// (QA-13, H-10).
+const emptyRoutineMessage =
+    'Esta rutina no tiene ejercicios, así que no se puede iniciar. Elige otra '
+    'rutina o inicia un entrenamiento desde Entrenamientos.';
+
 /// Error de dominio: una rutina sin ejercicios no inicia sesión.
 class EmptyRoutineException implements Exception {
-  final String message =
-      'La rutina no tiene ejercicios. Agrega al menos uno para iniciar.';
+  final String message = emptyRoutineMessage;
 
   @override
   String toString() => message;

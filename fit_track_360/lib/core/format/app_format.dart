@@ -24,8 +24,12 @@ abstract final class AppFormat {
     'dic',
   ];
 
+  /// Signo menos tipográfico (U+2212) del glosario: «−7.3 lb», no «-7.3 lb».
+  static const String minus = '\u2212';
+
   /// Número con separador de miles y hasta [maxDecimals] decimales, sin
-  /// ceros sobrantes (`60` en lugar de `60.0`).
+  /// ceros sobrantes (`60` en lugar de `60.0`). Los negativos llevan el signo
+  /// menos tipográfico [minus] («−1,250.5»).
   static String number(num value, {int maxDecimals = 1}) {
     final fixed = value.toDouble().toStringAsFixed(maxDecimals);
     var negative = fixed.startsWith('-');
@@ -42,8 +46,18 @@ abstract final class AppFormat {
       RegExp(r'\B(?=(\d{3})+(?!\d))'),
       (_) => ',',
     );
-    final sign = negative ? '-' : '';
+    final sign = negative ? minus : '';
     return decimals.isEmpty ? '$sign$grouped' : '$sign$grouped.$decimals';
+  }
+
+  /// Signo de una diferencia: «+» si sube, [minus] si baja y nada en cero.
+  static String signOf(num value) => value > 0 ? '+' : (value < 0 ? minus : '');
+
+  /// Diferencia con signo explícito: «+1,200», «−7.3», «0» (sin «.0» ni
+  /// «−0»). El cero que redondea a 0 no lleva signo.
+  static String signedNumber(num value, {int maxDecimals = 1}) {
+    final text = number(value.abs(), maxDecimals: maxDecimals);
+    return text == '0' ? text : '${signOf(value)}$text';
   }
 
   /// «2,150 kcal» (sin decimales).
@@ -115,7 +129,7 @@ abstract final class AppFormat {
   }
 
   /// Día relativo y hora: «Hoy · 3:39», «Ayer · 18:30» y, pasada una semana,
-  /// «10 nov 2026 · 7:05». Formato único de Inicio y del historial de Entrenos.
+  /// «10 nov 2026 · 7:05». Formato único de Inicio y del historial de Entrenamientos.
   static String relativeDateTime(DateTime value, {DateTime? now}) =>
       '${relativeDay(value, now: now)} · ${time(value)}';
 

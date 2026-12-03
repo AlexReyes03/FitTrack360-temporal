@@ -22,8 +22,12 @@ const List<GlassNavDestination> appShellDestinations = [
     icon: Icons.home_outlined,
     selectedIcon: Icons.home_rounded,
   ),
+  // Excepción documentada del glosario (QA-13, H-05): con 6 pestañas
+  // «Entrenamientos» no cabe en la barra, así que solo la etiqueta visible se
+  // abrevia. El lector de pantalla y el tooltip dicen «Entrenamientos».
   GlassNavDestination(
     label: 'Entrenos',
+    tooltip: 'Entrenamientos',
     icon: Icons.fitness_center_outlined,
     selectedIcon: Icons.fitness_center_rounded,
   ),

@@ -42,7 +42,7 @@ void main() {
     test('rechaza macro negativo o > 2000 y acepta 0', () {
       expect(
         validateProfileForm(_form(protein: '-1')).errors['proteinGoalG'],
-        'El macro debe estar entre 0 y 2000 g.',
+        'El macro debe estar entre 0 y 2,000 g.',
       );
       expect(
         validateProfileForm(_form(carbs: '2001')).errors,

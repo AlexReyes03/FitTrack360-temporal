@@ -147,7 +147,7 @@ void main() {
       expect(vm.weightError(0, 0), isNull);
       expect(vm.sets.single.weightKg, allOf(atMostMax, nearMax));
       vm.setWeight(0, 0, '2204.64');
-      expect(vm.weightError(0, 0), 'De 0 a 2204.6 lb');
+      expect(vm.weightError(0, 0), 'De 0 a 2,204.6 lb');
     });
 
     test('el máximo que anuncia el mensaje en lb se acepta (H-09)', () {
@@ -163,7 +163,7 @@ void main() {
       vm.setWeight(0, 0, '2204.6');
       expect(vm.weightError(0, 0), isNull);
       vm.setWeight(0, 0, '2205');
-      expect(vm.weightError(0, 0), 'De 0 a 2204.6 lb');
+      expect(vm.weightError(0, 0), 'De 0 a 2,204.6 lb');
 
       final tracker = _tracker(
         FakeWorkoutsRepository(sessions: const []),
@@ -172,7 +172,7 @@ void main() {
       tracker.setWeightText(0, '2204.6');
       expect(tracker.setItems.single.hasWeightError, isFalse);
       tracker.setWeightText(0, '2205');
-      expect(tracker.setItems.single.errorText, 'Peso: de 0 a 2204.6 lb');
+      expect(tracker.setItems.single.errorText, 'Peso: de 0 a 2,204.6 lb');
     });
 
     test('en kg el máximo anunciado es 1000 sin decimales', () {
@@ -184,7 +184,7 @@ void main() {
       vm.setWeight(0, 0, '1000');
       expect(vm.weightError(0, 0), isNull);
       vm.setWeight(0, 0, '1000.01');
-      expect(vm.weightError(0, 0), 'De 0 a 1000 kg');
+      expect(vm.weightError(0, 0), 'De 0 a 1,000 kg');
     });
 
     test(
@@ -195,7 +195,7 @@ void main() {
         // Fuera de rango no se puede completar la serie.
         vm.setWeightText(0, '2204.64');
         vm.toggleSetCompleted(0);
-        expect(vm.setItems.single.errorText, 'Peso: de 0 a 2204.6 lb');
+        expect(vm.setItems.single.errorText, 'Peso: de 0 a 2,204.6 lb');
         vm.setWeightText(0, '2204.62');
         vm.toggleSetCompleted(0);
         // Una serie ya completada que se edita fuera de rango no se envía.
@@ -203,7 +203,7 @@ void main() {
 
         expect(await vm.finishSession(), isNull);
         expect(repo.createdPayloads, isEmpty);
-        expect(vm.setItems.single.errorText, 'Peso: de 0 a 2204.6 lb');
+        expect(vm.setItems.single.errorText, 'Peso: de 0 a 2,204.6 lb');
 
         vm.setWeightText(0, '2204.62');
         expect(await vm.finishSession(), isNotNull);
@@ -220,7 +220,7 @@ void main() {
       expect(vm.setItems.single.hasRepsError, isFalse);
       vm.setRepsText(0, '1001');
       expect(vm.setItems.single.hasRepsError, isTrue);
-      expect(vm.setItems.single.errorText, 'Repeticiones: entero de 1 a 1000');
+      expect(vm.setItems.single.errorText, 'Repeticiones: entero de 1 a 1,000');
     });
   });
 

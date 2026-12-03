@@ -197,8 +197,8 @@ class _WorkoutFormPageState extends State<WorkoutFormPage> {
         OfflineBanner(service: widget.connectivityService, onRetry: () {}),
         if (!editing) ...[
           Text(
-            'Para entrenar ahora usa «Entrenar ahora»; aquí registras lo que '
-            'ya hiciste.',
+            'Para registrar en vivo usa «Iniciar entrenamiento»; aquí registras '
+            'lo que ya hiciste.',
             style: AppTypography.caption,
           ),
         ],

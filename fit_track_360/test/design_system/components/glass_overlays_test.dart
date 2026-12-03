@@ -322,7 +322,7 @@ void main() {
         dsLauncher(
           (context) => showAppSnackBar(
             context,
-            message: 'Notificación eliminada.',
+            message: 'Aviso eliminado.',
             actionLabel: 'Deshacer',
             onAction: () {},
             persist: false,
@@ -335,7 +335,7 @@ void main() {
       expect(tester.widget<SnackBar>(find.byType(SnackBar)).persist, isFalse);
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
-      expect(find.text('Notificación eliminada.'), findsNothing);
+      expect(find.text('Aviso eliminado.'), findsNothing);
     });
   });
 }

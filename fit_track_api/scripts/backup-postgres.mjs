@@ -1,13 +1,39 @@
+// Crea un dump `-Fc` en backups/. Usa el mismo destino que restore-postgres
+// (AUD-17): por defecto el Postgres y la base del panel `pnpm dev`.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  BACKUP_USAGE,
+  backupDockerArgs,
+  describeTarget,
+  parseArgs,
+  resolveTarget,
+} from './postgres-target.mjs';
 
-const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const apiRoot = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+);
 const backupsDir = path.join(apiRoot, 'backups');
 
-const user = process.env.POSTGRES_USER || 'fittrack';
-const db = process.env.POSTGRES_DB || 'fittrack_db';
+const envFile = path.join(apiRoot, '.env');
+if (existsSync(envFile)) process.loadEnvFile(envFile);
+
+const options = parseArgs(process.argv.slice(2));
+if (options.help) {
+  console.log(BACKUP_USAGE);
+  process.exit(0);
+}
+if (options.errors.length > 0 || options.dump || options.yes) {
+  for (const error of options.errors) console.error(error);
+  console.error(BACKUP_USAGE);
+  process.exit(1);
+}
+
+const target = resolveTarget(options, process.env);
+console.log(['Respaldo de PostgreSQL', ...describeTarget(target)].join('\n'));
 
 function stamp() {
   const now = new Date();
@@ -18,35 +44,20 @@ function stamp() {
   );
 }
 
-mkdirSync(backupsDir, { recursive: true });
-const outFile = path.join(backupsDir, `fittrack-${stamp()}.dump`);
+const result = spawnSync('docker', backupDockerArgs(target), {
+  cwd: apiRoot,
+  encoding: 'buffer',
+  maxBuffer: 1024 * 1024 * 512,
+});
 
-const result = spawnSync(
-  'docker',
-  [
-    'compose',
-    'exec',
-    '-T',
-    'postgres',
-    'pg_dump',
-    '-U',
-    user,
-    '-d',
-    db,
-    '-Fc',
-  ],
-  {
-    cwd: apiRoot,
-    encoding: 'buffer',
-    maxBuffer: 1024 * 1024 * 512,
-  },
-);
-
-if (result.status !== 0) {
-  const err = result.stderr?.toString('utf8') || 'pg_dump falló';
-  console.error(err);
+if (result.error || result.status !== 0) {
+  console.error(
+    result.stderr?.toString('utf8') || result.error?.message || 'pg_dump falló',
+  );
   process.exit(result.status ?? 1);
 }
 
+mkdirSync(backupsDir, { recursive: true });
+const outFile = path.join(backupsDir, `fittrack-${stamp()}.dump`);
 writeFileSync(outFile, result.stdout);
 console.log(`Respaldo creado: ${outFile}`);

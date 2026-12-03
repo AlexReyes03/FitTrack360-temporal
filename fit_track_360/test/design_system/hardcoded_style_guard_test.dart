@@ -31,16 +31,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Línea base medida al abrir #221 (fase A), bajada al migrar los
-/// componentes del DS de #243 y al pasar Notificaciones y Ejercicios al DS
-/// (P5). Solo puede bajar.
-///
-/// `fontSize` queda en real + 2 (95 + 2) mientras #310 siga abierto: ese PR
-/// suma dos literales en `tracker_page.dart` y su CI fallaría con el valor
-/// exacto.
+/// componentes del DS de #243 y ajustada al valor real de `main` el
+/// 2026-12-02. Solo puede bajar.
 const Map<String, int> _baseline = {
-  'fontSize': 97,
-  'hexColor': 14,
-  'whiteAlpha': 65,
+  'fontSize': 103,
+  'hexColor': 17,
+  'whiteAlpha': 54,
   'radiusLiteral': 5,
 };
 

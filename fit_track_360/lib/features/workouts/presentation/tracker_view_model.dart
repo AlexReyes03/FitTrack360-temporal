@@ -20,6 +20,17 @@ import 'widgets/tracker_location_section.dart';
 import 'widgets/tracker_sets_section.dart';
 import '../../../core/format/app_format.dart';
 
+/// Texto corto del estado de GPS cuando no hubo posición (P2).
+String trackerLocationIssueLabel(TrackerLocationIssue issue) => switch (issue) {
+  TrackerLocationIssue.serviceDisabled =>
+    'La ubicación del dispositivo está apagada.',
+  TrackerLocationIssue.denied => 'No diste permiso de ubicación.',
+  TrackerLocationIssue.permanentlyDenied =>
+    'La ubicación está desactivada para FitTrack360.',
+  TrackerLocationIssue.unavailable =>
+    'No se pudo obtener GPS. Usa zona manual o continúa sin ubicación.',
+};
+
 /// Estado editable de una serie en la sesión activa.
 class TrackerEditableSet {
   TrackerEditableSet({
@@ -280,6 +291,10 @@ class TrackerViewModel extends ChangeNotifier {
   String manualZone = '';
   String gpsStatusLabel = 'Sin ubicación capturada todavía';
   String? capturedLocation;
+
+  /// Motivo del último intento de GPS fallido; `null` si no hay aviso (P2).
+  TrackerLocationIssue? locationIssue;
+  bool locatingGps = false;
 
   AsyncState<String> _finishState = const AsyncEmpty();
   bool _sessionExpired = false;
@@ -599,15 +614,26 @@ class TrackerViewModel extends ChangeNotifier {
     _notify();
   }
 
+  /// Estado del permiso sin preguntar; la vista decide con él si muestra la
+  /// pantalla previa (P2, regla 2).
+  Future<TrackerLocationAccess> checkLocationAccess() =>
+      _locationProvider.checkAccess();
+
+  /// Pide la ubicación aproximada. Si falla, el modo sigue en GPS para que se
+  /// vea el aviso con su alternativa (zona manual, ajustes o reintentar).
   Future<void> requestGpsLocation() async {
+    if (locatingGps) return;
+    locatingGps = true;
+    locationIssue = null;
     gpsStatusLabel = 'Obteniendo ubicación aproximada…';
     _notify();
-    final fix = await _locationProvider.getApproximateLocation();
+    final result = await _locationProvider.getApproximateLocation();
+    locatingGps = false;
+    final fix = result.fix;
     if (fix == null) {
-      gpsStatusLabel =
-          'No se pudo obtener GPS. Usa zona manual o continúa sin ubicación.';
-      locationMode = TrackerLocationMode.manualZone;
-      capturedLocation = manualZone.trim().isEmpty ? null : manualZone.trim();
+      locationIssue = result.issue ?? TrackerLocationIssue.unavailable;
+      gpsStatusLabel = trackerLocationIssueLabel(locationIssue!);
+      if (locationMode == TrackerLocationMode.gps) capturedLocation = null;
       _notify();
       return;
     }
@@ -615,6 +641,32 @@ class TrackerViewModel extends ChangeNotifier {
     gpsStatusLabel = 'Ubicación aproximada: ${fix.label}';
     locationMode = TrackerLocationMode.gps;
     _notify();
+  }
+
+  /// Quita la ubicación capturada por GPS (regla 8: se puede desactivar lo
+  /// que se activó).
+  void clearGpsLocation() {
+    if (locationMode == TrackerLocationMode.gps) capturedLocation = null;
+    locationIssue = null;
+    gpsStatusLabel = 'Sin ubicación capturada todavía';
+    _notify();
+  }
+
+  /// «Escribir la zona»: la alternativa manual cuando no hay GPS.
+  void useManualZone() {
+    locationIssue = null;
+    gpsStatusLabel = 'Sin ubicación capturada todavía';
+    locationMode = TrackerLocationMode.manualZone;
+    capturedLocation = manualZone.trim().isEmpty ? null : manualZone.trim();
+    _notify();
+  }
+
+  Future<void> openLocationAppSettings() async {
+    await _locationProvider.openAppSettings();
+  }
+
+  Future<void> openSystemLocationSettings() async {
+    await _locationProvider.openLocationSettings();
   }
 
   Future<void> loadHistoryReferences() async {

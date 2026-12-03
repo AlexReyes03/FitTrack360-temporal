@@ -13,7 +13,18 @@ const _pounds = MeasurementUnits(weight: WeightUnit.lb);
 
 class _NoLocation implements TrackerLocationProvider {
   @override
-  Future<TrackerGpsFix?> getApproximateLocation() async => null;
+  Future<TrackerLocationResult> getApproximateLocation() async =>
+      const TrackerLocationResult.failed(TrackerLocationIssue.unavailable);
+
+  @override
+  Future<TrackerLocationAccess> checkAccess() async =>
+      TrackerLocationAccess.granted;
+
+  @override
+  Future<bool> openAppSettings() async => true;
+
+  @override
+  Future<bool> openLocationSettings() async => true;
 }
 
 final _repeated = WorkoutSessionDraft(

@@ -1,4 +1,5 @@
 import 'package:local_auth/local_auth.dart';
+import 'package:permission_handler/permission_handler.dart' as ph;
 
 import 'biometric_service.dart';
 
@@ -7,10 +8,14 @@ import 'biometric_service.dart';
 abstract class AuthPlugin {
   Future<bool> canCheckBiometrics();
   Future<bool> hasEnrolledBiometrics();
+
+  /// Lanza [LocalAuthException] si el sistema no puede autenticar.
   Future<bool> authenticate({
     required String reason,
     required bool biometricOnly,
   });
+
+  Future<bool> openSettings();
 }
 
 /// Biometría O1 con `local_auth`. El sistema hace la verificación y la app
@@ -21,23 +26,53 @@ class LocalBiometricService implements BiometricService {
 
   final AuthPlugin _plugin;
 
+  /// Códigos que significan «ya no se puede usar desde la app»: en iOS,
+  /// negar Face ID a la app llega como `noBiometricHardware`.
+  static const _blockedCodes = {
+    LocalAuthExceptionCode.noBiometricHardware,
+    LocalAuthExceptionCode.noBiometricsEnrolled,
+    LocalAuthExceptionCode.noCredentialsSet,
+    LocalAuthExceptionCode.biometricHardwareTemporarilyUnavailable,
+  };
+
   @override
-  Future<bool> isAvailable() async {
+  Future<BiometricAvailability> availability() async {
     try {
-      return await _plugin.canCheckBiometrics() &&
-          await _plugin.hasEnrolledBiometrics();
+      if (!await _plugin.canCheckBiometrics()) {
+        return BiometricAvailability.unsupported;
+      }
+      return await _plugin.hasEnrolledBiometrics()
+          ? BiometricAvailability.available
+          : BiometricAvailability.needsSetup;
     } catch (_) {
-      return false;
+      return BiometricAvailability.unsupported;
     }
   }
 
   @override
-  Future<bool> authenticate({required String reason}) async {
+  Future<BiometricResult> authenticate({required String reason}) async {
     try {
-      return await _plugin.authenticate(reason: reason, biometricOnly: true);
+      final ok = await _plugin.authenticate(
+        reason: reason,
+        biometricOnly: true,
+      );
+      return ok ? BiometricResult.success : BiometricResult.failed;
+    } on LocalAuthException catch (error) {
+      return _blockedCodes.contains(error.code)
+          ? BiometricResult.blocked
+          : BiometricResult.failed;
     } catch (_) {
       // Cancelación, bloqueo por intentos o plugin ausente: no autenticado.
-      return false;
+      return BiometricResult.failed;
+    }
+  }
+
+  @override
+  Future<void> openSystemSettings() async {
+    try {
+      await _plugin.openSettings();
+    } catch (_) {
+      // Sin plugin no hay ajustes que abrir; el texto ya explica qué hacer.
     }
   }
 }
@@ -62,4 +97,7 @@ class LocalAuthPlugin implements AuthPlugin {
     required bool biometricOnly,
   }) =>
       _auth.authenticate(localizedReason: reason, biometricOnly: biometricOnly);
+
+  @override
+  Future<bool> openSettings() => ph.openAppSettings();
 }

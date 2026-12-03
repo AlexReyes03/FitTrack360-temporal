@@ -67,13 +67,15 @@
 		<string>remote-notification</string>
 	</array>
 	<key>NSFaceIDUsageDescription</key>
-	<string>FitTrack360 usa Face ID para desbloquear tu sesión o confirmar una acción sensible, como borrar tu cuenta. Tu rostro nunca sale del dispositivo.</string>
+	<string>FitTrack360 usa Face ID para confirmar que eres tú antes de una acción sensible, como eliminar tu cuenta. Tu rostro nunca sale del dispositivo.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>FitTrack360 usa la cámara para tomar una foto de tu progreso o de una comida.</string>
+	<string>FitTrack360 usa la cámara solo cuando tocas «Cámara» para tomar una foto de tu progreso. La foto se reduce antes de subirla y solo tú puedes verla.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>FitTrack360 usa tu galería para que elijas una foto de tu progreso o de una comida.</string>
+	<string>FitTrack360 abre tu galería solo cuando tocas «Galería» para que elijas una foto de tu progreso. Solo se sube la foto que elijas.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>FitTrack360 usa tu ubicación aproximada para registrar en qué zona o gimnasio entrenaste al finalizar un entrenamiento.</string>
+	<string>FitTrack360 usa tu ubicación aproximada solo cuando tocas «Usar ubicación actual» en un entrenamiento, para guardar en qué zona o gimnasio entrenaste. Si no lo permites, puedes escribir la zona a mano.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>FitTrack360 se conecta al servidor de la app en tu red local (wifi) para guardar y cargar tus entrenamientos, comidas y progreso. No busca ni se comunica con otros dispositivos de tu red.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>FitTrack360 usa el sensor de movimiento para mostrar tus pasos del día en el resumen de Inicio. Los pasos se quedan en el dispositivo.</string>
 	<key>UILaunchStoryboardName</key>

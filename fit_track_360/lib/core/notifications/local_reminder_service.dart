@@ -19,6 +19,10 @@ abstract class NotificationsPlugin {
   /// Autorización de `UNUserNotificationCenter` (iOS).
   Future<bool> requestIosAuthorization();
 
+  /// Estado del permiso de notificaciones sin preguntar
+  /// (`permission_handler`, Android e iOS).
+  Future<ph.PermissionStatus> permissionStatus();
+
   Future<void> scheduleDaily({
     required int id,
     required int hour,
@@ -98,6 +102,26 @@ class LocalReminderService implements ReminderService {
   Future<bool> isSupported() => _ensureReady();
 
   @override
+  Future<ReminderPermission> checkPermission() async {
+    if (!await _ensureReady()) return ReminderPermission.denied;
+    try {
+      return _fromStatus(await _plugin.permissionStatus());
+    } catch (_) {
+      return ReminderPermission.denied;
+    }
+  }
+
+  static ReminderPermission _fromStatus(ph.PermissionStatus status) =>
+      switch (status) {
+        ph.PermissionStatus.granted ||
+        ph.PermissionStatus.limited ||
+        ph.PermissionStatus.provisional => ReminderPermission.granted,
+        ph.PermissionStatus.permanentlyDenied ||
+        ph.PermissionStatus.restricted => ReminderPermission.permanentlyDenied,
+        ph.PermissionStatus.denied => ReminderPermission.denied,
+      };
+
+  @override
   Future<ReminderPermission> requestPermission() async {
     if (!await _ensureReady()) return ReminderPermission.denied;
     if (_platform == TargetPlatform.iOS) {
@@ -107,14 +131,7 @@ class LocalReminderService implements ReminderService {
           ? ReminderPermission.granted
           : ReminderPermission.permanentlyDenied;
     }
-    return switch (await _plugin.requestAndroidPermission()) {
-      ph.PermissionStatus.granted ||
-      ph.PermissionStatus.limited ||
-      ph.PermissionStatus.provisional => ReminderPermission.granted,
-      ph.PermissionStatus.permanentlyDenied ||
-      ph.PermissionStatus.restricted => ReminderPermission.permanentlyDenied,
-      ph.PermissionStatus.denied => ReminderPermission.denied,
-    };
+    return _fromStatus(await _plugin.requestAndroidPermission());
   }
 
   @override
@@ -180,6 +197,10 @@ class FlutterNotificationsPlugin implements NotificationsPlugin {
   @override
   Future<ph.PermissionStatus> requestAndroidPermission() =>
       ph.Permission.notification.request();
+
+  @override
+  Future<ph.PermissionStatus> permissionStatus() =>
+      ph.Permission.notification.status;
 
   @override
   Future<bool> requestIosAuthorization() async {

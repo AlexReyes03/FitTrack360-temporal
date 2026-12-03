@@ -30,7 +30,18 @@ import '../fake_workouts_repository.dart';
 
 class _NoLocation implements TrackerLocationProvider {
   @override
-  Future<TrackerGpsFix?> getApproximateLocation() async => null;
+  Future<TrackerLocationResult> getApproximateLocation() async =>
+      const TrackerLocationResult.failed(TrackerLocationIssue.unavailable);
+
+  @override
+  Future<TrackerLocationAccess> checkAccess() async =>
+      TrackerLocationAccess.granted;
+
+  @override
+  Future<bool> openAppSettings() async => true;
+
+  @override
+  Future<bool> openLocationSettings() async => true;
 }
 
 /// Repositorio cuya carga del detalle no termina hasta [pending].

@@ -9,6 +9,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/connectivity_service.dart';
 import '../../../core/notifications/reminder_service.dart';
 import '../../../core/notifications/local_reminder_service.dart';
+import '../../../core/permissions/permission_rationale.dart';
 import '../../../core/security/biometric_service.dart';
 import '../../../core/security/local_biometric_service.dart';
 import '../../../core/widgets/guarded_pop_scope.dart';
@@ -93,7 +94,7 @@ class ProfilePage extends StatefulWidget {
   State<ProfilePage> createState() => _ProfilePageState();
 }
 
-class _ProfilePageState extends State<ProfilePage> {
+class _ProfilePageState extends State<ProfilePage> with WidgetsBindingObserver {
   ApiClient? _ownedClient;
   PushDeviceLifecycle? _ownedPushDeviceService;
   late final ConnectivityService _connectivity =
@@ -163,6 +164,7 @@ class _ProfilePageState extends State<ProfilePage> {
     );
     unawaited(_vm.load());
     _vm.addListener(_onChange);
+    WidgetsBinding.instance.addObserver(this);
     final shellTab = _shellTab = AppShellTabScope.maybeOf(context);
     if (shellTab != null) {
       _lastShellTab = shellTab.value;
@@ -237,8 +239,47 @@ class _ProfilePageState extends State<ProfilePage> {
     context.go('/login');
   }
 
+  /// Al volver de los ajustes del sistema se releen los permisos (P3 y O1):
+  /// el aviso desaparece y el recordatorio se programa si ya hay permiso.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _initialized) {
+      unawaited(_vm.refreshDevicePermissions());
+    }
+  }
+
+  /// P3: pantalla previa antes del diálogo del sistema, solo si el sistema va
+  /// a preguntar. Con «Ahora no» el interruptor sigue apagado.
+  Future<void> _setReminder(bool enabled) async {
+    if (enabled) {
+      final status = await _vm.reminderPermissionStatus();
+      if (!mounted) return;
+      if (status == ReminderPermission.denied) {
+        final accepted = await showPermissionRationaleDialog(
+          context,
+          PermissionRationales.notifications,
+        );
+        if (!accepted || !mounted) return;
+      }
+    }
+    await _vm.setReminder(enabled);
+  }
+
+  /// O1: explica qué se usa antes de que el sistema pida Face ID o la huella.
+  Future<void> _setBiometric(bool enabled) async {
+    if (enabled) {
+      final accepted = await showPermissionRationaleDialog(
+        context,
+        PermissionRationales.biometrics,
+      );
+      if (!accepted || !mounted) return;
+    }
+    await _vm.setBiometric(enabled);
+  }
+
   @override
   void dispose() {
+    if (_initialized) WidgetsBinding.instance.removeObserver(this);
     _shellTab?.removeListener(_onShellTabChanged);
     if (_initialized) {
       _vm.removeListener(_onChange);
@@ -393,6 +434,8 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    // O1: si activó la biometría, el sistema confirma que es la persona.
+    if (!await _vm.confirmSensitiveAction() || !mounted) return;
 
     _promptingLogin = true;
     final deleted = await _vm.deleteAccount();
@@ -602,24 +645,43 @@ class _ProfilePageState extends State<ProfilePage> {
               ProfileSwitchRow(
                 key: const Key('reminder-switch'),
                 title: 'Recordatorio diario',
-                subtitle: _vm.reminderSupported
-                    ? 'Te avisamos una vez al día para entrenar o registrar '
-                          'tu comida. Te pediremos permiso al activarlo.'
-                    : 'Tu dispositivo no admite recordatorios por ahora.',
+                subtitle: !_vm.reminderSupported
+                    ? 'Tu dispositivo no admite recordatorios por ahora.'
+                    : _vm.reminderOnlyInApp
+                    ? 'Activo solo dentro de la app: las notificaciones de '
+                          'FitTrack360 están apagadas en el sistema.'
+                    : 'Te avisamos una vez al día para entrenar o registrar '
+                          'tu comida. Te pediremos permiso al activarlo.',
                 value: _vm.reminderSupported && prefs.notificationsEnabled,
                 onChanged: _vm.reminderSupported && !prefsBusy
-                    ? _vm.setReminder
+                    ? _setReminder
                     : null,
               ),
-              if (_vm.biometricAvailable)
+              if (_vm.biometricAvailability !=
+                  BiometricAvailability.unsupported)
                 ProfileSwitchRow(
                   key: const Key('biometric-switch'),
-                  title: 'Desbloqueo con biometría',
-                  subtitle:
-                      'Usa tu huella o rostro. Ningún dato biométrico sale del '
-                      'dispositivo.',
-                  value: prefs.biometricEnabled,
-                  onChanged: prefsBusy ? null : _vm.setBiometric,
+                  title: 'Confirmar con biometría',
+                  subtitle: _vm.biometricAvailable
+                      ? 'Usa tu huella o rostro para confirmar acciones '
+                            'sensibles, como eliminar tu cuenta. Ningún dato '
+                            'biométrico sale del dispositivo.'
+                      : 'No disponible: registra tu huella o rostro en el '
+                            'dispositivo o permite Face ID a FitTrack360 en '
+                            'los ajustes.',
+                  value: _vm.biometricAvailable && prefs.biometricEnabled,
+                  onChanged: _vm.biometricAvailable && !prefsBusy
+                      ? _setBiometric
+                      : null,
+                ),
+              if (_vm.biometricAvailability ==
+                      BiometricAvailability.needsSetup &&
+                  !_vm.showBiometricSettings)
+                SecondaryButton(
+                  key: const Key('biometric-open-settings'),
+                  label: 'Abrir ajustes',
+                  size: SecondaryButtonSize.compact,
+                  onPressed: _vm.openBiometricSettings,
                 ),
               if (preferencesFeedback != null)
                 ProfileFeedbackBanner(
@@ -631,7 +693,34 @@ class _ProfilePageState extends State<ProfilePage> {
                           expand: true,
                           onPressed: _vm.openSystemSettings,
                         )
+                      : _vm.showBiometricSettings
+                      ? SecondaryButton(
+                          label: 'Abrir ajustes',
+                          expand: true,
+                          onPressed: _vm.openBiometricSettings,
+                        )
                       : null,
+                )
+              else if (_vm.reminderOnlyInApp)
+                // Regla 5: las notificaciones se apagaron en el sistema.
+                ProfileFeedbackBanner(
+                  key: const Key('profile-reminder-system-off'),
+                  feedback: const ProfileFeedback.warning(
+                    reminderPermanentlyDeniedMessage,
+                  ),
+                  action: SecondaryButton(
+                    label:
+                        _vm.reminderPermission ==
+                            ReminderPermission.permanentlyDenied
+                        ? 'Abrir ajustes'
+                        : 'Permitir notificaciones',
+                    expand: true,
+                    onPressed:
+                        _vm.reminderPermission ==
+                            ReminderPermission.permanentlyDenied
+                        ? _vm.openSystemSettings
+                        : () => _setReminder(true),
+                  ),
                 ),
             ],
           ),

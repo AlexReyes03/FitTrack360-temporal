@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/async_state.dart';
+import '../../../core/contacts/contact_messaging.dart';
+import '../../../core/contacts/send_to_contact.dart';
+import 'workout_share_text.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/connectivity_service.dart';
 import '../../../core/units/units_preference.dart';
@@ -41,6 +44,8 @@ class WorkoutDetailPage extends StatefulWidget {
     this.sharer,
     this.api,
     this.connectivityService,
+    this.contactPicker,
+    this.messageLauncher,
   });
 
   final String sessionId;
@@ -50,6 +55,10 @@ class WorkoutDetailPage extends StatefulWidget {
 
   /// Fuente del banner «Sin conexión»; por defecto [ConnectivityService].
   final ConnectivityService? connectivityService;
+
+  /// O7: selector de contactos y app de mensajes; inyectables en pruebas.
+  final ContactPicker? contactPicker;
+  final MessageLauncher? messageLauncher;
 
   @override
   State<WorkoutDetailPage> createState() => _WorkoutDetailPageState();
@@ -163,6 +172,19 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
   Future<void> _shareSummary() =>
       _viewModel.shareSummary(origin: _shareOrigin());
 
+  /// O7: el mismo resumen que «Compartir», enviado a un contacto por
+  /// WhatsApp o SMS. Si no hay selector, se escribe el número a mano.
+  Future<void> _sendToContact() async {
+    final summary = _viewModel.summary.dataOrNull;
+    if (summary == null) return;
+    await sendTextToContact(
+      context,
+      text: buildWorkoutShareText(summary),
+      picker: widget.contactPicker ?? SystemContactPicker(),
+      launcher: widget.messageLauncher ?? UrlMessageLauncher(),
+    );
+  }
+
   Future<void> _repeatSession() async {
     if (_repeating) return;
     final draft = _viewModel.repeatDraft();
@@ -219,6 +241,7 @@ class _WorkoutDetailPageState extends State<WorkoutDetailPage> {
                       repeating: _repeating,
                       shareKey: _shareKey,
                       onShare: _shareSummary,
+                      onSendToContact: _sendToContact,
                       onRepeat: _repeatSession,
                     ),
                     error: (error, _) => _StateScroll(
@@ -274,6 +297,7 @@ class _DetailContent extends StatelessWidget {
     required this.repeating,
     required this.shareKey,
     required this.onShare,
+    required this.onSendToContact,
     required this.onRepeat,
   });
 
@@ -288,6 +312,7 @@ class _DetailContent extends StatelessWidget {
   final bool repeating;
   final GlobalKey shareKey;
   final VoidCallback onShare;
+  final VoidCallback onSendToContact;
   final VoidCallback onRepeat;
 
   @override
@@ -330,6 +355,14 @@ class _DetailContent extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          SecondaryButton(
+            key: const Key('workout-send-contact'),
+            label: 'Enviar a un contacto',
+            icon: Icons.send_outlined,
+            expand: true,
+            onPressed: deleting ? null : onSendToContact,
           ),
           const SizedBox(height: AppSpacing.xs),
           SecondaryButton(

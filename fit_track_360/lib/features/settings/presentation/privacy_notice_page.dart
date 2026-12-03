@@ -227,7 +227,7 @@ class _PrivacyNoticePageState extends State<PrivacyNoticePage> {
               ),
             ),
             PrimaryButton(
-              label: _vm.submitting ? 'Registrando...' : 'Aceptar aviso',
+              label: _vm.submitting ? 'Registrando…' : 'Aceptar aviso',
               onPressed: _vm.canAcceptConsent && _acceptedNotice
                   ? _vm.acceptConsent
                   : null,

@@ -8,12 +8,17 @@ class FoodItem {
     required this.name,
     required this.baseServingG,
     required this.macros,
+    this.brandOwner,
   });
 
   final int? fdcId;
   final String name;
   final double baseServingG;
   final Macros macros;
+
+  /// Marca (solo alimentos «Branded» de USDA); distingue resultados con el
+  /// mismo nombre, p. ej. varios «OATS».
+  final String? brandOwner;
 
   /// Macros para una porción de [grams] gramos.
   Macros forPortion(double grams) {

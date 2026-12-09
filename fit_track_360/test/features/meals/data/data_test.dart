@@ -124,6 +124,38 @@ void main() {
       );
     });
 
+    test('lee la marca y omite elementos malformados', () async {
+      final repo = FoodsApiRepository(
+        get: (_) async => _json([
+          {
+            'fdcId': 2020713,
+            'description': 'OATS',
+            'servingG': 100,
+            'kcal': 375,
+            'proteinG': 12.5,
+            'carbsG': 67.5,
+            'fatG': 6.25,
+            'brandOwner': 'The Moran Group Incorporated',
+          },
+          'no es un alimento',
+          {'fdcId': 3, 'description': '  ', 'name': 'Rice', 'kcal': -5},
+        ], 200),
+      );
+
+      final results = await repo.search('oats');
+
+      expect(results, hasLength(2));
+      expect(results.first.brandOwner, 'The Moran Group Incorporated');
+      expect(results.last.name, 'Rice');
+      expect(results.last.brandOwner, isNull);
+      expect(results.last.macros.kcal, 0);
+    });
+
+    test('espera más que el timeout de 5 s del proxy hacia USDA', () {
+      final repo = FoodsApiRepository(get: (_) async => _json([], 200));
+      expect(repo.timeout, greaterThan(const Duration(seconds: 5)));
+    });
+
     // 400: q vacío o > 120; 503: USDA_UNAVAILABLE (timeout, cuota, sin key).
     for (final status in [400, 404, 429, 500, 503]) {
       test('HTTP $status lanza FoodSearchUnavailable', () async {

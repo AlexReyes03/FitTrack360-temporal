@@ -50,16 +50,45 @@ class FoodSearchViewModel extends ChangeNotifier {
 
   Macros get selectedMacros => _selected?.forPortion(_portionG) ?? Macros.zero;
 
+  /// Término de la última búsqueda lanzada (o pendiente de debounce).
+  String _term = '';
+
   void onQueryChanged(String query) {
-    _debounce?.cancel();
     final term = query.trim();
+    // Agregar un espacio al final no repite la búsqueda ni borra lo elegido.
+    if (term == _term) return;
+    _debounce?.cancel();
+    _term = term;
+    // Una respuesta en vuelo de un término anterior ya no debe pintarse.
+    _requestId++;
+    // El alimento elegido pertenece a la búsqueda anterior: sin esto, la
+    // porción y «Agregar» seguían visibles para un alimento que ya no está
+    // en la lista.
+    _selected = null;
     if (term.length < minQueryLength) {
-      _requestId++;
       _results = null;
       _notify();
       return;
     }
     _debounce = Timer(debounceDuration, () => _search(term));
+    _notify();
+  }
+
+  /// Busca ya, sin esperar el debounce (tecla «Buscar» del teclado).
+  void searchNow(String query) {
+    final term = query.trim();
+    if (term.length < minQueryLength) return;
+    _debounce?.cancel();
+    _term = term;
+    _selected = null;
+    _search(term);
+  }
+
+  /// Repite la última búsqueda (error, timeout o sin conexión).
+  void retry() {
+    if (_term.length < minQueryLength) return;
+    _debounce?.cancel();
+    _search(_term);
   }
 
   Future<void> _search(String term) async {

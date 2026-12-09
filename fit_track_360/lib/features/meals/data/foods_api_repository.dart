@@ -18,13 +18,16 @@ import 'meals_api_repository.dart';
 class FoodsApiRepository implements FoodSearchRepository {
   FoodsApiRepository({
     required this._get,
-    this.timeout = const Duration(seconds: 5),
+    this.timeout = const Duration(seconds: 10),
   });
 
   factory FoodsApiRepository.fromClient(ApiClient client) =>
       FoodsApiRepository(get: client.get);
 
   final GetRequest _get;
+
+  /// Mayor que el timeout de 5 s del proxy hacia USDA: si USDA tarda, el
+  /// proxy alcanza a responder (503) antes de que la app corte por su cuenta.
   final Duration timeout;
 
   @override
@@ -38,9 +41,11 @@ class FoodsApiRepository implements FoodSearchRepository {
       final body = jsonDecode(utf8.decode(response.bodyBytes));
       final items = body is Map<String, dynamic> ? body['items'] : body;
       if (items is! List) throw const FoodSearchUnavailableException();
-      return items
-          .map((item) => _fromJson(item as Map<String, dynamic>))
-          .toList();
+      // Un elemento malformado se omite en vez de tirar toda la búsqueda.
+      return [
+        for (final item in items)
+          if (item is Map<String, dynamic>) _fromJson(item),
+      ];
     } on SessionExpiredException {
       rethrow;
     } on FoodSearchUnavailableException {
@@ -51,17 +56,31 @@ class FoodsApiRepository implements FoodSearchRepository {
   }
 
   static FoodItem _fromJson(Map<String, dynamic> json) {
-    double n(String key) => (json[key] as num?)?.toDouble() ?? 0;
+    double n(String key) {
+      final value = json[key];
+      return value is num && value.isFinite && value >= 0
+          ? value.toDouble()
+          : 0;
+    }
+
+    String? text(String key) {
+      final value = json[key];
+      return value is String && value.trim().isNotEmpty ? value.trim() : null;
+    }
+
+    final serving = json['servingG'];
+    final fdcId = json['fdcId'];
     return FoodItem(
-      fdcId: (json['fdcId'] as num?)?.toInt(),
-      name: (json['description'] ?? json['name'] ?? 'Sin nombre') as String,
-      baseServingG: (json['servingG'] as num?)?.toDouble() ?? 100,
+      fdcId: fdcId is num ? fdcId.toInt() : null,
+      name: text('description') ?? text('name') ?? 'Sin nombre',
+      baseServingG: serving is num && serving > 0 ? serving.toDouble() : 100,
       macros: Macros(
         kcal: n('kcal'),
         proteinG: n('proteinG'),
         carbsG: n('carbsG'),
         fatG: n('fatG'),
       ),
+      brandOwner: text('brandOwner'),
     );
   }
 }

@@ -114,6 +114,107 @@ describe('UsdaFoodService', () => {
     });
   });
 
+  it('usa la energía Atwater si el alimento Foundation no trae el 1008', async () => {
+    const http: UsdaHttpClient = {
+      get: () =>
+        Promise.resolve(
+          jsonResponse({
+            foods: [
+              {
+                fdcId: 2646170,
+                dataType: 'Foundation',
+                description: 'Chicken, breast, boneless, skinless, raw',
+                foodNutrients: [
+                  { nutrientId: 1004, nutrientNumber: '204', value: 1.93 },
+                  { nutrientId: 1003, nutrientNumber: '203', value: 22.5 },
+                  { nutrientId: 1005, nutrientNumber: '205', value: 0 },
+                  { nutrientId: 2047, nutrientNumber: '957', value: 106 },
+                  { nutrientId: 2048, nutrientNumber: '958', value: 112 },
+                ],
+              },
+              {
+                fdcId: 2779253,
+                dataType: 'Foundation',
+                description: 'Oats, puffed',
+                foodNutrients: [
+                  { nutrientId: 2047, nutrientNumber: '957', value: 402 },
+                  { nutrientId: 1003, nutrientNumber: '203', value: 14.6 },
+                  { nutrientId: 1050, nutrientNumber: '205.2', value: 70.6 },
+                  { nutrientId: 1085, nutrientNumber: '298', value: 6.85 },
+                ],
+              },
+              {
+                fdcId: 3,
+                description: 'Solo kJ',
+                foodNutrients: [{ nutrientId: 1062, value: 418.4 }],
+              },
+            ],
+          }),
+        ),
+    };
+    const service = new UsdaFoodService(configWith(API_KEY), http);
+
+    const items = await service.search('chicken');
+
+    expect(items.map((item) => item.kcal)).toEqual([112, 402, 100]);
+    expect(items[1]).toMatchObject({
+      proteinG: 14.6,
+      carbsG: 70.6,
+      fatG: 6.85,
+    });
+  });
+
+  it('pone los alimentos genéricos antes que los de marca', async () => {
+    const food = (fdcId: number, dataType: string) => ({
+      fdcId,
+      dataType,
+      description: `Food ${fdcId}`,
+      foodNutrients: [],
+    });
+    const http: UsdaHttpClient = {
+      get: () =>
+        Promise.resolve(
+          jsonResponse({
+            foods: [
+              food(1, 'Branded'),
+              food(2, 'Branded'),
+              food(3, 'Foundation'),
+              food(4, 'Survey (FNDDS)'),
+              food(5, 'Branded'),
+              food(6, 'SR Legacy'),
+            ],
+          }),
+        ),
+    };
+    const service = new UsdaFoodService(configWith(API_KEY), http);
+
+    const items = await service.search('food');
+
+    expect(items.map((item) => item.fdcId)).toEqual([3, 4, 6, 1, 2, 5]);
+  });
+
+  it.each([
+    ['pollo', 'chicken'],
+    ['Pechuga de pollo', 'breast chicken'],
+    ['plátano', 'banana'],
+    ['arroz blanco cocido', 'rice white cooked'],
+    ['tinga de pollo', 'tinga de pollo'],
+    ['oats', 'oats'],
+  ])('manda a USDA «%s» como «%s»', async (query, expected) => {
+    const calls: URL[] = [];
+    const http: UsdaHttpClient = {
+      get: (url) => {
+        calls.push(url);
+        return Promise.resolve(jsonResponse({ foods: [] }));
+      },
+    };
+    const service = new UsdaFoodService(configWith(API_KEY), http);
+
+    await service.search(query);
+
+    expect(calls[0]?.searchParams.get('query')).toBe(expected);
+  });
+
   it('devuelve lista vacía si USDA no trae alimentos', async () => {
     const http: UsdaHttpClient = {
       get: () => Promise.resolve(jsonResponse({ foods: [] })),

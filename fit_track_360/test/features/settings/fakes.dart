@@ -234,6 +234,13 @@ class FakeReminderService implements ReminderService {
   int cancelled = 0;
   int settingsOpened = 0;
 
+  /// Si no es null, [scheduleDaily] falla con este error (p. ej. el plugin
+  /// no pudo programar el aviso).
+  Object? scheduleError;
+
+  /// true mientras haya un aviso diario programado.
+  bool isScheduled = false;
+
   @override
   Future<bool> isSupported() async => supported;
 
@@ -253,10 +260,15 @@ class FakeReminderService implements ReminderService {
   @override
   Future<void> scheduleDaily({required int hour, required int minute}) async {
     scheduled++;
+    if (scheduleError != null) throw scheduleError!;
+    isScheduled = true;
   }
 
   @override
-  Future<void> cancel() async => cancelled++;
+  Future<void> cancel() async {
+    cancelled++;
+    isScheduled = false;
+  }
 
   @override
   Future<void> openSystemSettings() async => settingsOpened++;

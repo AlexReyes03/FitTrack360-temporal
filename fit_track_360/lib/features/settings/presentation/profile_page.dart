@@ -268,7 +268,8 @@ class _ProfilePageState extends State<ProfilePage> with WidgetsBindingObserver {
   }
 
   /// P3: pantalla previa antes del diálogo del sistema, solo si el sistema va
-  /// a preguntar. Con «Ahora no» el interruptor sigue apagado.
+  /// a preguntar. Con «Ahora no» el interruptor sigue apagado. Al quedar
+  /// programado o cancelado, se confirma con un aviso efímero.
   Future<void> _setReminder(bool enabled) async {
     if (enabled) {
       final status = await _vm.reminderPermissionStatus();
@@ -281,7 +282,13 @@ class _ProfilePageState extends State<ProfilePage> with WidgetsBindingObserver {
         if (!accepted || !mounted) return;
       }
     }
-    await _vm.setReminder(enabled);
+    final confirmation = await _vm.setReminder(enabled);
+    if (confirmation == null || !mounted) return;
+    showAppSnackBar(
+      context,
+      message: confirmation,
+      variant: StatusBannerVariant.success,
+    );
   }
 
   /// O1: explica qué se usa antes de que el sistema pida Face ID o la huella.

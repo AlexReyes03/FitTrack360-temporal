@@ -66,6 +66,9 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppSnackBar(
       key: ValueKey('app-snack-bar-${variant.name}'),
       duration: duration,
       persist: persist,
+      // El margen solo es válido con avisos flotantes; el tema de la app ya
+      // los define así, pero se fija aquí para no depender de él.
+      behavior: obstruction > 0 ? SnackBarBehavior.floating : null,
       margin: obstruction > 0
           ? EdgeInsets.fromLTRB(
               AppSpacing.base,

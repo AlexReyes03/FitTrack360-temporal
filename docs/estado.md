@@ -1,6 +1,6 @@
 # Estado del proyecto — FitTrack360
 
-> **Última actualización:** 2026-12-03 · **Actualizó:** Daniela Carrate (release 1.0.0: artefactos firmados desde `main` b6824d2; antes, barra de pestañas #357, QA-16 #355, PERM-01 #344, O7 #348, REL-01 #343, DEF-01 #345, QA-15 #342, NUBE-01 #347, QA-12 #336, QA-14 #338 y QA-13 #337)
+> **Última actualización:** 2026-12-09 · **Actualizó:** Daniela Carrate (confirmación del recordatorio diario en PR; release 1.0.0: artefactos firmados desde `main` b6824d2; antes, barra de pestañas #357, QA-16 #355, PERM-01 #344, O7 #348, REL-01 #343, DEF-01 #345, QA-15 #342, NUBE-01 #347, QA-12 #336, QA-14 #338 y QA-13 #337)
 > Actualiza la fecha y tu nombre cada vez que edites. Describe solo lo que está en `main` o en un PR abierto; no adelantes avance.
 
 ## Qué hay
@@ -37,6 +37,8 @@ Integrado en `main` (QA-14, #338, PR #340):
 
 - Catálogo de ejercicios: `GET /api/v1/exercises` ordena por defecto por nombre y desempata por id en todas las páginas (`sort=name`); antes el orden por defecto era el id y el listado de la app no salía alfabético (H-13 de QA7).
 - Accesibilidad (H-19 de QA7): tarjetas del historial como un solo botón con resumen, selectores con estado «seleccionado» (rasgo de iOS; el volcado `orca emulator ax` no muestra rasgos), «Continuar con Google» una sola vez, fondos de diálogos y hojas anunciados «Cerrar» desde `FitTrackMaterialLocalizations`, imagen del ejercicio con su nombre y aviso de privacidad en lenguaje claro (misma versión 2, `docs/copy/aviso-privacidad.md`).
+
+En PR abierto (rama `feat/confirmacion-recordatorios`): «Recordatorio diario» en Perfil confirma con un aviso efímero al activarlo («Recordatorio diario activado a las 20:00.») y al desactivarlo («Recordatorio diario desactivado.»); si el sistema no programa el aviso, el interruptor vuelve a apagado, se guarda así y se explica; al apagarlo, el aviso se cancela solo si la preferencia se guardó. Sin permiso sigue la degradación de P3 (activo dentro de la app).
 
 En PR abierto: ver la lista de PRs del repositorio (incluye esta actualización de Nube / hosting cuando se abra).
 

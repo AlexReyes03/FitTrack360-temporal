@@ -5,7 +5,7 @@ import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 export class FoodSearchQueryDto {
   @ApiProperty({
     description:
-      'Término de búsqueda contra USDA FoodData Central. El catálogo está en inglés. Vacío o mayor a 120 caracteres responde 400 y Flutter abre captura manual.',
+      'Término de búsqueda contra USDA FoodData Central. El catálogo está en inglés; los términos comunes en español (pollo, huevo, manzana…) se traducen. Vacío o mayor a 120 caracteres responde 400 y Flutter abre captura manual.',
     example: 'oats',
     maxLength: 120,
   })

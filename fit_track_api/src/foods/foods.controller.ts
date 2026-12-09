@@ -28,12 +28,13 @@ export class FoodsController {
   @ApiOperation({
     summary: 'Busca alimentos en USDA FDC mediante el proxy',
     description:
-      'Llama a USDA FoodData Central con timeout de 5 s y devuelve como máximo 20 alimentos con kcal, proteína, carbohidratos y grasa por 100 g. Si USDA no responde, la key no está configurada o la petición no es válida, la respuesta no es 200 y Flutter abre captura manual. La API key no sale en esta respuesta.',
+      'Llama a USDA FoodData Central con timeout de 5 s y devuelve como máximo 20 alimentos con kcal, proteína, carbohidratos y grasa por 100 g (genéricos primero, luego de marca). Si todas las palabras del término están en el glosario español→inglés (pollo, huevo, manzana…), se busca la traducción. Si USDA no responde, la key no está configurada o la petición no es válida, la respuesta no es 200 y Flutter abre captura manual. La API key no sale en esta respuesta.',
   })
   @ApiQuery({
     name: 'q',
     required: true,
-    description: 'Término de búsqueda (1 a 120 caracteres)',
+    description:
+      'Término de búsqueda (1 a 120 caracteres), en inglés o con palabras comunes en español',
     example: 'oats',
   })
   @ApiOkResponse({

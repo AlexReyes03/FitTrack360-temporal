@@ -7,6 +7,7 @@ import {
   USDA_SEARCH_PAGE_SIZE,
   UsdaHttpClient,
 } from './usda-http.client';
+import { toUsdaQuery } from './spanish-food-terms';
 
 export const USDA_UNAVAILABLE_CODE = 'USDA_UNAVAILABLE';
 export const USDA_UNAVAILABLE_MESSAGE =
@@ -22,6 +23,7 @@ interface UsdaNutrientRaw {
 interface UsdaFoodRaw {
   fdcId?: unknown;
   description?: unknown;
+  dataType?: unknown;
   brandOwner?: unknown;
   foodNutrients?: UsdaNutrientRaw[];
 }
@@ -30,12 +32,46 @@ interface UsdaSearchRaw {
   foods?: unknown;
 }
 
-const NUTRIENT = {
-  kcal: { id: 1008, number: '208' },
-  proteinG: { id: 1003, number: '203' },
-  fatG: { id: 1004, number: '204' },
-  carbsG: { id: 1005, number: '205' },
-} as const;
+interface NutrientKey {
+  id: number;
+  number: string;
+  /** Factor para llevar el valor a la unidad del DTO (kJ → kcal). */
+  factor?: number;
+}
+
+/**
+ * Candidatos por macro, en orden de preferencia. Los alimentos Foundation
+ * (p. ej. «Chicken, breast, boneless, skinless, raw») no traen el 1008: su
+ * energía viene como Atwater específico (2048) o general (2047). Sin estos
+ * respaldos la app registraba 0 kcal.
+ */
+const NUTRIENT: Record<
+  'kcal' | 'proteinG' | 'carbsG' | 'fatG',
+  readonly NutrientKey[]
+> = {
+  kcal: [
+    { id: 1008, number: '208' },
+    { id: 2048, number: '958' },
+    { id: 2047, number: '957' },
+    { id: 1062, number: '268', factor: 1 / 4.184 },
+  ],
+  proteinG: [{ id: 1003, number: '203' }],
+  fatG: [
+    { id: 1004, number: '204' },
+    { id: 1085, number: '298' },
+  ],
+  carbsG: [
+    { id: 1005, number: '205' },
+    { id: 1050, number: '205.2' },
+  ],
+};
+
+/**
+ * Los genéricos (Foundation, SR Legacy, FNDDS) van antes que los de marca:
+ * para «chicken breast» USDA pone primero diez «CHICKEN BREAST» de marca
+ * indistinguibles entre sí.
+ */
+const BRANDED_DATA_TYPE = 'Branded';
 
 @Injectable()
 export class UsdaFoodService {
@@ -56,7 +92,7 @@ export class UsdaFoodService {
     }
 
     const url = new URL(USDA_SEARCH_ENDPOINT);
-    url.searchParams.set('query', trimmed);
+    url.searchParams.set('query', toUsdaQuery(trimmed));
     url.searchParams.set('pageSize', String(USDA_SEARCH_PAGE_SIZE));
     url.searchParams.set('api_key', apiKey);
 
@@ -92,12 +128,15 @@ function normalizeFoods(payload: UsdaSearchRaw): FoodItemDto[] {
   if (!Array.isArray(payload.foods)) {
     return [];
   }
-  const items: FoodItemDto[] = [];
+  const generic: FoodItemDto[] = [];
+  const branded: FoodItemDto[] = [];
   for (const food of payload.foods) {
     const item = normalizeFood(food);
-    if (item) items.push(item);
+    if (!item) continue;
+    const dataType = (food as UsdaFoodRaw).dataType;
+    (dataType === BRANDED_DATA_TYPE ? branded : generic).push(item);
   }
-  return items;
+  return [...generic, ...branded];
 }
 
 function normalizeFood(food: unknown): FoodItemDto | null {
@@ -119,18 +158,10 @@ function normalizeFood(food: unknown): FoodItemDto | null {
     description: label,
     name: label,
     servingG: 100,
-    kcal: nutrientAmount(nutrients, NUTRIENT.kcal.id, NUTRIENT.kcal.number),
-    proteinG: nutrientAmount(
-      nutrients,
-      NUTRIENT.proteinG.id,
-      NUTRIENT.proteinG.number,
-    ),
-    carbsG: nutrientAmount(
-      nutrients,
-      NUTRIENT.carbsG.id,
-      NUTRIENT.carbsG.number,
-    ),
-    fatG: nutrientAmount(nutrients, NUTRIENT.fatG.id, NUTRIENT.fatG.number),
+    kcal: nutrientAmount(nutrients, NUTRIENT.kcal),
+    proteinG: nutrientAmount(nutrients, NUTRIENT.proteinG),
+    carbsG: nutrientAmount(nutrients, NUTRIENT.carbsG),
+    fatG: nutrientAmount(nutrients, NUTRIENT.fatG),
     ...(brandOwner ? { brandOwner } : {}),
   };
 }
@@ -156,17 +187,19 @@ function readBrand(value: unknown): string | null {
   return null;
 }
 
+/** Primer candidato con valor válido; 0 si ninguno lo trae. */
 function nutrientAmount(
   nutrients: UsdaNutrientRaw[],
-  id: number,
-  number: string,
+  candidates: readonly NutrientKey[],
 ): number {
-  const byId = nutrients.find((nutrient) => nutrient.nutrientId === id);
-  const match =
-    byId ?? nutrients.find((nutrient) => nutrient.nutrientNumber === number);
-  const raw = match?.value ?? match?.amount;
-  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0) {
-    return 0;
+  for (const { id, number, factor = 1 } of candidates) {
+    const match =
+      nutrients.find((nutrient) => nutrient.nutrientId === id) ??
+      nutrients.find((nutrient) => nutrient.nutrientNumber === number);
+    const raw = match?.value ?? match?.amount;
+    if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0) {
+      return Math.round(raw * factor * 100) / 100;
+    }
   }
-  return Math.round(raw * 100) / 100;
+  return 0;
 }

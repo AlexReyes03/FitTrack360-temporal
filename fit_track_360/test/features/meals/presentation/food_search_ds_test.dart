@@ -139,6 +139,54 @@ void main() {
     expect(find.byKey(const Key('manual-name')), findsOneWidget);
   });
 
+  testWidgets('con la búsqueda caída «Reintentar» repite la búsqueda', (
+    tester,
+  ) async {
+    final foods = _GatedFoods()..error = const FoodSearchUnavailableException();
+    await _pump(tester, foods);
+
+    await _search(tester, 'oats');
+    await tester.pumpAndSettle();
+    expect(find.byType(RemoteErrorView), findsOneWidget);
+
+    foods
+      ..error = null
+      ..results = const [_oats];
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RemoteErrorView), findsNothing);
+    expect(find.text('Oats'), findsOneWidget);
+  });
+
+  testWidgets('muestra la marca y el alimento elegido junto a la porción', (
+    tester,
+  ) async {
+    const branded = FoodItem(
+      fdcId: 2,
+      name: 'OATS',
+      baseServingG: 100,
+      macros: Macros(kcal: 375, proteinG: 12.5, carbsG: 67.5, fatG: 6.25),
+      brandOwner: 'The Moran Group Incorporated',
+    );
+    await _pump(tester, _GatedFoods()..results = const [_oats, branded]);
+
+    await _search(tester, 'oats');
+    await tester.pumpAndSettle();
+    expect(find.text('The Moran Group Incorporated'), findsOneWidget);
+    expect(find.byKey(const Key('food-selected')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('food-result-2')));
+    await tester.pumpAndSettle();
+    expect(find.text('Elegiste: OATS'), findsOneWidget);
+
+    // Un término nuevo quita la selección y la porción.
+    await _search(tester, 'oatmeal');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('food-selected')), findsNothing);
+    expect(find.byKey(const Key('food-portion')), findsNothing);
+  });
+
   testWidgets('cada resultado es un botón con estado de selección', (
     tester,
   ) async {

@@ -394,6 +394,76 @@ void main() {
       vm.dispose();
     });
 
+    testWidgets(
+      'una respuesta vieja no pisa la búsqueda nueva (escribir durante el debounce)',
+      (tester) async {
+        final repo = FakeFoodSearchRepository()
+          ..gates['oats'] = Completer<List<FoodItem>>()
+          ..results = const [_rice];
+        final vm = FoodSearchViewModel(repo);
+
+        vm.onQueryChanged('oats');
+        await tester.pump(FoodSearchViewModel.debounceDuration);
+        expect(vm.results, isA<AsyncLoading<List<FoodItem>>>());
+
+        // El usuario cambia el término; «oats» responde antes del debounce.
+        vm.onQueryChanged('rice');
+        repo.gates['oats']!.complete(const [_oats]);
+        await tester.pump();
+        expect(vm.results, isNot(isA<AsyncData<List<FoodItem>>>()));
+
+        await tester.pump(FoodSearchViewModel.debounceDuration);
+        expect(repo.queries, ['oats', 'rice']);
+        expect((vm.results! as AsyncData<List<FoodItem>>).data, [_rice]);
+        vm.dispose();
+      },
+    );
+
+    testWidgets('cambiar el término quita el alimento elegido', (tester) async {
+      final repo = FakeFoodSearchRepository()..results = const [_oats];
+      final vm = FoodSearchViewModel(repo);
+      vm.onQueryChanged('oats');
+      await tester.pump(FoodSearchViewModel.debounceDuration);
+      vm.select(_oats);
+
+      // Un espacio al final no es un término nuevo.
+      vm.onQueryChanged('oats ');
+      await tester.pump(FoodSearchViewModel.debounceDuration);
+      expect(vm.selected, _oats);
+      expect(repo.queries, ['oats']);
+
+      vm.onQueryChanged('oatmeal');
+      expect(vm.selected, isNull);
+      expect(vm.buildEntry(_today), isNull);
+      await tester.pump(FoodSearchViewModel.debounceDuration);
+      vm.dispose();
+    });
+
+    testWidgets('retry repite la búsqueda y searchNow no espera el debounce', (
+      tester,
+    ) async {
+      final repo = FakeFoodSearchRepository()
+        ..error = const FoodSearchUnavailableException();
+      final vm = FoodSearchViewModel(repo);
+
+      vm.onQueryChanged('oats');
+      await tester.pump(FoodSearchViewModel.debounceDuration);
+      expect(vm.results, isA<AsyncError<List<FoodItem>>>());
+
+      repo
+        ..error = null
+        ..results = const [_oats];
+      vm.retry();
+      await tester.pump();
+      expect(repo.queries, ['oats', 'oats']);
+      expect(vm.results, isA<AsyncData<List<FoodItem>>>());
+
+      vm.searchNow(' rice ');
+      await tester.pump();
+      expect(repo.queries, ['oats', 'oats', 'rice']);
+      vm.dispose();
+    });
+
     test('con resultados no ofrece captura manual por defecto', () {
       final vm = FoodSearchViewModel(FakeFoodSearchRepository());
       expect(vm.offersManualCapture, isFalse);

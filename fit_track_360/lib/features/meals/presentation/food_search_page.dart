@@ -244,7 +244,7 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
       children: [
         OfflineBanner(
           service: widget.connectivityService,
-          onRetry: () => _viewModel.onQueryChanged(_query.text),
+          onRetry: _viewModel.retry,
         ),
         Text('Comida de destino', style: AppTypography.body),
         const SizedBox(height: AppSpacing.xs),
@@ -284,13 +284,18 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
         key: const Key('food-search'),
         controller: _query,
         label: 'Búsqueda',
-        hint: 'En inglés, por ejemplo «oats»',
+        hint: 'Por ejemplo «avena» u «oats»',
         textInputAction: TextInputAction.search,
         autocorrect: false,
         onChanged: _viewModel.onQueryChanged,
+        onSubmitted: _viewModel.searchNow,
       ),
       const SizedBox(height: AppSpacing.xs),
-      Text('USDA registra los alimentos en inglés.', style: secondary),
+      Text(
+        'USDA registra los alimentos en inglés; los nombres comunes en '
+        'español se traducen. Si no aparece, búscalo en inglés.',
+        style: secondary,
+      ),
       const SizedBox(height: AppSpacing.sm),
       if (_viewModel.results case final results?)
         results.when(
@@ -306,11 +311,13 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
             ],
           ),
           error: (_, _) => _fallback(
-            const RemoteErrorView(
+            RemoteErrorView(
               compact: true,
               icon: Icons.cloud_off_rounded,
               title: 'La búsqueda no está disponible',
-              message: '¿Quieres capturarlo a mano?',
+              message: 'Reintenta o captúralo a mano.',
+              onRetry: _viewModel.retry,
+              retrySemanticLabel: 'Reintentar búsqueda de alimentos',
             ),
           ),
           empty: () => _fallback(
@@ -324,6 +331,13 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
         ),
       if (selected != null) ...[
         const SizedBox(height: AppSpacing.sm),
+        // Con 20 resultados el elegido puede quedar fuera de la vista.
+        Text(
+          'Elegiste: ${selected.name}',
+          key: const Key('food-selected'),
+          style: AppTypography.body,
+        ),
+        const SizedBox(height: AppSpacing.xs),
         DsTextField(
           key: const Key('food-portion'),
           controller: _portion,
@@ -372,6 +386,8 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(food.name, style: AppTypography.body),
+                      if (food.brandOwner case final brand?)
+                        Text(brand, style: secondary),
                       Text(
                         '${formatAmount(food.baseServingG)} g · '
                         '${formatMacros(food.macros)}',

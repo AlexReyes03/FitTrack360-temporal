@@ -97,9 +97,15 @@ class FakeFoodSearchRepository implements FoodSearchRepository {
   List<FoodItem> results = const [];
   Object? error;
 
+  /// Si hay un Completer para el término, la búsqueda espera a que se
+  /// complete (pruebas de respuestas fuera de orden).
+  final Map<String, Completer<List<FoodItem>>> gates = {};
+
   @override
   Future<List<FoodItem>> search(String query) async {
     queries.add(query);
+    final gate = gates[query];
+    if (gate != null) return gate.future;
     if (error != null) throw error!;
     return results;
   }

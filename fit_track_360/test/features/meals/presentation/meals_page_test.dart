@@ -191,7 +191,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('La búsqueda no está disponible'), findsOneWidget);
-    expect(find.text('¿Quieres capturarlo a mano?'), findsOneWidget);
+    expect(find.text('Reintenta o captúralo a mano.'), findsOneWidget);
     // Regresión: con el aviso visible había dos botones «Captura manual».
     expect(find.text('Captura manual'), findsOneWidget);
     await tester.tap(find.byKey(const Key('open-manual')));

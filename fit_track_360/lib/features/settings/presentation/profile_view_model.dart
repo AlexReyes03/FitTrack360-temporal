@@ -24,6 +24,20 @@ const reminderPermanentlyDeniedMessage =
     'Las notificaciones de FitTrack360 están apagadas en el sistema. El '
     'recordatorio queda activo dentro de la app (en Inicio, a partir de las '
     '20:00); para recibirlo como notificación, actívalas en los ajustes.';
+const reminderDisabledMessage = 'Recordatorio diario desactivado.';
+const reminderScheduleFailedMessage =
+    'No se pudo programar el recordatorio diario. Sigue desactivado; intenta '
+    'de nuevo.';
+
+/// Confirmación al activar el recordatorio, con la hora en que se programó.
+String reminderEnabledMessage() =>
+    'Recordatorio diario activado a las ${reminderTimeLabel()}.';
+
+/// Hora del recordatorio en formato de 24 horas («20:00»).
+String reminderTimeLabel() =>
+    '${reminderHour.toString().padLeft(2, '0')}:'
+    '${reminderMinute.toString().padLeft(2, '0')}';
+
 const biometricFailedMessage =
     'No se pudo verificar tu identidad. La confirmación con biometría sigue '
     'desactivada; puedes confirmar como siempre.';
@@ -204,7 +218,7 @@ class ProfileViewModel extends ChangeNotifier {
       showOpenSettings = false;
       if (before != ReminderPermission.granted &&
           (profile?.preferences.notificationsEnabled ?? false)) {
-        await _scheduleReminder();
+        await _tryScheduleReminder();
       }
     }
     if (biometricAvailable) showBiometricSettings = false;
@@ -229,17 +243,6 @@ class ProfileViewModel extends ChangeNotifier {
       return await _biometrics.availability();
     } catch (_) {
       return BiometricAvailability.unsupported;
-    }
-  }
-
-  Future<void> _scheduleReminder() async {
-    try {
-      await _reminders.scheduleDaily(
-        hour: reminderHour,
-        minute: reminderMinute,
-      );
-    } catch (_) {
-      // Sin plugin el recordatorio sigue dentro de la app.
     }
   }
 
@@ -337,14 +340,20 @@ class ProfileViewModel extends ChangeNotifier {
   }
 
   /// Guarda una preferencia al instante y avisa en su sección.
-  Future<bool> _savePreferences(UserPreferences preferences) async {
+  ///
+  /// Con [confirm] en false no se muestra «Preferencia guardada.» porque
+  /// quien llama confirma el cambio con su propio texto.
+  Future<bool> _savePreferences(
+    UserPreferences preferences, {
+    bool confirm = true,
+  }) async {
     if (updatingPreferences) return false;
     _setFeedback(preferences: null);
     updatingPreferences = true;
     _notify();
     final result = await _patch(ProfileUpdate(preferences: preferences));
     updatingPreferences = false;
-    if (result == _PatchResult.ok) {
+    if (result == _PatchResult.ok && confirm) {
       _setFeedback(
         preferences: const ProfileFeedback.success(preferenceSavedMessage),
       );
@@ -390,55 +399,117 @@ class ProfileViewModel extends ChangeNotifier {
     dataFeedback = apply(data, dataFeedback);
   }
 
-  /// P3: pedir permiso al activar; revertir si se niega. Se guarda al
-  /// instante, como el resto de preferencias.
-  Future<void> setReminder(bool enabled) async {
+  /// P3: pedir permiso al activar y guardar al instante, como el resto de
+  /// preferencias.
+  ///
+  /// Devuelve el texto de confirmación que la vista muestra como aviso
+  /// efímero cuando el cambio quedó guardado y aplicado en el sistema
+  /// (programado o cancelado); null si no hay nada que confirmar (permiso
+  /// negado, fallo al guardar o al programar), en cuyo caso el aviso queda en
+  /// la sección de preferencias.
+  Future<String?> setReminder(bool enabled) async {
     final current = profile;
-    if (current == null || !reminderSupported || updatingPreferences) return;
+    if (current == null || !reminderSupported || updatingPreferences) {
+      return null;
+    }
     _setFeedback(preferences: null);
     showOpenSettings = false;
     if (!enabled) {
-      await _reminders.cancel();
-      await _savePreferences(
+      final saved = await _savePreferences(
         current.preferences.copyWith(notificationsEnabled: false),
+        confirm: false,
       );
+      // Si no se guardó, el interruptor sigue encendido y el aviso programado
+      // se conserva para que pantalla y sistema coincidan.
+      if (!saved) return null;
+      await _cancelReminder();
       await _revokePush();
       _notify();
-      return;
+      return reminderDisabledMessage;
     }
-    final permission = await _reminders.requestPermission();
+    final ReminderPermission permission;
+    try {
+      permission = await _reminders.requestPermission();
+    } catch (_) {
+      _setFeedback(
+        preferences: const ProfileFeedback.error(reminderScheduleFailedMessage),
+      );
+      _notify();
+      return null;
+    }
     reminderPermission = permission;
     // Con o sin permiso el recordatorio queda activo: sin permiso se muestra
     // dentro de la app (Inicio), que es la degradación de P3.
     final saved = await _savePreferences(
       current.preferences.copyWith(notificationsEnabled: true),
+      confirm: false,
     );
+    if (!saved) {
+      _notify();
+      return null;
+    }
     switch (permission) {
       case ReminderPermission.granted:
-        await _scheduleReminder();
-        if (saved) {
-          await _syncPush(
-            notificationsEnabled: true,
-            requestPermissionIfNeeded: true,
-          );
+        if (!await _tryScheduleReminder()) {
+          await _revertReminder(current.preferences);
+          _notify();
+          return null;
         }
+        await _syncPush(
+          notificationsEnabled: true,
+          requestPermissionIfNeeded: true,
+        );
+        _notify();
+        return reminderEnabledMessage();
       case ReminderPermission.denied:
-        if (saved) {
-          _setFeedback(
-            preferences: const ProfileFeedback.warning(reminderDeniedMessage),
-          );
-        }
+        _setFeedback(
+          preferences: const ProfileFeedback.warning(reminderDeniedMessage),
+        );
       case ReminderPermission.permanentlyDenied:
-        if (saved) {
-          _setFeedback(
-            preferences: const ProfileFeedback.warning(
-              reminderPermanentlyDeniedMessage,
-            ),
-          );
-          showOpenSettings = true;
-        }
+        _setFeedback(
+          preferences: const ProfileFeedback.warning(
+            reminderPermanentlyDeniedMessage,
+          ),
+        );
+        showOpenSettings = true;
     }
     _notify();
+    return null;
+  }
+
+  /// Programa el aviso diario; false si el sistema no lo aceptó.
+  Future<bool> _tryScheduleReminder() async {
+    try {
+      await _reminders.scheduleDaily(
+        hour: reminderHour,
+        minute: reminderMinute,
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _cancelReminder() async {
+    try {
+      await _reminders.cancel();
+    } catch (_) {
+      // Sin plugin no hay aviso programado que cancelar.
+    }
+  }
+
+  /// El aviso no se pudo programar: el interruptor vuelve a apagado y se
+  /// guarda así, para que al reabrir Perfil coincida con lo que se ve.
+  Future<void> _revertReminder(UserPreferences previous) async {
+    await _cancelReminder();
+    await _patch(
+      ProfileUpdate(
+        preferences: previous.copyWith(notificationsEnabled: false),
+      ),
+    );
+    _setFeedback(
+      preferences: const ProfileFeedback.error(reminderScheduleFailedMessage),
+    );
   }
 
   Future<void> openSystemSettings() => _reminders.openSystemSettings();

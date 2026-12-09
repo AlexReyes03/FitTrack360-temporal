@@ -303,6 +303,11 @@ void main() {
       expect(deps.reminders.scheduled, 1);
       expect(deps.repository.profile!.preferences.notificationsEnabled, isTrue);
       expect(_switch(tester, 'reminder-switch').value, isTrue);
+      expect(
+        find.text('Recordatorio diario activado a las 20:00.'),
+        findsOneWidget,
+      );
+      expect(find.text(preferenceSavedMessage), findsNothing);
     });
 
     testWidgets('ya concedido: no repite la pantalla previa', (tester) async {
@@ -348,6 +353,7 @@ void main() {
       );
       expect(find.text('Abrir ajustes'), findsNothing);
       expect(deps.reminders.scheduled, 0);
+      expect(find.textContaining('Recordatorio diario activado'), findsNothing);
       expect(deps.repository.profile!.preferences.notificationsEnabled, isTrue);
     });
 
@@ -419,6 +425,109 @@ void main() {
         find.byKey(const Key('profile-reminder-system-off')),
         findsNothing,
       );
+    });
+
+    testWidgets('al apagarlo confirma, cancela el aviso y lo guarda', (
+      tester,
+    ) async {
+      final deps = _Deps(
+        repository: FakeProfileRepository(
+          profile: sampleProfileWithNotifications(true),
+        ),
+      );
+      await _pump(tester, deps);
+      expect(_switch(tester, 'reminder-switch').value, isTrue);
+
+      await tester.tap(find.byKey(const Key('reminder-switch')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(GlassDialog), findsNothing);
+      expect(deps.reminders.cancelled, 1);
+      expect(
+        deps.repository.profile!.preferences.notificationsEnabled,
+        isFalse,
+      );
+      expect(_switch(tester, 'reminder-switch').value, isFalse);
+      expect(find.text(reminderDisabledMessage), findsOneWidget);
+    });
+
+    testWidgets('si no se guarda al apagarlo, sigue activo y programado', (
+      tester,
+    ) async {
+      final deps = _Deps(
+        repository: FakeProfileRepository(
+          profile: sampleProfileWithNotifications(true),
+        ),
+      );
+      deps.reminders.isScheduled = true;
+      await _pump(tester, deps);
+      deps.repository.updateError = Exception('500');
+
+      await tester.tap(find.byKey(const Key('reminder-switch')));
+      await tester.pumpAndSettle();
+
+      expect(_switch(tester, 'reminder-switch').value, isTrue);
+      expect(deps.reminders.cancelled, 0);
+      expect(deps.reminders.isScheduled, isTrue);
+      expect(find.text(preferenceFailedMessage), findsOneWidget);
+      expect(find.text(reminderDisabledMessage), findsNothing);
+    });
+
+    testWidgets('si no se puede programar, vuelve a apagado y lo explica', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      deps.reminders.scheduleError = Exception('plugin');
+      await _pump(tester, deps);
+
+      await tester.tap(find.byKey(const Key('reminder-switch')));
+      await tester.pumpAndSettle();
+
+      expect(_switch(tester, 'reminder-switch').value, isFalse);
+      expect(
+        deps.repository.profile!.preferences.notificationsEnabled,
+        isFalse,
+      );
+      expect(deps.reminders.isScheduled, isFalse);
+      expect(find.text(reminderScheduleFailedMessage), findsOneWidget);
+      expect(find.textContaining('Recordatorio diario activado'), findsNothing);
+    });
+
+    testWidgets('si no se guarda al activarlo, no programa ni confirma', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      await _pump(tester, deps);
+      deps.repository.updateError = Exception('500');
+
+      await tester.tap(find.byKey(const Key('reminder-switch')));
+      await tester.pumpAndSettle();
+
+      expect(_switch(tester, 'reminder-switch').value, isFalse);
+      expect(deps.reminders.scheduled, 0);
+      expect(find.text(preferenceFailedMessage), findsOneWidget);
+      expect(find.textContaining('Recordatorio diario activado'), findsNothing);
+    });
+
+    testWidgets('al reabrir Perfil el interruptor refleja lo guardado', (
+      tester,
+    ) async {
+      final deps = _Deps();
+      await _pump(tester, deps);
+      await tester.tap(find.byKey(const Key('reminder-switch')));
+      await tester.pumpAndSettle();
+      expect(_switch(tester, 'reminder-switch').value, isTrue);
+
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, deps);
+      expect(_switch(tester, 'reminder-switch').value, isTrue);
+
+      await tester.tap(find.byKey(const Key('reminder-switch')));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, deps);
+      expect(_switch(tester, 'reminder-switch').value, isFalse);
+      expect(deps.reminders.isScheduled, isFalse);
     });
 
     testWidgets('no soportado: la fila se degrada sin romper', (tester) async {
@@ -1300,12 +1409,15 @@ void main() {
 
       deps.repository.updateGate!.complete();
       await tester.pumpAndSettle();
+      // El recordatorio se confirma con un aviso efímero propio en vez de
+      // «Preferencia guardada.».
       expect(
-        find.descendant(
-          of: find.byKey(const Key('profile-preferences-feedback')),
-          matching: find.text(preferenceSavedMessage),
-        ),
+        find.text('Recordatorio diario activado a las 20:00.'),
         findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('profile-preferences-feedback')),
+        findsNothing,
       );
     });
 

@@ -282,6 +282,74 @@ void main() {
       expect(push.revokeCalls, 1);
     });
 
+    test(
+      'setReminder devuelve la confirmación con la hora programada',
+      () async {
+        final reminders = FakeReminderService();
+        final repo = FakeProfileRepository();
+        final vm = _vm(repo, FakeExportSharer(), reminders: reminders);
+        await vm.load();
+
+        expect(await vm.setReminder(true), reminderEnabledMessage());
+        expect(reminderEnabledMessage(), contains(reminderTimeLabel()));
+        expect(reminderTimeLabel(), '20:00');
+        expect(reminders.isScheduled, isTrue);
+
+        expect(await vm.setReminder(false), reminderDisabledMessage);
+        expect(reminders.isScheduled, isFalse);
+        expect(repo.profile!.preferences.notificationsEnabled, isFalse);
+      },
+    );
+
+    test('setReminder(true) sin poder programar revierte y avisa', () async {
+      final push = FakePushDeviceLifecycle();
+      final reminders = FakeReminderService()..scheduleError = Exception('x');
+      final repo = FakeProfileRepository();
+      final vm = _vm(
+        repo,
+        FakeExportSharer(),
+        push: push,
+        reminders: reminders,
+      );
+      await vm.load();
+
+      expect(await vm.setReminder(true), isNull);
+
+      expect(vm.profile!.preferences.notificationsEnabled, isFalse);
+      expect(repo.profile!.preferences.notificationsEnabled, isFalse);
+      expect(vm.preferencesFeedback?.text, reminderScheduleFailedMessage);
+      expect(vm.preferencesFeedback?.kind, ProfileFeedbackKind.error);
+      expect(push.syncCalls, isEmpty);
+    });
+
+    test('setReminder(true) denegado no confirma con aviso efímero', () async {
+      final vm = _vm(
+        FakeProfileRepository(),
+        FakeExportSharer(),
+        reminders: FakeReminderService(permission: ReminderPermission.denied),
+      );
+      await vm.load();
+
+      expect(await vm.setReminder(true), isNull);
+      expect(vm.preferencesFeedback?.kind, ProfileFeedbackKind.warning);
+    });
+
+    test('setReminder(false) sin guardar no cancela el aviso', () async {
+      final reminders = FakeReminderService()..isScheduled = true;
+      final repo = FakeProfileRepository(
+        profile: sampleProfileWithNotifications(true),
+      );
+      final vm = _vm(repo, FakeExportSharer(), reminders: reminders);
+      await vm.load();
+      repo.updateError = Exception('500');
+
+      expect(await vm.setReminder(false), isNull);
+
+      expect(reminders.cancelled, 0);
+      expect(vm.profile!.preferences.notificationsEnabled, isTrue);
+      expect(vm.preferencesFeedback?.text, preferenceFailedMessage);
+    });
+
     test('logout revoca el token antes de limpiar la sesión', () async {
       final push = FakePushDeviceLifecycle();
       final storage = FakeSessionStorage();
@@ -504,7 +572,9 @@ void main() {
       expect(formSavingStates, everyElement(isFalse));
       expect(prefsStates, contains(isTrue));
       expect(vm.updatingPreferences, isFalse);
-      expect(vm.preferencesFeedback?.kind, ProfileFeedbackKind.success);
+      // El recordatorio se confirma con su propio aviso efímero (la vista lo
+      // muestra con el texto que devuelve setReminder).
+      expect(vm.preferencesFeedback, isNull);
     });
 
     test(
